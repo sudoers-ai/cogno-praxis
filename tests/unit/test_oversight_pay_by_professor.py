@@ -412,7 +412,7 @@ def test_a_named_professor_with_no_class_in_the_period_is_answered_by_name():
 
 # ── the OWNERSHIP header: every estimate says whose it is ────────────────────────────────
 def test_every_estimate_block_carries_the_ownership_header_own_by_name_and_all():
-    """The owner's confirmation, textual: «um valor sem dono é tão perigoso como um valor sem
+    """The ownership rule, textual: «um valor sem dono é tão perigoso como um valor sem
     leitura». Own → the caller's label; by name → the sheet's spelling; ``"*"`` → one header
     per professor and a total that counts them. A block with no second line naming a person
     no longer exists on any door."""

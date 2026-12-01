@@ -8,8 +8,7 @@ the data — so the rule keeps every decimal the data carries and never rounds, 
 «present figures exactly as the tools returned them … never round» still holds: the value and the
 decimals do not move, only the marks do.
 
-GEMEO: every «RIGHT», never «WRONG» pair of the rule survives the net with WRONG as the data (the
-consultor's method on praxis #198). CONTROL: the net is live — a figure the data does not hold is
+GEMEO: every «RIGHT», never «WRONG» pair of the rule survives the net with WRONG as the data (praxis #198). CONTROL: the net is live — a figure the data does not hold is
 flagged. Pure, no model.
 """
 from __future__ import annotations
@@ -74,7 +73,7 @@ def test_CONTROLO_the_net_flags_a_figure_the_data_does_not_hold():
 
 
 def test_GEMEO_the_pt_br_marks_are_for_a_reply_in_portuguese_only():
-    """The consultor on #199: the bookkeeper also answers in English and Spanish (its grounding
+    """The bookkeeper also answers in English and Spanish (its grounding
     bundles), and the voice writes IN the user's language — an English reader of «R$ 1.234,56»
     reads about 1.23, and of «04/11/2026» reads April 11. So the pt-BR marks are conditioned on
     a reply in Portuguese; another language keeps its own marks; «never round» holds for all."""

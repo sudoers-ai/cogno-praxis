@@ -227,7 +227,7 @@ def test_the_year_comes_from_the_cell_or_else_from_the_month():
     assert _unverified([{"dia": "sáb", "data": "05/09"}], month="") == ((0, "dia"),)
 
 
-# ── the year of the date: derived from the send's month, checked (the Director, 2026-10-22) ─────
+# ── the year of the date: derived from the send's month, checked ─────
 
 def test_the_html_date_column_carries_the_year_of_the_send_month_and_the_text_does_not():
     ctx = _ctx({"aulas": AULAS})                          # month 2026-09

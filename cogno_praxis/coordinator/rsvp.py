@@ -43,7 +43,7 @@ VALID_RSVP: tuple[str, ...] = (RSVP_PENDING, RSVP_ACCEPTED, RSVP_DECLINED)
 RECORDABLE: tuple[str, ...] = (RSVP_ACCEPTED, RSVP_DECLINED)
 
 
-# FICA como está, FORA da sincronia com o ``textfold`` do host — decisão do Director (2026-09-23).
+# FICA como está, FORA da sincronia com o ``textfold`` do host.
 # Compara a resposta de um professor («sim», «não») com os rótulos que o inquilino escreveu na
 # coluna de estado da folha, e os dois lados passam por ESTA mesma função, portanto concordam
 # entre si. Difere do host em 867 code points (faz o ``lower`` — não o ``casefold`` — antes do

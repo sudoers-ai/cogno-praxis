@@ -9,7 +9,7 @@ token/usage → get_usage()» (``system.txt``) and «It distinguished AI "tokens
 ``get_usage`` returns no figure at all (``BookkeeperService.usage_note``: the metering lives in
 the host).
 
-The decision (the Director's): ``token_cost_analytics`` answers AI cost and token spend by CUT
+The decision: ``token_cost_analytics`` answers AI cost and token spend by CUT
 — message, day, conversation, persona, user or month — whenever it is among the turn's tools;
 ``get_usage`` stays for what it still serves, the deployment without the host's cost tool, and
 the text says what it returns (where usage is metered, no figures).

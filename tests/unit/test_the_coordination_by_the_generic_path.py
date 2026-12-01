@@ -18,8 +18,8 @@ e-mail did not:
 3. the generic fill renders them; the digest of every tag's text over the corpus is the one the
    provider produced on ``ad935b4`` (the base of this stack), taken by running the provider there
    — and so are the HTML tables, the ``Data`` column included: the read prints ``dd/mm`` and the
-   renderer adds the year of the send's month (``dd/mm/aa``, the owner's model), a derivation it
-   checks (the Director's correction, 2026-10-22).
+   renderer adds the year of the send's month (``dd/mm/aa``), a derivation it
+   checks.
 
 What DIVERGES is listed, tag by tag, and each divergence is applied to the generic side by a
 named transformation before the comparison, so the digest proves that it is the ONLY difference:

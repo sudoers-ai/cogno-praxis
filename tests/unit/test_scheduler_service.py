@@ -1049,7 +1049,7 @@ def test_the_sweep_undoes_the_undo():
 #
 # A tabela irmã já sabia: `reminders` carrega `persona_id` e `appointments` não carregava, logo
 # a pergunta "quem agendou?" tinha resposta sobre o lembrete e não sobre o agendamento que o
-# gerou. É a pergunta do dono, palavra por palavra: *"quando eu ativar reminder em alguma
+# gerou. É o requisito, palavra por palavra: *"quando eu ativar reminder em alguma
 # persona, eu saber quem agendou"*.
 
 def test_a_marcacao_guarda_a_persona_que_a_fez():
@@ -1061,7 +1061,7 @@ def test_a_marcacao_guarda_a_persona_que_a_fez():
 
 def test_sem_persona_fica_VAZIO_e_nao_um_palpite():
     """Vazio significa NÃO SE SABE. A tentação é pôr aqui a persona base do tenant, e seria
-    responder à pergunta do dono com um valor que ninguém mediu: com várias personas a servir
+    responder ao requisito com um valor que ninguém mediu: com várias personas a servir
     um tenant, "a base" é um palpite e só o turno sabe a verdade. Quem preenche é o host, com a
     persona ACTIVA; o recurso à base é decisão dele, onde o turno não pode dizer."""
     svc = _svc()

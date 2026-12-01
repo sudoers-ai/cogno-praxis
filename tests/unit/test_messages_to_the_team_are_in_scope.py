@@ -31,7 +31,7 @@ definitions covers it in its text. Three take the line:
 Not given the line:
 * ``coordinator`` — a MEASURED prompt that already answers this request ALLOW 5/5 (the same clean
   sentence with the pending request). A measured file is not changed for consistency without a
-  measurement that asks for it (Director, 2026-10-01);
+  measurement that asks for it;
 * ``closer`` — no tools, so its guard is skipped and the tool is never offered;
 * ``companies`` — a CONTRIBUTION to a SECRETARY's guard that "speaks only for those records". The
   SECRETARY's base (``scheduler``) carries the line for her.
