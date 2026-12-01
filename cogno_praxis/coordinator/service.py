@@ -614,6 +614,33 @@ def _known_disciplines(entries: "list[ClassEntry]",
     return tuple(sorted(seen.values(), key=_norm))[:_KNOWN_DISCIPLINES_MAX]
 
 
+def disciplines_written_in(said: str, known: Iterable[str]) -> tuple[str, ...]:
+    """The members of ``known`` whose name is written in ``said`` as a run of WHOLE words
+    (:func:`_has_phrase`, this module's one whole-word test under :func:`_norm`), LONGEST-WINS: a
+    name wholly contained in a longer written name is dropped, so «Redes» and «Redes de
+    Computadores» both written in «… Redes de Computadores …» keep only the longer one. The kept
+    names keep the order of ``known``; pure and deterministic.
+
+    The fallback for a ``discipline`` argument that resolves to NOTHING on the sheet because the
+    rewrite TRANSLATED it («Cálculo» → «Calculus»): the subject the contact actually named in
+    their own words. Deliberately a run of whole words and not a fuzzy ratio — the words are the
+    contact's, and a loose match on them would reintroduce the guessing the caller's
+    exactly-one gate exists to refuse (zero or two → today's behaviour). ``said=""`` is empty.
+
+    One definition on this side; the host's :func:`cogno_host.name_resolve.names_written_in` is the
+    SAME question over there, and a host twin pins the two to agree on shared fixtures (the libs
+    share no code)."""
+    found = [d for d in known if d and _has_phrase(said, d)]
+    kept: list[str] = []
+    for d in found:
+        d_words = _norm(d).split()
+        inside_longer = any(o is not d and len(_norm(o).split()) > len(d_words)
+                            and _has_phrase(o, d) for o in found)
+        if not inside_longer:
+            kept.append(d)
+    return tuple(kept)
+
+
 # One class-group designator, split into the pieces a human varies: letters and digits, with
 # every separator, accent and capital thrown away. "DE_09", "de 09", "DE09" and "Turma  DE_09"
 # all become the same token list, so the tenant's spacing (one of the live keys carries a DOUBLE
@@ -1206,7 +1233,7 @@ class CoordinatorService:
                                identity_label: str = "", month: str = "",
                                discipline: str = "", turma: str = "",
                                include_past: bool = False, apply_horizon: bool = True,
-                               mark_last_class: bool = False,
+                               mark_last_class: bool = False, said: str = "",
                                report: Optional[ReadReport] = None) -> list[ClassEntry]:
         """A professor's (or, for oversight, anyone's) classes, optionally narrowed by ``month``
         (``'2026-03'``, ``'03'``, or a month name in Portuguese or English — ``'março'``,
@@ -1275,11 +1302,11 @@ class CoordinatorService:
                     and last_of.get(self._last_class_key(e, by_discipline=True)) == e.when)
         return self._filter_schedule(entries, month=month, discipline=discipline, turma=turma,
                                      include_past=include_past, apply_horizon=apply_horizon,
-                                     report=report)
+                                     said=said, report=report)
 
     def _filter_schedule(self, entries: list[ClassEntry], *, month: str = "",
                          discipline: str = "", turma: str = "", include_past: bool = False,
-                         apply_horizon: bool = True,
+                         apply_horizon: bool = True, said: str = "",
                          report: Optional[ReadReport] = None) -> list[ClassEntry]:
         """The ``turma``/``month``/``discipline``/window narrowing of
         :meth:`get_professor_schedule`, over entries ALREADY scoped by role.
@@ -1304,11 +1331,23 @@ class CoordinatorService:
         # not a miss, and «no classes found» is then the true answer. Only for a caller that
         # takes the ``report`` — an unfiltered list nobody marks as unfiltered would be a wrong
         # answer, so a report-less caller keeps today's empty list.
-        if (discipline.strip() and report is not None
+        if (discipline.strip()
                 and not any(_fuzzy_match_discipline(discipline, e.subject) for e in entries)):
-            report.unmatched_discipline = discipline.strip()
-            report.known_disciplines = _known_disciplines(entries, self._is_status_note)
-            discipline = ""
+            known = _known_disciplines(entries, self._is_status_note)
+            # The English rewrite can TRANSLATE the discipline («Cálculo» → «Calculus»), so the
+            # argument names nothing on the sheet though the contact named a real one. When the
+            # contact's OWN words (``said``, the raw turn text the host injects — the model never
+            # fills it) name EXACTLY ONE known discipline, filter by it. Only on the miss (this
+            # branch) — a matched argument is never swapped — and only on exactly one: zero or two
+            # keep today's behaviour (the footer below lists the disciplines and the voice asks).
+            # ``said=""`` is byte-equal to before.
+            chosen = disciplines_written_in(said, known) if said.strip() else ()
+            if len(chosen) == 1:
+                discipline = chosen[0]
+            elif report is not None:
+                report.unmatched_discipline = discipline.strip()
+                report.known_disciplines = known
+                discipline = ""
         mspec = _resolve_month(month)
         if mspec:
             mm, yy = mspec

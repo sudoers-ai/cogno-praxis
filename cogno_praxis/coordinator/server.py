@@ -728,7 +728,8 @@ def build_server(service: Optional[CoordinatorService] = None, *,
     def get_professor_schedule(professor: str = "", month: str = "", discipline: str = "",
                                turma: str = "", include_past: bool = False,
                                mark_last_class: bool = False,
-                               identity_label: str = "", role: str = "") -> str:
+                               identity_label: str = "", role: str = "",
+                               said: str = "") -> str:
         """List a professor's class schedule (aggregated across all course spreadsheets, sorted
         by date, under a bold month header). EVERY line names its class group as its MIDDLE
         field, unlabelled — ``08/09 · DE_09 · Bancos NoSQL``, or ``08/09 19:00 · DE_09 · Bancos
@@ -759,7 +760,7 @@ def build_server(service: Optional[CoordinatorService] = None, *,
             svc.get_professor_schedule(professor=professor, month=month, discipline=discipline,
                                        turma=turma, include_past=include_past,
                                        mark_last_class=mark_last_class, report=report,
-                                       identity_label=identity_label, role=role),
+                                       identity_label=identity_label, role=role, said=said),
             empty="No classes found.", report=report, role=role))
 
     @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True))
