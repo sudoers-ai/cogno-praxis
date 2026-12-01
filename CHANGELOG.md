@@ -26,6 +26,19 @@
   combinar» where it could not before, so the model half is measured in the host that mounts this
   catalog.
 
+### Added — the coordinator's schedule read resolves a translated `discipline` from the contact's own words
+
+- **`coordinator/service.py`**: `get_professor_schedule` (and the internal `_filter_schedule`)
+  take an optional `said` — the contact's raw message. When the `discipline` argument matches no
+  subject on the sheet (the rewrite can translate a subject name, e.g. a Portuguese «Cálculo»
+  arriving as «Calculus») AND the contact's own words name **exactly one** known discipline, the
+  read filters by that discipline instead of answering with the whole listing. Zero or two names
+  in `said` keep today's behaviour (the discipline footer, so the caller can ask which); a
+  `discipline` that already matched is never swapped; `said=""` is byte-for-byte as before. The
+  new `disciplines_written_in(said, known)` is the single fallback — a run of whole words under
+  the module fold (`_norm`), longest-wins. Tests:
+  `tests/unit/test_the_contact_words_name_the_translated_discipline.py`.
+
 ### Changed — the 30-day window footer is now a named constant, `coordinator.server.BEYOND_HORIZON_NOTE`, so a second reader can recognise it by import instead of copying the literal
 
 - **`coordinator/server.py`**: the "(This list covers the next 30 days — …)" line that
