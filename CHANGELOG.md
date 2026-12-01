@@ -2,6 +2,30 @@
 
 ## Unreleased — the bookkeeper's AI cost by week and by model, the split by model, «Not available» (2026-11-04)
 
+### Added — a catalog value may be declared «a combinar» (price on request), a valid value that carries no money
+
+- **`scheduler/catalog.py`**: `PRICE_ON_REQUEST = ("a combinar", "sob consulta", "preço a
+  combinar")` is the ONE source of the set, and `is_price_on_request(value_text)` is the one
+  reader (folded, EXACT match) both the validator and the total ask. A `value_text` that is
+  exactly one of these is now VALID without money: `_validate_one` no longer refuses it with
+  `REASON_VALUE`, and `list_services` prints it verbatim («a combinar»). A mix like «a combinar
+  50» is not an exact member, so it stays the unreadable-value refusal, and a plainly unreadable
+  value still refuses. The scheduler never required a price (it books by duration + professional),
+  so such an item books like any other and the row carries «a combinar».
+- **`scheduler/catalog.py` (`catalog_total`)**: a price-on-request item is no longer a
+  `CatalogTotalError`; it appears in the returned `lines` with its label and is NEVER added to the
+  numeric `total` (so it is summed as «a combinar», never as 0). The tuple shape is unchanged — a
+  caller that prints a total reads the `is_price_on_request` lines to see it.
+- **`scheduler/server.py` (`list_services` total)**: when a total includes an «a combinar» item
+  the amount prints as `{currency} {value} + a combinar`, or just «a combinar» when every item is
+  on request — never `R$ 0,00`. A total of priced-only items is byte-for-byte what it was.
+- Tests: `tests/unit/test_scheduler_price_on_request.py` (the predicate; the parse of each phrase
+  and the «a combinar 50» refusal; the total that is never summed as 0; the render; the booking of
+  an «a combinar» service). For a service whose price is agreed case by case, e.g. a tattoo.
+- No prompt or tool-description byte changes. The `list_services` RESULT can now contain «a
+  combinar» where it could not before, so the model half is measured in the host that mounts this
+  catalog.
+
 ### Changed — the 30-day window footer is now a named constant, `coordinator.server.BEYOND_HORIZON_NOTE`, so a second reader can recognise it by import instead of copying the literal
 
 - **`coordinator/server.py`**: the "(This list covers the next 30 days — …)" line that

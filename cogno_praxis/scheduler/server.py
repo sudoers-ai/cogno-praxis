@@ -29,6 +29,7 @@ from cogno_praxis.scheduler.catalog import (
     CatalogTotalError,
     catalog_from_config,
     catalog_total,
+    is_price_on_request,
     render_service_catalog,
     resolve_item_token,
 )
@@ -242,7 +243,13 @@ def build_server(service: Optional[SchedulerService] = None, *, name: str = "cog
         except CatalogTotalError as exc:
             return f"{body}\n\nTotal: {exc}."
         named = " + ".join(f"{name} ({value})" for name, value in lines)
+        priced = [value for _, value in lines if not is_price_on_request(value)]
         amount = f"{total:.2f}".replace(".", ",")
+        if len(priced) < len(lines):
+            # At least one item is "a combinar": it is never summed as 0. The priced part is
+            # still shown when there is one; a set that is ALL "a combinar" stays "a combinar".
+            tail = f"{currency} {amount} + a combinar" if priced else "a combinar"
+            return f"{body}\n\nTotal ({named}): {tail}"
         return f"{body}\n\nTotal ({named}): {currency} {amount}"
 
     @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True))

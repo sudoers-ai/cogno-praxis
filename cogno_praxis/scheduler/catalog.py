@@ -231,6 +231,24 @@ def _money_decimal(value_text: str) -> Optional[Decimal]:
     return None
 
 
+#: A value that is DECLARED as "to be agreed", not a missing price — for a service whose price is
+#: agreed case by case, e.g. a tattoo. An item whose ``value_text`` is EXACTLY one of these
+#: (compared folded) carries NO money and is still VALID — it can be published, booked (by duration
+#: + professional) and summed, where it appears as "a combinar" and is NEVER counted as 0. "a
+#: combinar 50" is NOT a member (not exact), so it stays the unreadable-value refusal. This is the
+#: ONE source of the set.
+PRICE_ON_REQUEST = ("a combinar", "sob consulta", "preço a combinar")
+
+_PRICE_ON_REQUEST_FOLDED = frozenset(_fold(p) for p in PRICE_ON_REQUEST)
+
+
+def is_price_on_request(value_text: str) -> bool:
+    """``True`` when ``value_text`` is EXACTLY a declared "to be agreed" price (folded match
+    against :data:`PRICE_ON_REQUEST`). The ONE reader both the validator and the total ask, so a
+    second caller cannot answer "is this a price?" differently."""
+    return _fold((value_text or "").strip()) in _PRICE_ON_REQUEST_FOLDED
+
+
 #: Currency symbols the declared-values reader accepts, longest first so ``US$`` is not read as
 #: ``$``. Used only to REFUSE a mixed-currency total (the amount itself is the reader's job).
 _CURRENCY_SYMBOLS = ("R$", "US$", "€", "$")
@@ -287,8 +305,10 @@ def _validate_one(draft: DraftItem, hosts: Sequence[Host]
     name = draft.name.strip()
 
     # Value: optional in both. Present-but-unreadable is invalid; absent is "no value published".
+    # A DECLARED "a combinar" (and its spellings) is a valid value that carries no money — it is
+    # published and booked like any other, so it is not an unreadable price.
     value_text = (draft.value_text or "").strip()
-    if value_text and _money_decimal(value_text) is None:
+    if value_text and not is_price_on_request(value_text) and _money_decimal(value_text) is None:
         return None, REASON_VALUE, "", ()
 
     if kind == KIND_PRODUCT:
@@ -738,6 +758,11 @@ def catalog_total(item_ids: Sequence[str], items: Sequence[CatalogItem]
     Each value read by the ONE declared-values reader, as ``Decimal``, BRL by default. NEVER a sum
     the model did (the judge rejects a total with no operation in view). An unknown id, an item
     with no value, or TWO currencies → :class:`CatalogTotalError` with the reason — never a guess.
+
+    A DECLARED "a combinar" item (:func:`is_price_on_request`) is NOT an error: it appears in
+    ``lines`` with its own label and is NEVER added to ``total`` (so it is summed as "a combinar",
+    never as 0). ``total`` is therefore the sum of the PRICED items only — a caller that prints a
+    total must surface the ``is_price_on_request`` lines so its number is not read as the whole.
     """
     by_id = {it.item_id: it for it in items}
     total = Decimal("0")
@@ -749,6 +774,9 @@ def catalog_total(item_ids: Sequence[str], items: Sequence[CatalogItem]
             raise CatalogTotalError(f"não conheço o item {iid!r}")
         if not it.value_text:
             raise CatalogTotalError(f"não tenho o valor de {it.name}")
+        if is_price_on_request(it.value_text):
+            lines.append((it.name, it.value_text))
+            continue
         amount = _money_decimal(it.value_text)
         if amount is None:
             raise CatalogTotalError(f"não tenho o valor de {it.name}")
