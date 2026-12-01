@@ -2,7 +2,7 @@
 
 The owner (2026-10-21) asked for a field to create tags of one's own beside the standard markers
 (thirteen then; the eight generic ones since R-T13, 2026-10-22, when the coordination's five became
-the tenant's tags); the Director's design keeps only tags with a FIXED value, the tenant's, valid
+the tenant's tags); the design keeps only tags with a FIXED value, the tenant's, valid
 in EVERY persona («tags padrão para tudo»). A tag is ``{name: value}``: the name is
 ``[a-z][a-z0-9_]{1,30}`` and never a standard marker nor a reserved name; the value is plain text,
 one line or several, at most 500 characters. What is pinned, one line each:

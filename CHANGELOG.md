@@ -859,7 +859,7 @@ Note: #189 (NEO, read-only admin vertical) landed with the owner's approval; the
     record with a `data` cell — `dia` its weekday, `mês` its month, the year from the cell or the
     send's month. A wrong derivation is unverified like a cell nobody read. Only keys come back.
     A `data` cell carrying a year the read did not print passes only as its literal `dd/mm` with
-    the year of the send's month (the Director's correction: the owner's model writes «08/10/26»);
+    the year of the send's month (the model may write «08/10/26», an ambiguous year);
     a wrong year is unverified.
   - The HTML column of a `data` cell `dd/mm` whose date falls in the send's month is `dd/mm/aa`
     (`records_html(…, month=…)`); with no month, as written. The TEXT never carries the year.
@@ -1604,7 +1604,7 @@ The test file `test_email_markers_are_one_list.py` named below is now
     SECRETARY, BOOKKEEPER, COORDINATOR and INTERVIEWER for staff.
   - Why not the `coordinator`: it is a MEASURED prompt that already answers this request ALLOW
     5/5, and a measured file is not changed for consistency without a measurement that asks for
-    it (Director). Its `scope.txt` is byte for byte `main`.
+    it. Its `scope.txt` is byte for byte `main`.
   - The `closer` (no tools, guard skipped) and the `companies` contribution do not take the line
     either.
   - Why: on a SECRETARY turn, a staff member declined a proposed message to a colleague and asked
@@ -1625,8 +1625,8 @@ The test file `test_email_markers_are_one_list.py` named below is now
 - **`find_replacement_slot`: uma vaga escrita como FRASE que traz o rótulo conta como livre.**
   A planilha de um professor marca as vagas como «Espaço Reservado para Reposição (se
   necessário)», e o `_is_free` comparava a célula INTEIRA com `FREE_SLOT_LABELS`; a ferramenta
-  respondia «No open slots in the next 21 days» (incidente do dono, persona COORDINATOR). Regra do
-  dono, sem nada novo na configuração (`_is_free_by_word`): a célula é livre quando (a) traz um
+  respondia «No open slots in the next 21 days» (um incidente real, persona COORDINATOR). A regra,
+  sem nada novo na configuração (`_is_free_by_word`): a célula é livre quando (a) traz um
   rótulo como PALAVRA INTEIRA, dobrada, e (b) a linha não é aula — sem professor, sem nenhuma
   disciplina conhecida da leitura inteira (`_known_class_names`) e sem nenhuma turma. O rótulo na
   célula inteira continua livre como antes. O guarda do turno 105 fica pelos controlos: «Redes -
@@ -1899,7 +1899,7 @@ The test file `test_email_markers_are_one_list.py` named below is now
   como estão, de propósito** (só os comentários ao lado mudam, com a distância nova ao host):
   `companies.identifiers.fold` (chave do `company_id`, congelada; alinhar pede migração; 817 code
   points, o `ß` incluído), `coordinator.ics._norm` (chave do UID dos eventos que os calendários
-  guardam; 190 code points) e `coordinator.rsvp._norm` (decisão do Director; 867 code points).
+  guardam; 190 code points) e `coordinator.rsvp._norm` (fora da sincronia com o host; 867 code points).
   Medido contra `4dc5043`: das 100 000 cadeias do scheduler, 7 280 dobram de outra maneira, todas
   pelo conjunto do `casefold`. Das 170 consultas de agenda sobre 14 marcáveis inventados, 167 ficam
   iguais, 3 ganham um match («Strasse», «STRASSE», «GRAÇA STRASSE» → «Graça Straße») e 0 perdem.
@@ -1946,10 +1946,10 @@ The test file `test_email_markers_are_one_list.py` named below is now
   a receber «sem aulas», que aí é verdade.
 
 - **`coordinator` — a listagem dá a grafia CANÓNICA do professor, para que quem lê a seguir o
-  encontre.** O dono pediu para avisar «o professor» sem nomear ninguém; `get_weekly_briefing`
+  encontre.** O pedido era avisar «o professor» sem nomear ninguém; `get_weekly_briefing`
   devolveu a grafia da PLANILHA, o modelo passou-a a `notify_user`, que procura no directório de
-  identidades — onde o professor está escrito de outra maneira — e o sistema **pediu ao dono o
-  nome completo de um nome que ele acabara de dizer**. Corrido contra o directório real: a grafia
+  identidades — onde o professor está escrito de outra maneira — e o sistema **pediu de volta o
+  nome completo de um nome que acabara de ser dito**. Corrido contra o directório real: a grafia
   completa da agenda não acha nada, nem sugestão; o primeiro nome sozinho acha. Agora toda a
   listagem (`get_weekly_briefing`, `get_professor_schedule`, `check_deadlines`,
   `check_ibope_status`, `find_replacement_slot`, `daily_checks`) renderiza a grafia que a ficha
@@ -1978,7 +1978,7 @@ The test file `test_email_markers_are_one_list.py` named below is now
   ilegível: «este tenant não declara bónus» sobre regras que o descrevem paga menos com a frase
   que um tenant sem bónus recebe legitimamente.
 
-  A semântica das horas, fixada pelo dono («na planilha tem a carga horária completa da
+  A semântica das horas («na planilha tem a carga horária completa da
   disciplina, cada linha na planilha equivale a 4 horas»): **remuneração do mês = aulas do mês ×
   `HOURS_PER_CLASS` × `PAY_RATE_PER_HOUR` (+ bónus IBOPE por hora)**. `HOURS_PER_CLASS` é chave
   NOVA e obrigatória — sem ela `NOT CONFIGURED` nomeia-a; nunca se infere 4 nem se divide a carga
@@ -1987,8 +1987,8 @@ The test file `test_email_markers_are_one_list.py` named below is now
   disciplina inteira (carga × valor/hora, sem bónus) — nunca mais multiplicada por aulas. Até
   aqui havia três declarações em desacordo dentro do código (`config.py` «per-discipline hour
   total»; `pay.py` `hours_each × classes`; o teste 16 h × 2 aulas → 32 h · R$ 3.840,00) e a que
-  decidia o salário era a errada: a regra do dono paga 2 × 4 h × R$ 120,00 = **R$ 960,00**. Os
-  testes fixam os números dele (960; IBOPE 85 % → 1.200; 92 % → 1.280) e o gémeo do erro antigo
+  decidia o salário era a errada: a regra paga 2 × 4 h × R$ 120,00 = **R$ 960,00**. Os
+  testes fixam os números (960; IBOPE 85 % → 1.200; 92 % → 1.280) e o gémeo do erro antigo
   (carga 16 h e 2 aulas → 3.840 AUSENTE, a carga só como contexto). Bloco: nova linha «Horas por
   aula declaradas nas regras: 4 h»; a linha «Fora desta soma, por não terem carga horária
   declarada» desaparece (nada fica fora da soma por causa da planilha). `PayLine.hours_each` →
@@ -2000,7 +2000,7 @@ The test file `test_email_markers_are_one_list.py` named below is now
   (coluna existe, disciplina sem linha), a secção de contexto só se renderiza quando a coluna foi
   LIDA em pelo menos uma planilha (`PayEstimate.workload_read`), e declarada-mas-ausente rende
   byte a byte o mesmo bloco de quem não declarou: sem `NOT CONFIGURED`, sem `PARTIAL RESULT`,
-  estimativa e bónus intactos (a ordem do dono é «não vamos mexer nas planilhas, se quiser mexer
+  estimativa e bónus intactos (a regra é «não vamos mexer nas planilhas, se quiser mexer
   que seja no prompt»). E **a estimativa lê SEMPRE o mês inteiro** (`include_past=True`, período
   nomeado; período vazio = mês corrente completo + o que vem): medido no turno real 104, «quanto
   recebo pelas aulas de setembro» a meio do mês devolveu «1 aula» porque a leitura de lista
@@ -2039,7 +2039,7 @@ The test file `test_email_markers_are_one_list.py` named below is now
   re-injects it». Isso é uma frase só: **todo o inquilino, tivesse declarado ou não, enviava pela
   conta real do deploy** — um inquilino de ensaio incluído, cujo correio aterraria em caixas de
   entrada de estranhos vindo do endereço da casa. E a única configuração que o travava — apontar
-  a variável partilhada para um sink — redireccionava **também** a COORDINATOR do dono, porque as
+  a variável partilhada para um sink — redireccionava **também** a COORDINATOR do tenant, porque as
   duas pontas lêem a mesma variável do processo. Não era saída: era troca.
 
   Agora `mailer.sender_for_tenant(tenant_config)` é uma função **pura** do que aquele inquilino
@@ -2114,7 +2114,7 @@ The test file `test_email_markers_are_one_list.py` named below is now
   ficou aberta em vez de negarem as duas.
 
 - **`coordinator` — um professor passa a poder perguntar quanto ELE ganha, e o escopo abre só
-  para isso.** Medido em dois turnos vivos do tenant do dono a 2026-09-06: às 22:35:30Z
+  para isso.** Medido em dois turnos vivos de um tenant a 2026-09-06: às 22:35:30Z
   «como funciona a parte financeira. minhas aulas por exemplo, qto eu receberia por mes?» foi
   respondido com «informações sobre remuneração e pagamentos estão fora do meu escopo»; às
   22:39:07Z «baseado nesse calculos, qual seria o q tenho a receber…» com «Desculpe, mas não
@@ -2176,7 +2176,7 @@ The test file `test_email_markers_are_one_list.py` named below is now
   uma persona por `allowed_modules` como o `scheduler`. É **transversal**: não é o domínio de
   nenhuma persona — a SECRETARY carrega-o ao lado da agenda.
 
-  **Cinco ferramentas**, uma por linha da política do dono: `company_registration` (o nome NÃO
+  **Cinco ferramentas**, uma por linha da política: `company_registration` (o nome NÃO
   muda — ver abaixo), `company_search`, `list_companies`, `company_update`, `company_delete`.
 
   Quatro coisas foram **medidas antes de escritas**, e cada uma mudou o desenho:
@@ -2196,7 +2196,7 @@ The test file `test_email_markers_are_one_list.py` named below is now
      comitada. Mas uma recusa de leitura que sai como ERRO chega ao contacto como «não consegui
      acessar»: a voz lê uma avaria e pede desculpa pelo sistema em vez de dizer a fronteira. Por
      isso as leituras respondem normalmente e **dizem o limite**, e só as escritas levantam.
-  4. **A CONTAGEM decide a FORMA da resposta da busca.** A regra do dono é «pesquisou por um
+  4. **A CONTAGEM decide a FORMA da resposta da busca.** A regra é «pesquisou por um
      específico, usa ele». Exactamente um resultado responde com um mapping; zero, vários e
      **toda** listagem respondem em prosa, que o parser do host rejeita sozinho. Assim nenhuma
      contagem tem de concordar entre dois repositórios — e uma LEITURA nunca ganha o efeito de
@@ -2330,7 +2330,7 @@ The test file `test_email_markers_are_one_list.py` named below is now
   significa alguma coisa.
 
 - **COORDINATOR: a TURMA passa a viajar em toda a linha — e «outras turmas» deixa de ser lido
-  como «outros professores».** Medido em 06/09 nos turnos t56–t57 do dono.
+  como «outros professores».** Medido em 06/09 nos turnos reais t56–t57.
 
   1. **A turma não estava a faltar nos DADOS, estava a faltar na FORMATAÇÃO.** `sheet_key` —
      o rótulo que o próprio tenant deu à planilha, que neste vertical *é* a turma — carrega-se
@@ -2368,7 +2368,7 @@ The test file `test_email_markers_are_one_list.py` named below is now
      significado, não a lista.
 
 - **COORDINATOR: quatro consertos de uma só conversa — o horário que a persona disse não
-  conseguir aceder, e o que a fez dizê-lo.** Medido em 06/09 nos turnos t50–t55 do dono.
+  conseguir aceder, e o que a fez dizê-lo.** Medido em 06/09 nos turnos reais t50–t55.
 
   1. **O parser de `SPREADSHEETS:` falhava em SILÊNCIO e engolia uma URL como id de planilha.**
      A secção do tenant tem chaves **com espaço** («`Turma SMP_33 = <id>`») e o regex exigia
@@ -2420,10 +2420,10 @@ The test file `test_email_markers_are_one_list.py` named below is now
 
 - **INTERVIEWER («Carol»): a persona de entrevista/checklist/formulário entra no pacote —
   sem nome próprio, sem guião de campanha, e com a abertura a fazer a 1.ª pergunta da lista.**
-  Criada em 04/09 pelo Gemini do dono **sem commit, só nos checkouts servidos** (praxis:
+  Criada previamente **sem commit, só nos checkouts servidos** (praxis:
   `cogno_praxis/interviewer/` + package-data + `tests/unit/test_interviewer_prompts.py`, e um
-  `form_collector/` órfão quase igual; host: `PersonaSpec` + itens). O checklist de campanha do
-  dono (mes_ano / frequencia_semanal / objetivo_campanha) vive hoje na linha DELA em
+  `form_collector/` órfão quase igual; host: `PersonaSpec` + itens). O checklist de campanha
+  (mes_ano / frequencia_semanal / objetivo_campanha) vive hoje na linha DELA em
   `tenant_personas` — o t86 que motivou o conserto do CLOSER conversa com a Carol. Copiado do
   servido para uma worktree (o servido não foi tocado); o `form_collector/` fica de fora (cópia
   sem `PersonaSpec`, e o Diretor trata do disco). Quatro coisas mudaram no que veio, cada uma
@@ -2462,7 +2462,7 @@ The test file `test_email_markers_are_one_list.py` named below is now
      **0/6** nas quatro entradas. Apareceu no A/B do bench 1/4 (t3 recusado).
 
   **A/B no modelo de produção** (`closer_bench::interviewer_checklist_abre_com_o_item` — o
-  corpus t86 do dono na persona que hoje o recebe; grupo `optimized`, n=4 por braço, host
+  corpus real t86 na persona que hoje o recebe; grupo `optimized`, n=4 por braço, host
   `feat/interviewer-persona-spec`, controlo = a pasta `interviewer/` do servido byte a byte):
 
   | verificação | controlo (rascunho do Gemini) | ramo |
@@ -2489,7 +2489,7 @@ The test file `test_email_markers_are_one_list.py` named below is now
 
 - **O checklist declarado manda na ABERTURA do CLOSER: a pergunta da lista, sem pedir licença
   para uma bateria — e o roteiro base fica suspenso enquanto o bloco existir.**
-  Turno t86 do dono (2026-09-04 ~03:35, CLOSER, EMPLOYEE): ao «Oi», a resposta colou a
+  Turno real t86 (2026-09-04 ~03:35, CLOSER, EMPLOYEE): ao «Oi», a resposta colou a
   apresentação, «posso te fazer três perguntas rápidas sobre como funciona o atendimento?» e uma
   pergunta do checklist; dois turnos depois perguntou o «volume diário», que não está na lista do
   tenant. O host já tinha posto uma linha de escopo no próprio bloco (`intake._SCOPE_LINE`,

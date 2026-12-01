@@ -2157,8 +2157,8 @@ class CoordinatorService:
         rate, hours_per_class = self._pay_config()
         rows, universe = self._own_pay_rows(me, role=role, period=period, turma=turma,
                                             report=report)
-        # ``professor=me`` on the RESULT too — the ownership header (2026-09-23, the owner's
-        # confirmation: «um valor sem dono é tão perigoso como um valor sem leitura»). Turns
+        # ``professor=me`` on the RESULT too — the ownership rule («um valor sem dono é tão perigoso como um valor sem
+        # leitura»). Turns
         # 111/112 handed a SUPERVISOR his own block under a header that did not say whose it
         # was, and the reply called it the faculty's totals; the number was right and the
         # reader was wrong about whom it belonged to. So every block says whose it is: the

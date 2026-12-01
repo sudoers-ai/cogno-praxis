@@ -932,7 +932,7 @@ class SchedulerService:
             # live trace 731. The argument is an INPUT to `resolve_agenda`, not an output.
             guest_id=guest_id, host_name=host.name or host_name.strip(),
             # Quem marcou. Chega do HOST, nunca do modelo — e vazio significa «nao se sabe»,
-            # nao «a persona base»: um valor que ninguem mediu responderia a pergunta do dono
+            # nao «a persona base»: um valor que ninguem mediu responderia «quem agendou?»
             # com um palpite.
             persona_id=persona_id,
             # The service occupies its CONCRETE duration (a fixed-slot booking stores the tenant

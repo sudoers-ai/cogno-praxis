@@ -391,7 +391,7 @@ def test_the_past_rule_still_refuses_everything_else(start, target):
 
 
 def test_the_expired_exemption_does_not_compose_into_a_past_revival():
-    """O braço-controle acima semeia um CANCELED NU, e o produto não produz esses.
+    """O caso de controlo acima semeia um CANCELED NU, e o produto não produz esses.
 
     `_sweep_expired` escreve `cancel_reason='expired'` em todo PENDING vencido, e com essa
     linha as DUAS isenções se encadeiam: completar (isenção do 'expired') e depois desfazer

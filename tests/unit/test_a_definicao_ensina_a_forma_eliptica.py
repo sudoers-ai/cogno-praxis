@@ -14,7 +14,7 @@ Esta mudança acrescenta três exemplos à MESMA lista — «me traga os totais 
 justificada pelo parágrafo onde vive, e uma justificação seria uma afirmação nossa sobre o mundo
 metida dentro de um prompt.
 
-## A medição (do consultor, citada e não repetida aqui)
+## A medição (citada e não repetida aqui)
 
 Duas corridas de n=5 intercaladas (união n=10), ``served_model`` 90/90
 ``gpt-4o-mini-2024-07-18``, em BLOQUEIOS, A = a definição de hoje e B = a emendada::
@@ -32,7 +32,7 @@ Duas corridas de n=5 intercaladas (união n=10), ``served_model`` 90/90
 Fecha tudo o que fechava, sem perder nenhuma das de dentro; e **não generalizou** — a frase de
 alcance já era ALLOW nos dois braços, não é a emenda que a abre.
 
-O limite, tal como o consultor o escreveu: houve **três** ``system_fingerprint`` distintos na
+O limite medido: houve **três** ``system_fingerprint`` distintos na
 corrida (``fp_894e7baa82`` ×80, ``fp_f240edfbb6`` ×6, ``fp_0c03eba41c`` ×4) — o backend mudou
 duas vezes em seis minutos com o mesmo ``served_model`` — e o fingerprint **não foi registado
 por braço**, logo não se pode excluir assimetria. O que sustenta o resultado é a reprodução em

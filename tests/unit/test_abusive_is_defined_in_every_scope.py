@@ -31,7 +31,7 @@ definition would let that control through.
 
 The INTERVIEWER blocks messages that are «abusivas, ofensivas», and "offensive" was just as
 undefined. So in that file alone the sentence opens with «"Abusive"/"offensive" means …» and
-the rest is the same, byte for byte (Director, 2026-10-01). This is the variant in ONE file,
+the rest is the same, byte for byte. This is the variant in ONE file,
 not the longer form in all five. The four other files stay exactly as they were first written,
 including the coordinator, whose slot is the one being measured against the served guard. The
 variant is DERIVED from ``DEFINITION`` by one substitution, never written out by hand. The
