@@ -272,7 +272,7 @@ _FUT = (_TODAY + timedelta(days=1)).isoformat()
 def _sched(today: date = _TODAY):
     from cogno_praxis.scheduler import (Host, InMemoryAppointmentStore, SchedulerService)
     store = InMemoryAppointmentStore()
-    store.hosts["dr_silva"] = Host("dr_silva", "Dr. Silva", "GP")
+    store.hosts["dr_silva"] = Host("dr_silva", "Dr. Tavorin", "GP")
     return SchedulerService(store, today=lambda: today)
 
 
@@ -280,17 +280,17 @@ def _past_row(days_back: int, status: str = "CONFIRMED"):
     from cogno_praxis.scheduler import (Host, InMemoryAppointmentStore, SchedulerService)
     from cogno_praxis.scheduler.store import Appointment
     store = InMemoryAppointmentStore()
-    store.hosts["dr_silva"] = Host("dr_silva", "Dr. Silva", "GP")
-    store.add(Appointment(appointment_id="x1", host_id="dr_silva", host_name="Dr. Silva",
+    store.hosts["dr_silva"] = Host("dr_silva", "Dr. Tavorin", "GP")
+    store.add(Appointment(appointment_id="x1", host_id="dr_silva", host_name="Dr. Tavorin",
                           date=(_TODAY - timedelta(days=days_back)).isoformat(),
-                          time="09:00", with_name="Ana", status=status))
+                          time="09:00", with_name="Zilda", status=status))
     return SchedulerService(store, today=lambda: _TODAY)
 
 
 def test_every_undoable_tool_really_undoes():
     """Each claim in `_UNDOABLE`, performed rather than believed."""
     svc = _sched()
-    a = svc.book("dr_silva", _FUT, "09:00", "Ana")           # book → cancel
+    a = svc.book("dr_silva", _FUT, "09:00", "Zilda")           # book → cancel
     svc.cancel(a.appointment_id)
     assert "09:00" in svc.check_availability("dr_silva", _FUT)
 
@@ -301,7 +301,7 @@ def test_every_undoable_tool_really_undoes():
     assert "09:00" in svc.check_availability("dr_silva", _FUT)
 
     svc = _sched()                                            # confirm → cancel
-    a = svc.book("dr_silva", _FUT, "09:00", "Ana")
+    a = svc.book("dr_silva", _FUT, "09:00", "Zilda")
     svc.update_status(a.appointment_id, "CONFIRMED")
     assert svc.cancel(a.appointment_id)[0].status == "CANCELED"
 
@@ -319,12 +319,12 @@ def test_every_undoable_tool_really_undoes():
     from cogno_praxis.bookkeeper.service import BookkeeperService  # add_* → remove_by_search
     from cogno_praxis.bookkeeper.store import InMemoryBookkeeperStore
     bk = BookkeeperService(InMemoryBookkeeperStore())
-    bk.add_income("consulta Ana", 150.0, identity_id="e1")
-    bk.add_outcome("material Ana", 20.0, identity_id="e1")
+    bk.add_income("consulta Zilda", 150.0, identity_id="e1")
+    bk.add_outcome("material Zilda", 20.0, identity_id="e1")
     # The undo is TWO calls (propose → confirm) and the claim is that the row LEAVES. Asserting
     # the first call is "not None" would now pass over a removal that never happened — the
     # proposal is also not None.
-    for q in ("consulta Ana", "material Ana"):
+    for q in ("consulta Zilda", "material Zilda"):
         proposal = bk.remove_by_search(q, identity_id="e1").proposal
         assert proposal is not None, q
         assert bk.remove_by_search(q, identity_id="e1",
@@ -366,7 +366,7 @@ def test_undoing_a_completion_reaches_the_PAST_too(days_back):
 
     It was true only for ``days_back=0``. Only an already-due appointment may COMPLETE, and a
     past one may not go back to CONFIRMED — the two rules closed on each other, so the window
-    was the appointment's own day and nothing after it. The real use is "a Beatriz veio ontem":
+    was the appointment's own day and nothing after it. The real use is "a Isolde veio ontem":
     the professional closes out yesterday's attendances, and marking the wrong row was then
     permanent, through a verb the confirmation gate never holds."""
     svc = _past_row(days_back)

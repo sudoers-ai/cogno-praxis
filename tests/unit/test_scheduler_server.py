@@ -13,7 +13,7 @@ _TODAY = date(2026, 6, 30)
 
 def _server():
     store = InMemoryAppointmentStore()
-    store.hosts["dr_silva"] = Host("dr_silva", "Dr. Silva", "GP")
+    store.hosts["dr_silva"] = Host("dr_silva", "Dr. Tavorin", "GP")
     return build_server(SchedulerService(store, today=lambda: _TODAY))
 
 
@@ -51,7 +51,7 @@ def _clocked_server():
     no destructiveHint). Booking still requires a future date, so any test that completes has
     to travel."""
     store = InMemoryAppointmentStore()
-    store.hosts["dr_silva"] = Host("dr_silva", "Dr. Silva", "GP")
+    store.hosts["dr_silva"] = Host("dr_silva", "Dr. Tavorin", "GP")
     clock = {"d": _TODAY}
     return build_server(SchedulerService(store, today=lambda: clock["d"])), clock
 
@@ -101,19 +101,19 @@ async def test_tools_and_annotations():
 
 async def test_list_hosts_tool():
     out = _text(await _server().call_tool("list_schedulable_hosts", {}))
-    assert "dr_silva" in out and "Dr. Silva" in out
+    assert "dr_silva" in out and "Dr. Tavorin" in out
 
 
 async def test_book_then_list_then_cancel_flow():
     mcp = _server()
     booked = _text(await mcp.call_tool(
         "book_appointment",
-        {"host_id": "dr_silva", "date": "2026-07-01", "time": "09:00", "with_name": "Ana"}))
+        {"host_id": "dr_silva", "date": "2026-07-01", "time": "09:00", "with_name": "Zilda"}))
     assert "Booked" in booked and "CONFIRMED" in booked   # dr_silva auto_confirms
 
-    listed = _text(await mcp.call_tool("list_appointments", {"with_name": "Ana"}))
+    listed = _text(await mcp.call_tool("list_appointments", {"with_name": "Zilda"}))
     # the listing now shows the professional's DISPLAY name (host_name), not the raw host_id
-    assert "Ana" in listed and "Dr. Silva" in listed
+    assert "Zilda" in listed and "Dr. Tavorin" in listed
 
     # availability no longer shows the taken slot
     avail = _text(await mcp.call_tool(
@@ -125,7 +125,7 @@ async def test_complete_appointment_tool():
     mcp, clock = _clocked_server()
     booked = _text(await mcp.call_tool(
         "book_appointment",
-        {"host_id": "dr_silva", "date": "2026-07-01", "time": "09:00", "with_name": "Ana"}))
+        {"host_id": "dr_silva", "date": "2026-07-01", "time": "09:00", "with_name": "Zilda"}))
     appt_id = booked.split()[1].rstrip(":")
     clock["d"] = date(2026, 7, 1)          # the consultation day arrives
     out = _text(await mcp.call_tool("complete_appointment", {"appointment_id": appt_id}))
@@ -142,13 +142,13 @@ async def test_neither_status_verb_can_reach_CANCELED():
     listing shows the status per row, so both legs discriminate.
     """
     store = InMemoryAppointmentStore()
-    store.hosts["dr_souza"] = Host("dr_souza", "Dr. Souza", "GP", auto_confirm=False)
+    store.hosts["dr_souza"] = Host("dr_souza", "Dr. Vantour", "GP", auto_confirm=False)
     clock = {"d": _TODAY}
     mcp = build_server(SchedulerService(store, today=lambda: clock["d"]))
 
     booked = _text(await mcp.call_tool(
         "book_appointment",
-        {"host_id": "dr_souza", "date": "2026-07-01", "time": "09:00", "with_name": "Ana"}))
+        {"host_id": "dr_souza", "date": "2026-07-01", "time": "09:00", "with_name": "Zilda"}))
     appt_id = booked.split()[1].rstrip(":")
     assert "PENDING" in booked                       # the transition below is real, not a no-op
 
@@ -186,7 +186,7 @@ async def test_confirm_noop_says_already():
     mcp = _server()
     booked = _text(await mcp.call_tool(
         "book_appointment",
-        {"host_id": "dr_silva", "date": "2026-07-01", "time": "09:00", "with_name": "Ana"}))
+        {"host_id": "dr_silva", "date": "2026-07-01", "time": "09:00", "with_name": "Zilda"}))
     appt_id = booked.split()[1].rstrip(":")   # already CONFIRMED (auto_confirm)
     out = _text(await mcp.call_tool("confirm_appointment", {"appointment_id": appt_id}))
     assert "ALREADY CONFIRMED" in out and "no change" in out
@@ -195,21 +195,21 @@ async def test_confirm_noop_says_already():
 async def test_list_appointments_status_filter_tool():
     mcp = _server()
     await mcp.call_tool("book_appointment", {"host_id": "dr_silva", "date": "2026-07-01",
-                                             "time": "09:00", "with_name": "Ana"})
+                                             "time": "09:00", "with_name": "Zilda"})
     # dr_silva auto_confirms → nothing PENDING; the filter says so AND points at the
     # CONFIRMED row (a bare miss reads as "nothing to act on" — see the hint test below)
     out = _text(await mcp.call_tool("list_appointments", {"status": "PENDING"}))
     assert out.startswith("No PENDING appointments found")
     assert "another status" in out
     conf = _text(await mcp.call_tool("list_appointments", {"status": "confirmed"}))
-    assert "Ana" in conf and "[CONFIRMED]" in conf
+    assert "Zilda" in conf and "[CONFIRMED]" in conf
 
 
 async def test_cancel_tool_with_reason():
     mcp = _server()
     booked = _text(await mcp.call_tool(
         "book_appointment",
-        {"host_id": "dr_silva", "date": "2026-07-01", "time": "10:00", "with_name": "Ana"}))
+        {"host_id": "dr_silva", "date": "2026-07-01", "time": "10:00", "with_name": "Zilda"}))
     appt_id = booked.split()[1].rstrip(":")
     out = _text(await mcp.call_tool(
         "cancel_appointment", {"appointment_id": appt_id, "reason": "no longer needed"}))
@@ -264,7 +264,7 @@ async def test_set_auto_confirm_tool():
     assert "dr_silva" in out and "False" in out
     booked = _text(await mcp.call_tool(
         "book_appointment",
-        {"host_id": "dr_silva", "date": "2026-07-01", "time": "09:00", "with_name": "Ana"}))
+        {"host_id": "dr_silva", "date": "2026-07-01", "time": "09:00", "with_name": "Zilda"}))
     assert "PENDING" in booked      # now waits for the professional to accept
 
 
@@ -272,7 +272,7 @@ async def test_reschedule_tool_moves_appointment():
     mcp = _server()
     booked = _text(await mcp.call_tool(
         "book_appointment",
-        {"host_id": "dr_silva", "date": "2026-07-01", "time": "09:00", "with_name": "Ana"}))
+        {"host_id": "dr_silva", "date": "2026-07-01", "time": "09:00", "with_name": "Zilda"}))
     appt_id = booked.split()[1].rstrip(":")
     out = _text(await mcp.call_tool(
         "reschedule_appointment",
@@ -299,7 +299,7 @@ async def test_block_schedule_tool():
 async def test_block_schedule_conflict_errors():
     mcp = _server()
     await mcp.call_tool("book_appointment", {
-        "host_id": "dr_silva", "date": "2026-07-01", "time": "09:00", "with_name": "Ana"})
+        "host_id": "dr_silva", "date": "2026-07-01", "time": "09:00", "with_name": "Zilda"})
     with pytest.raises(Exception):   # a client booking in range → SchedulerError as tool error
         await mcp.call_tool("block_schedule", {"host_id": "dr_silva", "date": "2026-07-01"})
 
@@ -315,7 +315,7 @@ async def test_no_free_slots_message():
 
 async def test_book_taken_slot_errors():
     mcp = _server()
-    args = {"host_id": "dr_silva", "date": "2026-07-01", "time": "09:00", "with_name": "Ana"}
+    args = {"host_id": "dr_silva", "date": "2026-07-01", "time": "09:00", "with_name": "Zilda"}
     await mcp.call_tool("book_appointment", args)
     with pytest.raises(Exception):  # FastMCP surfaces the SchedulerError as a tool error
         await mcp.call_tool("book_appointment", {**args, "with_name": "Bob"})
@@ -325,7 +325,7 @@ async def test_book_today_errors():
     mcp = _server()
     with pytest.raises(Exception):  # past/today date rejected by the domain rule
         await mcp.call_tool("book_appointment", {
-            "host_id": "dr_silva", "date": _TODAY.isoformat(), "time": "09:00", "with_name": "Ana"})
+            "host_id": "dr_silva", "date": _TODAY.isoformat(), "time": "09:00", "with_name": "Zilda"})
 
 
 def test_catalog_hosts_from_env_replaces_demo(monkeypatch):
@@ -400,7 +400,7 @@ def test_seed_appointments_from_env(monkeypatch):
     monkeypatch.delenv("COGNO_SCHEDULER_DSN", raising=False)
     monkeypatch.setenv("COGNO_SCHEDULER_SEED", json.dumps([
         {"appointment_id": "e4d1a201", "host_id": "dr_souza", "date": "2099-01-04",
-         "time": "09:00", "with_name": "Maria", "status": "PENDING", "guest_id": "maria"},
+         "time": "09:00", "with_name": "Odete", "status": "PENDING", "guest_id": "maria"},
         {"appointment_id": "b7c3f902", "host_id": "dr_souza", "date": "2099-01-04",
          "time": "14:00", "with_name": "Paula", "status": "CONFIRMED", "guest_id": "paula"},
     ]))
@@ -423,7 +423,7 @@ async def test_empty_status_filter_hints_other_statuses():
     mcp = _server()
     day = (_TODAY + timedelta(days=1)).isoformat()
     await mcp.call_tool("book_appointment", {
-        "host_id": "dr_silva", "date": day, "time": "09:00", "with_name": "Ana"})
+        "host_id": "dr_silva", "date": day, "time": "09:00", "with_name": "Zilda"})
     # dr_silva auto-confirms → the row is CONFIRMED, not PENDING
     out = _text(await mcp.call_tool("list_appointments", {"status": "PENDING"}))
     assert "No PENDING appointments found" in out

@@ -601,7 +601,7 @@ def _with_description(line: str, description: str) -> str:
 
 def format_service_line(it: CatalogItem, hosts: Sequence[Host]) -> str:
     """The ONE spelling of a service line (the duration-aware booking reads its FIRST line too).
-    ``name — 2 h — R$ 260,00 — Ana, Bia``; a missing value → "sem valor publicado"; ``all_hosts`` →
+    ``name — 2 h — R$ 260,00 — Zilda, Bia``; a missing value → "sem valor publicado"; ``all_hosts`` →
     "todos". A description, when the item has one, follows on a second indented line (``format``
     grid untouched)."""
     value = it.value_text or "sem valor publicado"

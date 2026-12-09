@@ -43,10 +43,10 @@ def _drop_and_store(scope: str) -> PgAppointmentStore:
 
 def test_full_scheduler_flow_through_postgres():
     store = _drop_and_store("acme")
-    store.add_host(Host("dr_silva", "Dr. Silva", "GP"))
+    store.add_host(Host("dr_silva", "Dr. Tavorin", "GP"))
     svc = SchedulerService(store, today=lambda: _TODAY)
 
-    appt = svc.book("dr_silva", "2026-07-01", "09:00", "Ana")
+    appt = svc.book("dr_silva", "2026-07-01", "09:00", "Zilda")
     assert appt.status == "CONFIRMED"                       # dr_silva auto_confirms
     assert "09:00" not in svc.check_availability("dr_silva", "2026-07-01")
 
@@ -71,7 +71,7 @@ def test_partitioned_by_hash_scope_and_isolated():
         assert n == 8                            # 8 HASH(scope) partitions
 
     svc1 = SchedulerService(s1, today=lambda: _TODAY)
-    svc1.book("h", "2026-07-01", "09:00", "Ana")
+    svc1.book("h", "2026-07-01", "09:00", "Zilda")
     assert len(s1.list()) == 1 and len(s2.list()) == 0   # t2 never sees t1's rows
     s1.close()
     s2.close()
@@ -143,7 +143,7 @@ def test_purge_identity_removes_host_and_guest_rows():
     store.add_host(Host("dr_gone", "Dr. Gone", "GP"))
     store.add_host(Host("dr_stays", "Dr. Stays", "GP"))
     svc = SchedulerService(store, today=lambda: _TODAY)
-    svc.book("dr_gone", "2026-07-01", "09:00", "Ana", guest_id="ana_id")
+    svc.book("dr_gone", "2026-07-01", "09:00", "Zilda", guest_id="ana_id")
     svc.book("dr_stays", "2026-07-01", "09:00", "Gone Person", guest_id="dr_gone")
     svc.book("dr_stays", "2026-07-01", "10:00", "Bia", guest_id="bia_id")
 
@@ -164,7 +164,7 @@ def test_two_sided_visibility_survives_postgres():
     store.add_host(Host("dr_heitor", "Dr. Heitor Lacerda", "Cardio", auto_confirm=False))
     svc = SchedulerService(store, today=lambda: _TODAY)
 
-    appt = svc.book("dr_heitor", "2026-07-01", "09:00", "Ana",
+    appt = svc.book("dr_heitor", "2026-07-01", "09:00", "Zilda",
                     guest_id="ana_id", host_name="Dr. Heitor Lacerda")
     assert appt.status == "PENDING"
 
@@ -213,7 +213,7 @@ def test_concurrent_booking_of_one_slot_yields_exactly_one_appointment():
             s.close()
 
     threads = [threading.Thread(target=_book, args=a)
-               for a in (("Ana", "g_ana"), ("Bob", "g_bob"))]
+               for a in (("Zilda", "g_ana"), ("Bob", "g_bob"))]
     for t in threads:
         t.start()
     for t in threads:
@@ -236,9 +236,9 @@ def test_slot_constraint_still_allows_rebook_and_history():
     store.add_host(Host("h1", "Dr. House", auto_confirm=True))
     svc = SchedulerService(store, today=lambda: _TODAY)
 
-    first = svc.book("h1", "2026-07-01", "10:00", "Ana", guest_id="g_ana")
+    first = svc.book("h1", "2026-07-01", "10:00", "Zilda", guest_id="g_ana")
     # same client re-issuing the identical booking is idempotent (EGO↔judge retry safety)
-    assert svc.book("h1", "2026-07-01", "10:00", "Ana",
+    assert svc.book("h1", "2026-07-01", "10:00", "Zilda",
                     guest_id="g_ana").appointment_id == first.appointment_id
 
     svc.cancel(first.appointment_id, reason="freed")
@@ -290,7 +290,7 @@ def test_every_write_path_reports_a_slot_race_in_domain_terms():
     svc = SchedulerService(store, today=lambda: _TODAY)
 
     # reschedule onto a slot occupied after its own pre-check
-    mine = svc.book("h1", "2026-07-01", "09:00", "Ana", guest_id="g_ana")
+    mine = svc.book("h1", "2026-07-01", "09:00", "Zilda", guest_id="g_ana")
     store.add(Appointment(appointment_id="rival1", host_id="h1", date="2026-07-01",
                           time="10:00", with_name="Bob", status="CONFIRMED"))
     _hidden_from_scan(store, "rival1")
@@ -301,7 +301,7 @@ def test_every_write_path_reports_a_slot_race_in_domain_terms():
     store = _drop_and_store("clinic")
     store.add_host(Host("h1", "Dr. House", auto_confirm=True))
     svc = SchedulerService(store, today=lambda: _TODAY)
-    old = svc.book("h1", "2026-07-02", "09:00", "Ana", guest_id="g_ana")
+    old = svc.book("h1", "2026-07-02", "09:00", "Zilda", guest_id="g_ana")
     svc.cancel(old.appointment_id, reason="freed")
     store.add(Appointment(appointment_id="rival2", host_id="h1", date="2026-07-02",
                           time="09:00", with_name="Carol", status="CONFIRMED"))
@@ -327,7 +327,7 @@ def test_primary_key_collision_is_not_reported_as_a_taken_slot():
     store = _drop_and_store("clinic")
     store.add_host(Host("h1", "Dr. House", auto_confirm=True))
     store.add(Appointment(appointment_id="dup", host_id="h1", date="2026-07-01", time="09:00",
-                          with_name="Ana", status="CONFIRMED"))
+                          with_name="Zilda", status="CONFIRMED"))
     with pytest.raises(psycopg.errors.UniqueViolation):        # NOT SlotTakenError
         store.add(Appointment(appointment_id="dup", host_id="h1", date="2026-07-01",
                               time="11:00", with_name="Bob", status="CONFIRMED"))
@@ -344,10 +344,10 @@ def _swept_past_row_pg(scope: str):
     from datetime import timedelta
 
     store = _drop_and_store(scope)
-    store.add_host(Host("dr_silva", "Dr. Silva", "GP"))
-    store.add(Appointment(appointment_id="ontem1", host_id="dr_silva", host_name="Dr. Silva",
+    store.add_host(Host("dr_silva", "Dr. Tavorin", "GP"))
+    store.add(Appointment(appointment_id="ontem1", host_id="dr_silva", host_name="Dr. Tavorin",
                           date=(_TODAY - timedelta(days=1)).isoformat(), time="09:00",
-                          with_name="Beatriz", status="CONFIRMED"))
+                          with_name="Isolde", status="CONFIRMED"))
     svc = SchedulerService(store, today=lambda: _TODAY)
     svc.list_appointments(host_id="dr_silva")
     assert store.get("ontem1").status == "COMPLETED", "premissa: a varredura conclui sozinha"

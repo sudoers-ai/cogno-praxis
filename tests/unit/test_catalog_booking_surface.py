@@ -102,7 +102,7 @@ async def test_no_service_id_is_unchanged_the_compatibility_control():
     """Without ``service_id`` the tools behave as before: a plain slot booking lands and the
     free slots read normally. (No catalog is exercised by the module's other suites.)"""
     store = InMemoryAppointmentStore()
-    store.hosts["dr_silva"] = Host("dr_silva", "Dr. Silva", "GP")
+    store.hosts["dr_silva"] = Host("dr_silva", "Dr. Tavorin", "GP")
     svc = SchedulerService(store, today=lambda: _TODAY)
     out = _text(await build_server(svc).call_tool(
         "book_appointment",
@@ -124,7 +124,7 @@ _MAIN_DESC_SHA = {
 async def test_booking_tool_descriptions_stay_frozen_the_catalog_text_lives_on_the_parameter():
     import hashlib
     store = InMemoryAppointmentStore()
-    store.hosts["dr_silva"] = Host("dr_silva", "Dr. Silva", "GP")
+    store.hosts["dr_silva"] = Host("dr_silva", "Dr. Tavorin", "GP")
     tools = {t.name: t for t in await build_server(
         SchedulerService(store, today=lambda: _TODAY)).list_tools()}
     for name, sha in _MAIN_DESC_SHA.items():

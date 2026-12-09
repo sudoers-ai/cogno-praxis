@@ -58,7 +58,7 @@ _OFFER_RE = re.compile(
     re.IGNORECASE)
 # Particípio E primeira pessoa. Só o particípio estava aqui, e em pt-BR/es a persona diz as
 # duas coisas com palavras diferentes: "foi confirmado" e "confirmei" são a MESMA afirmação
-# e só a primeira era pega. Medido — "Confirmei o agendamento da Ana", com uma leitura no
+# e só a primeira era pega. Medido — "Confirmei o agendamento da Zilda", com uma leitura no
 # trace e zero mutação, passava limpo; o particípio idêntico virava `unverified_status`. Em
 # inglês o buraco não existe porque particípio e pretérito são a mesma palavra
 # ("I confirmed" casa `\bconfirmed\b`), que é justamente por que ele passou despercebido.
@@ -469,7 +469,7 @@ _MUTATIONS = ("confirm_appointment", "complete_appointment", "update_appointment
 
 
 # RECALL, igual ao bookkeeper (`affirmed(recalled=...)`): estativo + marca temporal na mesma
-# cláusula descreve o que já aconteceu. Sem isto, "o agendamento da Maria foi confirmado
+# cláusula descreve o que já aconteceu. Sem isto, "o agendamento da Odete foi confirmado
 # ontem" disparava `unverified_status` com `repairable=True`, e o reparo re-executava com a
 # tool forçada — sobre um `appointment_id` carregado de turno anterior, que é exatamente o
 # dano de linha-errada que o doctor_bench existe para pegar. `já` fica FORA por decisão: em

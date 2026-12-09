@@ -2,8 +2,8 @@
 that keeps the class under a SHORTER one — and answers availability (and a swap) by that name.
 
 The oversight read matched a ``professor=<name>`` as a folded SUBSTRING of the schedule cell. A
-substring is contiguous and one-directional: a SHORTER query sits inside a fuller cell («Silva»
-inside «Ana Silva»), but the registry's FULL name does not sit inside the grade's SHORTER one —
+substring is contiguous and one-directional: a SHORTER query sits inside a fuller cell («Tavorin»
+inside «Zilda Tavorin»), but the registry's FULL name does not sit inside the grade's SHORTER one —
 «Belmira Quostral Vendrim» is not inside «Belmira Quostral» — so the coordinator answered "no
 class found" about a professor whose class was right there under a name one word shorter.
 

@@ -241,7 +241,7 @@ def test_voice_only_claims_it_just_booked_is_corrected():
 
 
 def test_voice_only_first_person_completion_is_corrected():
-    reply = "Pronto! Já marquei sua consulta com a Dra. Silva para amanhã, 15/06. 📅"
+    reply = "Pronto! Já marquei sua consulta com a Dra. Tavorin para amanhã, 15/06. 📅"
     assert ground_reply(reply, had_executor=False).rule == "no_action_taken"
 
 
@@ -287,7 +287,7 @@ def test_server_result_markers_match_the_rules():
         assert avail.startswith(FREE_SLOTS_PREFIX)
         booked = _text(await mcp.call_tool("book_appointment",
                                            {"host_id": "dr_x", "date": "2026-07-01",
-                                            "time": "09:00", "with_name": "Ana"}))
+                                            "time": "09:00", "with_name": "Zilda"}))
         assert booked.startswith(BOOKED_PREFIX) and PENDING_MARK_RE.search(booked)
         appt_id = booked.split()[1].rstrip(":")
         upd = _text(await mcp.call_tool("confirm_appointment",
@@ -420,7 +420,7 @@ def test_slot_offer_is_not_a_working_hours_claim():
 
 def test_professional_attends_phrasing_is_not_a_working_hours_claim():
     # "a Dra atende amanhã" / "quem atende de coração" — bare "atende" must NOT trip rule 7.
-    for reply in ("A Dra. Silva atende amanhã de manhã.",
+    for reply in ("A Dra. Tavorin atende amanhã de manhã.",
                   "Quem atende de coração é o Dr. Heitor."):
         v = ground_reply(reply, tools=(), is_read_query=True)
         assert v is None or v.rule != "unread_settings_claim", reply
@@ -451,22 +451,22 @@ def test_pt_conjured_slots_livres_and_qual_voce_prefere():
 # which is exactly why the hole went unnoticed: the language it was easiest to test in did not
 # have it.
 @pytest.mark.parametrize("locale,reply", [
-    ("pt", "Confirmei o agendamento da Ana."),
-    ("pt", "Cancelei o agendamento da Ana."),
-    ("pt", "Já confirmei o agendamento da Ana."),     # `já` alone is not a past reference
-    ("es", "Confirmé la cita de Ana."),
-    ("es", "Cancelé la cita de Ana."),
-    ("en", "I confirmed Ana's appointment."),          # the control: was already caught
+    ("pt", "Confirmei o agendamento da Zilda."),
+    ("pt", "Cancelei o agendamento da Zilda."),
+    ("pt", "Já confirmei o agendamento da Zilda."),     # `já` alone is not a past reference
+    ("es", "Confirmé la cita de Zilda."),
+    ("es", "Cancelé la cita de Zilda."),
+    ("en", "I confirmed Zilda's appointment."),          # the control: was already caught
 ])
 def test_a_first_person_status_claim_with_no_mutation_is_caught(locale, reply):
-    v = ground_reply(reply, tools=[_list("abc: Ana on 2026-07-08 at 09:00")],
+    v = ground_reply(reply, tools=[_list("abc: Zilda on 2026-07-08 at 09:00")],
                      pending_confirmation=True, locale=locale)
     assert v is not None and v.rule == "unverified_status", f"{locale}: {reply}"
 
 
 @pytest.mark.parametrize("locale,reply", [
-    ("pt", "Confirmei o agendamento da Ana ontem."),
-    ("es", "Confirmé la cita de Ana ayer."),
+    ("pt", "Confirmei o agendamento da Zilda ontem."),
+    ("es", "Confirmé la cita de Zilda ayer."),
 ])
 def test_a_first_person_RECALL_of_yesterday_is_not_a_fabrication(locale, reply):
     """The other half of the same commit, and it has to ship with it.
@@ -474,15 +474,15 @@ def test_a_first_person_RECALL_of_yesterday_is_not_a_fabrication(locale, reply):
     Widening the detector without widening the exemption is the `já` trade made backwards:
     "confirmei ontem" is a legitimate recall of another turn's write, and it would start being
     rewritten as fabrication. The pair moves together or not at all."""
-    v = ground_reply(reply, tools=[_list("abc: Ana on 2026-07-08 at 09:00")],
+    v = ground_reply(reply, tools=[_list("abc: Zilda on 2026-07-08 at 09:00")],
                      pending_confirmation=True, locale=locale)
     assert v is None or v.rule != "unverified_status", f"{locale}: {reply}"
 
 
 @pytest.mark.parametrize("locale,reply", [
-    ("pt", "O agendamento da Ana foi confirmado ontem."),
-    ("es", "La cita de Ana fue confirmada ayer."),
-    ("en", "Ana's appointment was confirmed yesterday."),
+    ("pt", "O agendamento da Zilda foi confirmado ontem."),
+    ("es", "La cita de Zilda fue confirmada ayer."),
+    ("en", "Zilda's appointment was confirmed yesterday."),
 ])
 def test_the_recall_exemption_speaks_every_language_the_bundle_does(locale, reply):
     """It was ONE tuple — the Portuguese one — applied to all three locales.
@@ -491,15 +491,15 @@ def test_the_recall_exemption_speaks_every_language_the_bundle_does(locale, repl
     stative, the exemption never fired, and both legitimate recalls were rewritten as
     fabrications. `bookkeeper/grounding.py` already carries `recalled` per locale; this
     vertical had the same fix wired into one language only."""
-    v = ground_reply(reply, tools=[_list("abc: Ana on 2026-07-08 at 09:00")],
+    v = ground_reply(reply, tools=[_list("abc: Zilda on 2026-07-08 at 09:00")],
                      pending_confirmation=True, locale=locale)
     assert v is None or v.rule != "unverified_status", f"{locale}: {reply}"
 
 
 @pytest.mark.parametrize("locale,reply", [
-    ("pt", "Confirmei o agendamento da Ana."),
-    ("es", "Confirmé la cita de Ana."),
-    ("en", "I confirmed Ana's appointment."),
+    ("pt", "Confirmei o agendamento da Zilda."),
+    ("es", "Confirmé la cita de Zilda."),
+    ("en", "I confirmed Zilda's appointment."),
 ])
 def test_a_first_person_claim_backed_by_a_REAL_mutation_passes(locale, reply):
     """The control arm. A detector that also fires when the persona told the truth is not a

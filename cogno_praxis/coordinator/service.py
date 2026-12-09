@@ -315,7 +315,7 @@ def _by_discipline_and_token(spelling: str, disciplines: set[str],
 
     It is reached only by a spelling :func:`_is_abbreviation_of` matched NOBODY — a name the
     schedule MISSPELT, which is the one shape containment cannot reach: «Damião Queiroz»
-    against a declared «Damião da Silva Queirós» has a word the declared name does not carry,
+    against a declared «Damião da Tavorin Queirós» has a word the declared name does not carry,
     so it is not an abbreviation of it and never will be. The measured turn is the whole reason
     this exists: the owner asked to warn "the professor" and named nobody, the listing handed
     the model the SCHEDULE's spelling, the model passed that spelling to the tool that searches
@@ -376,7 +376,7 @@ def _same_professor(a: tuple[str, ...], b: tuple[str, ...]) -> bool:
 
     The PAIRWISE question, and it gets the strict answer precisely because there is no third
     thing to check it against: equal, or one is the other written out with BOTH the first and
-    the last token agreeing. «Ana» is not «Ana Silva» here — it could be, and nothing in a pair
+    the last token agreeing. «Zilda» is not «Zilda Tavorin» here — it could be, and nothing in a pair
     of strings can say so, and the caller is about to attach a survey result worth R$ 40,00 an
     hour to whoever it picks.
 
@@ -458,31 +458,31 @@ def _own_spellings(label: str, spellings: Iterable[str]) -> set[tuple[str, ...]]
 
     **A privacy filter, so it may only ever NARROW.** It replaced a folded SUBSTRING
     (``_norm(label) in _norm(cell)``), and a name is not a substring of a person: an EMPLOYEE
-    labelled «Ana» read every row of «Mariana Lopes» — her schedule, her faculty record (the
+    labelled «Zilda» read every row of «Mazilda Lopes» — her schedule, her faculty record (the
     calendar then went to HER address) and, through the own-pay door, her classes summed into
-    «Ana»'s remuneration: 1 class of her own became 4. The same filter guards the two WRITES a
+    «Zilda»'s remuneration: 1 class of her own became 4. The same filter guards the two WRITES a
     professor can make (``confirm_swap``, ``record_class_response``), so the substring also let
-    «Ana» move and decline «Mariana Lopes»'s class.
+    «Zilda» move and decline «Mazilda Lopes»'s class.
 
     Two conditions, both over whole TOKENS folded by :func:`_norm`:
 
     1. **the spelling is the label's, pairwise** — :func:`_same_professor`, the strict rule
        the caller's own IBOPE result was already read by: equal, or one is the other written
-       out with BOTH the first and the last token agreeing. «Ana Lopes» ⊂ «Ana Maria Lopes» is
-       hers; «Ana Lopes» against «Mariana Lopes» (a shared family name) is not.
+       out with BOTH the first and the last token agreeing. «Zilda Lopes» ⊂ «Zilda Odete Lopes» is
+       hers; «Zilda Lopes» against «Mazilda Lopes» (a shared family name) is not.
     2. **nothing else on the sheet could claim it** — for every spelling on the sheet, it is
        the same person as the candidate exactly when it is the same person as the label. The
-       pairwise rule cannot see a THIRD name: labelled «Ana Lopes», a sheet carrying «Ana Maria
-       Lopes» AND «Ana Beatriz Lopes» holds two people who both fit, and labelled «Ana Maria
-       Lopes», a row written «Ana Lopes» beside an «Ana Beatriz Lopes» may be either. Such a
+       pairwise rule cannot see a THIRD name: labelled «Zilda Lopes», a sheet carrying «Zilda Odete
+       Lopes» AND «Zilda Isolde Lopes» holds two people who both fit, and labelled «Zilda Odete
+       Lopes», a row written «Zilda Lopes» beside an «Zilda Isolde Lopes» may be either. Such a
        spelling is dropped. The label's EXACT spelling always survives this — it disagrees
        with nothing, by construction.
 
     **What it refuses that is somebody's own, counted rather than hidden:** a label that drops
-    the FAMILY name («Ana Maria» against «Ana Maria Lopes»), a label that is a bare first name
-    («Ana» against «Ana Lopes»), a title on the sheet («Prof. Ana Lopes»), and an initial
-    («Ana M. Lopes»). The first two are, token for token, the shape of a DIFFERENT person
-    («Ana Maria» against «Ana Maria Costa», «Ana» against «Ana Silva»): no pairwise rule tells
+    the FAMILY name («Zilda Odete» against «Zilda Odete Lopes»), a label that is a bare first name
+    («Zilda» against «Zilda Lopes»), a title on the sheet («Prof. Zilda Lopes»), and an initial
+    («Zilda M. Lopes»). The first two are, token for token, the shape of a DIFFERENT person
+    («Zilda Odete» against «Zilda Odete Mervo», «Zilda» against «Zilda Tavorin»): no pairwise rule tells
     them apart, and in a privacy filter the disqualifying error is the leak, so they go to the
     refusal. What reopens them is the identity's label carrying the full name the sheet uses.
     No ``difflib``, no suggestion, no resemblance — a fuzzy rule here would widen a leak.
@@ -506,8 +506,8 @@ def _near_spellings(label: str, spellings: Iterable[str]) -> bool:
     The second state of a non-oversight read that comes back EMPTY, and the one that must not be
     reported as the first. :func:`_own_spellings` returning nothing means one of two things:
     the sheet holds no name like this one (then "no classes" is the truth), or it holds a name
-    this rule REFUSED to call the caller's — «Ana» beside «Ana Lopes», «Ana Maria» beside «Ana
-    Maria Lopes», «Ana Lopes» beside «Prof. Ana Lopes», or a fuller spelling another name on the
+    this rule REFUSED to call the caller's — «Zilda» beside «Zilda Lopes», «Zilda Odete» beside «Zilda
+    Odete Lopes», «Zilda Lopes» beside «Prof. Zilda Lopes», or a fuller spelling another name on the
     sheet also fits. In that second world the classes may well exist and what failed is the
     IDENTIFICATION; answering "No classes found." there is a false sentence a professor acts on.
 
@@ -532,8 +532,8 @@ def _note_unconfirmed(report: "Optional[ReadReport]", label: str,
                       mine: set[tuple[str, ...]], spellings: Iterable[str]) -> None:
     """The THIRD state of a non-oversight read: the label resolved to SOME rows, and other rows
     carry a name that looks like it (:func:`_near_spellings`) but could not be confirmed as the
-    caller's. Measured on the first cut of this rule: «Ana Lopes» on a sheet with one «Ana
-    Lopes» row and two «Prof. Ana Lopes» rows answered 4 h / R$ 400,00 with nothing to say two
+    caller's. Measured on the first cut of this rule: «Zilda Lopes» on a sheet with one «Zilda
+    Lopes» row and two «Prof. Zilda Lopes» rows answered 4 h / R$ 400,00 with nothing to say two
     classes were left out — a partial answer read as a whole one.
 
     It records a BIT on ``report`` (:attr:`ReadReport.unconfirmed_similar`) and nothing else —
@@ -1598,7 +1598,7 @@ class CoordinatorService:
 
         **Which rows are this professor's is :func:`_same_professor`'s question, not a
         substring's.** It used to be ``want in _norm(cell)``, and a name is not a prefix of a
-        person: «Ana» took «Ana Silva»'s survey result, «Silva» took every Silva's, and the
+        person: «Zilda» took «Zilda Tavorin»'s survey result, «Tavorin» took every Tavorin's, and the
         winner was whichever one happened to be the only match — a bonus of R$ 30,00 or
         R$ 40,00 an hour landing on somebody else's pay, or a real result lost to a
         disagreement between two rows about two different people. The predicate is the one
@@ -1607,10 +1607,10 @@ class CoordinatorService:
 
         **And pairwise was not enough: it is :func:`_own_spellings`, with the THIRD-NAME guard,
         over the survey tab AND the schedule (``universe``).** Measured on ``6c07c7a``: labelled
-        «Ana Lopes», a survey tab holding only «Ana Maria Lopes» (92 %) and a schedule that also
-        carries «Ana Beatriz Lopes» — the caller was handed Ana Maria's 92 % and the R$ 40,00/h
-        band, because «Ana Lopes» ⊂ «Ana Maria Lopes» agrees on first and last name and the pair
-        cannot see that «Ana Beatriz Lopes» fits the label just as well. The schedule's names
+        «Zilda Lopes», a survey tab holding only «Zilda Odete Lopes» (92 %) and a schedule that also
+        carries «Zilda Isolde Lopes» — the caller was handed Zilda Odete's 92 % and the R$ 40,00/h
+        band, because «Zilda Lopes» ⊂ «Zilda Odete Lopes» agrees on first and last name and the pair
+        cannot see that «Zilda Isolde Lopes» fits the label just as well. The schedule's names
         are the universe because the survey tab is usually a subset of the people: the person
         who could claim a result is often only on the schedule.
         """
@@ -1825,7 +1825,7 @@ class CoordinatorService:
         something else, which is the only day it could cost anybody anything.
 
         **What the pairing costs, stated because it is a real loss:** a person whose family
-        name CHANGED and who kept their address — «Maria Silva» and «Maria Souza» on one
+        name CHANGED and who kept their address — «Odete Tavorin» and «Odete Vantour» on one
         e-mail — no longer joins. It does not occur in this tenant's data, the direction of
         the error is the safe one (a sum that is short), and the outcome is visible: two
         blocks and a note on each. Parked by name: ``mudanca-de-apelido-com-o-mesmo-email``.
@@ -2060,8 +2060,8 @@ class CoordinatorService:
         does that this does not. What this adds, and the listing has no need for, is the
         refusal when the name matches MORE THAN ONE professor: the listing shows each of
         their lines with the professor on it, so a supervisor sees two people; the estimate
-        would sum both under one name, which is the bare-sum defect in a new coat — ``"Ana"``
-        is inside ``"Mariana"``. A name that matches nobody refuses too, rather than answering
+        would sum both under one name, which is the bare-sum defect in a new coat — ``"Zilda"``
+        is inside ``"Mazilda"``. A name that matches nobody refuses too, rather than answering
         "no classes" about a person who does not exist.
 
         **It searches the GROUPS, so a name that matches two SPELLINGS of one person is not an
@@ -2313,7 +2313,7 @@ class CoordinatorService:
         records = self._faculty_records(report)
         if not oversight:
             # The schedule's rule (:func:`_own_spellings`), not a substring: the record holds
-            # the e-mail a calendar is sent to, and «Ana» used to get «Mariana Lopes»'s.
+            # the e-mail a calendar is sent to, and «Zilda» used to get «Mazilda Lopes»'s.
             mine = _own_spellings(identity_label, (name for name, _rec in records))
             if not mine and _near_spellings(identity_label, (name for name, _rec in records)):
                 raise CoordinatorAccessError(_LABEL_UNRESOLVED)

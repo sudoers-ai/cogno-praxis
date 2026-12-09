@@ -4,7 +4,7 @@ registry's full name designates — not in the read, and above all not in the sw
 ``_professor_designates`` reads ``_is_abbreviation_of`` PAIRWISE, in both directions. Reversed
 (cell shorter than the query), a one-word cell «Belmira» is an "abbreviation" of «Belmira
 Quostral Vendrim»: same first word, every word of it inside. That one word is somebody else as
-easily as her (``_same_professor``: «Ana» is not «Ana Silva», nothing in a pair of strings can
+easily as her (``_same_professor``: «Zilda» is not «Zilda Tavorin», nothing in a pair of strings can
 say so). ``confirm_swap`` takes ``src_matches[0]`` with no check of whose class it is, so when
 that other Belmira teaches on the same date and her row comes first, the swap MOVES HER CLASS.
 On the base the full name matched nothing and the swap refused («No class found») — safe.

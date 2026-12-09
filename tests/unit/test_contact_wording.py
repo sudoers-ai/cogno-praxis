@@ -68,7 +68,7 @@ AT_MAIN = {
     # (`contact_wording.WORDINGS`) stays in sync and reversing the swap still rebuilds this file.
     ("scheduler", "system"): "4e00df4ee46cade9c804e2132ba6c74263dc611f19928a5eaf186ed434a92372",
     # scheduler voice regenerated 2026-11-12, deliberately: the illustrative examples no longer
-    # lend the reply a name, a title or a gender («a Dra. Silva» → «a profissional»), and a rule
+    # lend the reply a name, a title or a gender («a Dra. Tavorin» → «a profissional»), and a rule
     # above them says to take the name only from the tools. None of the FIVE paired sentences
     # (the `{identity_label}` greetings) changed — they stop before the example's professional —
     # so `contact_wording.WORDINGS` stays in sync (`test_every_today…` is green) and the

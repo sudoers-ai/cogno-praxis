@@ -359,7 +359,7 @@
 
 ### Fixed — the voice examples no longer lend the reply a name, a title or a gender
 
-- **`scheduler/prompts/voice.txt`**: the illustrative examples named a professional («a Dra. Silva»), and a model writing the reply copied that name — and its feminine title — in place of the professional the tools actually returned, inventing a name and a gender for a real booking. The examples now say «a profissional», carry no surname, and a new rule above them is explicit: name the professional exactly as the tools wrote them, name and title as listed, and never take a name, a title or a gender from the examples. Measured on a secretary bench run (local model). The host embeds this persona prompt, so its pinned prompt digests on the host side are regenerated deliberately and the model half is re-measured there (n=3); nothing in this library reads the bytes.
+- **`scheduler/prompts/voice.txt`**: the illustrative examples named a professional («a Dra. Tavorin»), and a model writing the reply copied that name — and its feminine title — in place of the professional the tools actually returned, inventing a name and a gender for a real booking. The examples now say «a profissional», carry no surname, and a new rule above them is explicit: name the professional exactly as the tools wrote them, name and title as listed, and never take a name, a title or a gender from the examples. Measured on a secretary bench run (local model). The host embeds this persona prompt, so its pinned prompt digests on the host side are regenerated deliberately and the model half is re-measured there (n=3); nothing in this library reads the bytes.
 
 ### Changed — one public list of honorifics
 
@@ -1911,7 +1911,7 @@ The test file `test_email_markers_are_one_list.py` named below is now
 
 - **`coordinator` — três seguimentos do #142: a resposta parcial diz que é parcial; a escrita
   ambígua fica provada intacta; o resultado IBOPE deixa de ir para outra pessoa.** (F1) Com o
-  rótulo «Ana Lopes» numa folha com uma linha «Ana Lopes» e duas «Prof. Ana Lopes», a agenda e a
+  rótulo «Zilda Lopes» numa folha com uma linha «Zilda Lopes» e duas «Prof. Zilda Lopes», a agenda e a
   remuneração própria davam 4 h · R$ 400,00 **sem nota nenhuma** (antes do #142 eram 12 h). O
   filtro tinha razão em recusar as duas linhas; a resposta é que não podia parecer inteira. Agora
   `ReadReport.unconfirmed_similar` (um BIT) põe no rodapé «há linhas com um nome parecido com o
@@ -1919,22 +1919,22 @@ The test file `test_email_markers_are_one_list.py` named below is now
   agenda, as leituras do dia, a ficha e a remuneração, incluindo o ramo «No classes found». (F2)
   `confirm_swap` e `record_class_response` com um rótulo ambíguo recusam, e a folha é comparada
   antes e depois, com uma âncora que prova que a mesma escrita, por um rótulo resolvido, a muda.
-  (F3) O `_ibope_result` era par a par: «Ana Lopes», com um separador IBOPE que só tinha «Ana
-  Maria Lopes» (92 %) e uma «Ana Beatriz Lopes» na agenda, recebia os 92 % da Ana Maria e a faixa
+  (F3) O `_ibope_result` era par a par: «Zilda Lopes», com um separador IBOPE que só tinha «Zilda
+  Odete Lopes» (92 %) e uma «Zilda Isolde Lopes» na agenda, recebia os 92 % da Zilda Odete e a faixa
   de R$ 40,00/h. Passa a usar o mesmo `_own_spellings` com a guarda, sobre o separador E a agenda.
 
 - **`coordinator` — um professor (papel não-oversight) vê as linhas com o SEU nome, não as de
   todo nome que o contém.** O ramo não-oversight de `_visible` e de `get_professor_info` fixava a
   leitura ao rótulo da identidade por SUBSTRING dobrada, e «ana» está dentro de «mariana». Medido
-  na base com um EMPLOYEE «Ana» (1 aula sua, 3 de «Mariana Lopes»): o horário devolvia 4 linhas;
+  na base com um EMPLOYEE «Zilda» (1 aula sua, 3 de «Mazilda Lopes»): o horário devolvia 4 linhas;
   a remuneração PRÓPRIA dava 16 h · R$ 1.600,00 em vez de 4 h · R$ 400,00; `professor_email`
   devolvia o endereço da outra professora (para onde iria o calendário); e as duas ESCRITAS atrás
   do mesmo filtro — `record_class_response` e `confirm_swap` — recusaram e moveram a aula DELA.
   Agora é `_own_spellings`: igualdade por tokens dobrados com a regra que o IBOPE próprio já usava
   (`_same_professor` — igual, ou a forma mais completa com o primeiro E o último nome iguais), e
   uma grafia que OUTRO nome da folha também reclama é largada. Fecha as 9 formas de fuga medidas
-  (incluindo o apelido partilhado, «Ana Lopes» vs «Mariana Lopes»); aceita a forma curta («Ana
-  Lopes» → «Ana Maria Lopes», que a substring RECUSAVA), acentos, caixa, espaços e a partícula.
+  (incluindo o apelido partilhado, «Zilda Lopes» vs «Mazilda Lopes»); aceita a forma curta («Zilda
+  Lopes» → «Zilda Odete Lopes», que a substring RECUSAVA), acentos, caixa, espaços e a partícula.
   **Recusa, contadas, 4 formas que podem ser do próprio**: rótulo sem o apelido, rótulo só com o
   primeiro nome, título na folha e inicial (as três primeiras a substring ACEITAVA). As duas
   primeiras são, token a token, a forma de uma pessoa DIFERENTE, e num filtro de privacidade o

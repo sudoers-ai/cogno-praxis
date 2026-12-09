@@ -1139,8 +1139,8 @@ class SchedulerService:
     def _refuse_if_slot_retaken(self, appt: Appointment) -> None:
         """Bringing a row back to the LIVE agenda must not double-book its old slot.
 
-        Measured on the shipped in-memory store: cancel Ana 09:00 → book Bia 09:00 → confirm
-        Ana's id → two CONFIRMED rows at 09:00. The service trusted ``store.update`` to raise,
+        Measured on the shipped in-memory store: cancel Zilda 09:00 → book Bia 09:00 → confirm
+        Zilda's id → two CONFIRMED rows at 09:00. The service trusted ``store.update`` to raise,
         but only the Postgres adapter does; the default overwrites blindly. A rule the default
         store does not enforce is not a rule."""
         # By INTERVAL, not equal start: a 2-hour row revived at 10:00 must not land on a booking
@@ -1178,7 +1178,7 @@ class SchedulerService:
         #
         # It was refused as an integrity rule ("a finished appointment cannot be un-completed").
         # But the dominant way a row REACHES completed is nobody's decision: `_sweep_expired`
-        # terminalizes every past CONFIRMED into COMPLETED on the next listing. So "a Beatriz
+        # terminalizes every past CONFIRMED into COMPLETED on the next listing. So "a Isolde
         # não veio" always arrives against a completion the SYSTEM made, and the professional
         # met a wall. #79 answered by naming a two-step way around it (confirm back, then
         # cancel) — and #80 measured that the detour is a RACE: the same sweep re-completes the
