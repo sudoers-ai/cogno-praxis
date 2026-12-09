@@ -170,7 +170,7 @@ NEIGHBOURS_AT_MAIN = {
     # added (the catalog step, filled host-side; empty renders byte-for-byte as before).
     "scheduler/system.txt": "4e00df4ee46cade9c804e2132ba6c74263dc611f19928a5eaf186ed434a92372",
     # scheduler/voice.txt: regenerated 2026-11-12, deliberately — the voice examples no longer
-    # lend the reply a name, a title or a gender («a Dra. Silva» → «a profissional»).
+    # lend the reply a name, a title or a gender («a Dra. Tavorin» → «a profissional»).
     "scheduler/voice.txt": "b420762b7ac5f045503299c204ab63420033be450246f35e7a505541170b2d5e",
     # the three commercial personas — their slots are neighbours of the bookkeeper change (they
     # did not move it, it did not move them). system.txt and voice.txt of all three were

@@ -398,15 +398,15 @@ Then just talk, in any language:
 
 ```
 você> oi, queria marcar uma consulta com o dr silva amanhã às 9 da manhã
-  [NOUMENO]  "Hello, I would like to schedule an appointment with Dr. Silva tomorrow at 9…"  (pt → en)
+  [NOUMENO]  "Hello, I would like to schedule an appointment with Dr. Tavorin tomorrow at 9…"  (pt → en)
   [NER]      ACTION_REQUEST · NEUTRAL · domains=['HEALTH'] · pii_risk=NONE
   [ID]       route=EGO · goal=NEW · turn=1
   [EGO]      resolve_date(expression=tomorrow) ✓
   [EGO]      check_availability(host_id=dr_silva, date=2026-07-11) ✗   ← Saturday: rejected
   [EGO]      book_appointment(host_id=dr_silva, date=2026-07-13, time=09:00, …) ✓
   [JUDGE]    approved=True
-SECRETARY> Oi, Ana! 😊 Amanhã, 11/07, não tem expediente aos sábados, então sua
-           consulta com o Dr. Silva foi marcada para o próximo dia útil, 13/07, às 9h. ✅
+SECRETARY> Oi, Zilda! 😊 Amanhã, 11/07, não tem expediente aos sábados, então sua
+           consulta com o Dr. Tavorin foi marcada para o próximo dia útil, 13/07, às 9h. ✅
 ```
 
 That weekend recovery is the pipeline working as designed: the vertical's

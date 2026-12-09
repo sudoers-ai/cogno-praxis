@@ -35,7 +35,7 @@ def test_parse_and_read_range_downloads_once(monkeypatch):
     xlsx = _xlsx("Secretaria", [
         ["meta"], [""], [""],
         ["Data", "Professor", "Disciplina"],
-        ["13/07/2026", "Ana", "Redes"],
+        ["13/07/2026", "Zilda", "Redes"],
     ])
     calls = {"n": 0}
 
@@ -47,7 +47,7 @@ def test_parse_and_read_range_downloads_once(monkeypatch):
     store = GoogleSheetsStore("tok")
     got = store.read_range("SID", "Secretaria", "A4:C10")     # skips the 3 metadata rows
     assert got[0] == ["Data", "Professor", "Disciplina"]
-    assert got[1] == ["13/07/2026", "Ana", "Redes"]
+    assert got[1] == ["13/07/2026", "Zilda", "Redes"]
     # a second read of the same sheet is served from cache → still one download
     store.read_range("SID", "Secretaria", "A4:C10")
     assert calls["n"] == 1
@@ -103,7 +103,7 @@ def test_fetch_falls_back_to_media_on_403(monkeypatch):
 def test_swap_rows_builds_batch_update(monkeypatch):
     xlsx = _xlsx("Secretaria", [
         ["Data", "Dia", "Professor", "Disciplina", "Sala"],
-        ["16/07/2026", "Ter", "Ana", "Redes", "101"],       # abs row 2 (1-based) → range row 1
+        ["16/07/2026", "Ter", "Zilda", "Redes", "101"],       # abs row 2 (1-based) → range row 1
         ["18/07/2026", "Qui", "", "Livre", "205"],          # abs row 3 → range row 2
     ])
     monkeypatch.setattr(GoogleSheetsStore, "_fetch", lambda self, sid: xlsx)
@@ -114,7 +114,7 @@ def test_swap_rows_builds_batch_update(monkeypatch):
     store.swap_rows("SID", "Secretaria", "A1:E10", 1, 2, content_cols=[2, 3, 4])
     ranges = {d["range"]: d["values"][0][0] for d in pushed["data"]}
     # content cols (C,D,E) exchanged between sheet rows 2 and 3; Data/Dia (A,B) untouched
-    assert ranges["'Secretaria'!C2"] == "" and ranges["'Secretaria'!C3"] == "Ana"
+    assert ranges["'Secretaria'!C2"] == "" and ranges["'Secretaria'!C3"] == "Zilda"
     assert ranges["'Secretaria'!D2"] == "Livre" and ranges["'Secretaria'!D3"] == "Redes"
     assert "'Secretaria'!A2" not in ranges and "'Secretaria'!B2" not in ranges
 
@@ -128,7 +128,7 @@ def test_swap_rows_follows_the_values_with_a_format_update(monkeypatch):
     back with the tab's numeric sheetId."""
     xlsx = _xlsx("Secretaria", [
         ["Data", "Dia", "Professor", "Disciplina", "Sala"],
-        ["16/07/2026", "Ter", "Ana", "Redes", "101"],       # abs row 2 (1-based) → range row 1
+        ["16/07/2026", "Ter", "Zilda", "Redes", "101"],       # abs row 2 (1-based) → range row 1
         ["18/07/2026", "Qui", "", "Livre", "205"],          # abs row 3 → range row 2
     ])
     monkeypatch.setattr(GoogleSheetsStore, "_fetch", lambda self, sid: xlsx)
@@ -151,7 +151,7 @@ def test_swap_rows_follows_the_values_with_a_format_update(monkeypatch):
         return f"'Secretaria'!{col}{row}"
 
     ranges = {d["range"]: d["values"][0][0] for d in pushed_values["data"]}
-    assert ranges[_cell("C", 2)] == "" and ranges[_cell("C", 3)] == "Ana"
+    assert ranges[_cell("C", 2)] == "" and ranges[_cell("C", 3)] == "Zilda"
     assert ranges[_cell("D", 2)] == "Livre" and ranges[_cell("D", 3)] == "Redes"
     assert _cell("A", 2) not in ranges and _cell("B", 2) not in ranges
 
@@ -176,7 +176,7 @@ def test_swap_rows_swaps_the_values_even_when_the_format_path_fails(monkeypatch,
     never worse — and the adapter logs one closed line and returns without raising."""
     xlsx = _xlsx("Secretaria", [
         ["Data", "Professor", "Disciplina"],
-        ["16/07/2026", "Ana", "Redes"],                     # abs row 2 → range row 1
+        ["16/07/2026", "Zilda", "Redes"],                     # abs row 2 → range row 1
         ["18/07/2026", "", "Livre"],                        # abs row 3 → range row 2
     ])
     monkeypatch.setattr(GoogleSheetsStore, "_fetch", lambda self, sid: xlsx)
@@ -194,7 +194,7 @@ def test_swap_rows_swaps_the_values_even_when_the_format_path_fails(monkeypatch,
         store.swap_rows("SID", "Secretaria", "A1:C10", 1, 2, content_cols=[1, 2])   # no raise
 
     ranges = {d["range"]: d["values"][0][0] for d in pushed_values["data"]}
-    assert ranges["'Secretaria'!B2"] == "" and ranges["'Secretaria'!B3"] == "Ana"   # values moved
+    assert ranges["'Secretaria'!B2"] == "" and ranges["'Secretaria'!B3"] == "Zilda"   # values moved
     msgs = [r.getMessage() for r in caplog.records]
     assert any("event=sheet_format_swap_failed" in m for m in msgs), msgs
 
@@ -208,7 +208,7 @@ def test_write_cell_pushes_one_range_and_drops_the_cache(monkeypatch):
     listing. ``swap_rows`` drops it for the same reason."""
     xlsx = _xlsx("Secretaria", [
         ["Data", "Dia", "Professor", "Disciplina", "Status"],
-        ["16/07/2026", "Ter", "Ana", "Redes", ""],          # abs row 2 (1-based) → range row 1
+        ["16/07/2026", "Ter", "Zilda", "Redes", ""],          # abs row 2 (1-based) → range row 1
     ])
     monkeypatch.setattr(GoogleSheetsStore, "_fetch", lambda self, sid: xlsx)
     pushed = {}

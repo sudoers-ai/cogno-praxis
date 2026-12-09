@@ -54,7 +54,7 @@ def test_the_declared_set_is_the_literal_values_of_the_rules():
 
 
 def test_names_and_sentences_are_never_values():
-    assert declared_values("Fale com a Ana Beltrão. Atendemos todos os clientes. Sala 3.") == ()
+    assert declared_values("Fale com a Zilda Beltrão. Atendemos todos os clientes. Sala 3.") == ()
 
 
 def test_two_grammars_are_one_value_and_a_thousands_point_is_never_a_decimal():

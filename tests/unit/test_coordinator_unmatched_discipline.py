@@ -30,7 +30,7 @@ def _service() -> CoordinatorService:
     store = InMemorySpreadsheetStore()
     store.put(_ID_A, "Secretaria", _grid([_row("2026-09-10", "Bancos NoSQL", PROF),
                                           _row("2026-08-20", "Bancos NoSQL", PROF),   # past
-                                          _row("2026-09-10", "Redes", "Ana")]))       # not his
+                                          _row("2026-09-10", "Redes", "Zilda")]))       # not his
     store.put(_ID_B, "Secretaria", _grid([_row("2026-09-17", "Spark Distribuído", PROF),
                                           _row("2026-11-19", "Spark Distribuído", PROF)]))  # far
     store.put(_ID_C, "Secretaria", _grid([_row("2026-09-12", "Livre", PROF)]))       # free slot

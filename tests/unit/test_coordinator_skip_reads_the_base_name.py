@@ -60,11 +60,11 @@ _RULES_DEFAULT = _COMMON
 #: A label that is the first letters of a discipline, «Fisica», with no word boundary after them.
 _RULES_FIS = _COMMON + 'SKIP_LABELS: "Fis"\n'
 
-_CLASSES = [["03/09/2026", "Qui", "Ana", "Deep Learning", "101"],
-            ["17/09/2026", "Qui", "Ana", "Deep Learning", "101"]]
+_CLASSES = [["03/09/2026", "Qui", "Zilda", "Deep Learning", "101"],
+            ["17/09/2026", "Qui", "Zilda", "Deep Learning", "101"]]
 
 
-def _svc(cell: str, *, rules: str = _RULES_FERIADO, professor: str = "Ana") -> CoordinatorService:
+def _svc(cell: str, *, rules: str = _RULES_FERIADO, professor: str = "Zilda") -> CoordinatorService:
     store = InMemorySpreadsheetStore()
     store.put(_SID, "Secretaria", [[""] * 5, [""] * 5, [""] * 5, list(_HEADER)]
               + [list(r) for r in _CLASSES] + [["07/09/2026", "Seg", professor, cell, "101"]])
@@ -73,12 +73,12 @@ def _svc(cell: str, *, rules: str = _RULES_FERIADO, professor: str = "Ana") -> C
 
 def _sites(svc: CoordinatorService, cell: str) -> dict[str, object]:
     """Where the row went, in the three places a class reaches."""
-    agenda = [e.subject for e in svc.get_professor_schedule(identity_label="Ana", role="PROFESSOR")]
+    agenda = [e.subject for e in svc.get_professor_schedule(identity_label="Zilda", role="PROFESSOR")]
     report = ReadReport()
     # a discipline nobody teaches, so the read fills the footer's closed list
-    svc.get_professor_schedule(identity_label="Ana", role="PROFESSOR", discipline="Química",
+    svc.get_professor_schedule(identity_label="Zilda", role="PROFESSOR", discipline="Química",
                                report=report)
-    pay = svc.estimate_professor_pay(identity_label="Ana", role="PROFESSOR", period="09/2026")
+    pay = svc.estimate_professor_pay(identity_label="Zilda", role="PROFESSOR", period="09/2026")
     lines = {ln.subject: ln.classes for g in pay.groups for ln in g.lines}
     return {"agenda": cell in agenda, "footer": cell in report.known_disciplines,
             "pay": lines.get(cell, 0), "deep_learning": lines.get("Deep Learning", 0)}
@@ -169,11 +169,11 @@ def test_a_swap_onto_a_named_holiday_is_refused_as_a_holiday():
     a date that «already has a class scheduled»; it is a holiday, and the refusal says so."""
     store = InMemorySpreadsheetStore()
     store.put(_SID, "Secretaria", [[""] * 5, [""] * 5, [""] * 5, list(_HEADER),
-                                   ["16/09/2026", "Qua", "Ana", "Deep Learning", "101"],
+                                   ["16/09/2026", "Qua", "Zilda", "Deep Learning", "101"],
                                    ["21/09/2026", "Seg", "", "Feriado - Tiradentes", ""]])
     svc = CoordinatorService(store, CoordinatorConfig(_RULES_FERIADO), today=lambda: date(2026, 9, 1))
     with pytest.raises(CoordinatorError) as exc:
-        svc.confirm_swap(professor="Ana", original_date="16/09/2026", new_date="21/09/2026",
+        svc.confirm_swap(professor="Zilda", original_date="16/09/2026", new_date="21/09/2026",
                          role="SUPERVISOR", identity_label="Sofia")
     msg = " ".join(str(exc.value).split())
     assert 'is marked "Feriado - Tiradentes"' in msg and "no class can be moved onto it" in msg

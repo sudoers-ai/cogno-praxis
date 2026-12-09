@@ -75,7 +75,7 @@ _HHMM_RE = _re.compile(r"\b(\d{1,2}:\d{2})\b")
 
 
 def _host_id_from_who(who: str) -> str:
-    """``"Dr. Silva (dr_silva)"`` → ``"dr_silva"``; a bare ``"dr_silva"`` → itself. The echoed
+    """``"Dr. Tavorin (dr_silva)"`` → ``"dr_silva"``; a bare ``"dr_silva"`` → itself. The echoed
     professional is ``f"{host.name} ({host.host_id})"`` (check_availability), so the id is the
     parenthesised tail; a form with no tail is used whole (the id is all there is)."""
     tail = _HOST_ID_RE.search(who.strip())
@@ -332,7 +332,7 @@ def build_server(service: Optional[SchedulerService] = None, *, name: str = "cog
 
         Use it whenever someone says they will be AWAY, not only when they say "block":
         "vou entrar de férias", "vou viajar", "não vou atender na sexta", "estarei fora
-        semana que vem", "tenho um congresso terça", "Dr. Silva is out on Friday",
+        semana que vem", "tenho um congresso terça", "Dr. Tavorin is out on Friday",
         "block the afternoon". If the dates are missing, ask which ones — do not look for
         an absence record, there is none: an absence IS a block on this agenda.
         """
@@ -437,7 +437,7 @@ def build_server(service: Optional[SchedulerService] = None, *, name: str = "cog
                             role: str = "") -> str:
         """Confirm an appointment — accept a PENDING request, or re-activate a canceled one.
 
-        Use this for "confirma o da Maria", "pode confirmar", "aceito". To CANCEL, call
+        Use this for "confirma o da Odete", "pode confirmar", "aceito". To CANCEL, call
         ``cancel_appointment`` — this tool never cancels.
 
         The ids MUST come from a ``list_appointments`` call in THIS conversation turn —
@@ -552,9 +552,9 @@ def _catalog_hosts() -> list[Host]:
     # dr_souza requires manual acceptance (auto_confirm=False) → bookings stay PENDING until
     # the professional accepts; dr_silva auto-confirms. Demonstrates the per-professional flag.
     return [
-        Host("dr_silva", "Dr. Silva", "General Practitioner"),
-        Host("dr_souza", "Dr. Souza", "Cardiologist", auto_confirm=False),
-        Host("ana", "Ana Reception", "Front Desk"),
+        Host("dr_silva", "Dr. Tavorin", "General Practitioner"),
+        Host("dr_souza", "Dr. Vantour", "Cardiologist", auto_confirm=False),
+        Host("ana", "Zilda Reception", "Front Desk"),
     ]
 
 

@@ -66,7 +66,7 @@ OVERSIGHT = {"identity_label": "Coordenação", "role": "SUPERVISOR"}
 
 # The declared people. TEIXEIRA is on TWO rows — the tab's unit is the discipline, not the
 # person — and the SECOND of them carries the discipline this whole file turns on.
-TEIXEIRA = "Romualdo da Silva Teixeira"
+TEIXEIRA = "Romualdo da Tavorin Teixeira"
 CORREIA = "Ivone Bastos Correia"
 NUNES = "Romualdo Bettencourt Nunes"      # only in the WIDENED cast, for the ambiguity twin
 ALGEBRA, ESTATISTICA, REDES = "Álgebra Linear", "Estatística Aplicada", "Redes Industriais"
@@ -125,7 +125,7 @@ def _blocks(svc: CoordinatorService):
 # ── the twin: the misspelt spelling is SHOWN as the declared one ──────────────────────
 def test_a_MISSPELT_spelling_is_shown_under_the_name_the_faculty_records_DECLARE():
     """The measured turn, in one line of one listing. The schedule writes «Romualdo Teixeiro»;
-    the faculty tab declares «Romualdo da Silva Teixeira» and says he teaches this discipline;
+    the faculty tab declares «Romualdo da Tavorin Teixeira» and says he teaches this discipline;
     nobody else who teaches it shares a word of that name. So the briefing hands on the
     spelling the directory carries, and the schedule's own never leaves this vertical."""
     out = _briefing(_svc(faculty=FACULTY))

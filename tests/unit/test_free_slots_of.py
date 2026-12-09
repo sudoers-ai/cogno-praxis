@@ -39,7 +39,7 @@ async def test_round_trip_through_the_real_printer():
 def test_the_overflow_slots_are_filed_under_the_next_day():
     """The full-day overflow line offers the NEXT day's slots; they belong to that day, not the
     full one — a guard that reads this must not arm the full day it says has nothing."""
-    line = ("Dr. Silva (dr_silva) has no free slots on 2026-12-14. "
+    line = ("Dr. Tavorin (dr_silva) has no free slots on 2026-12-14. "
             "Next available day is 2026-12-15: 14:00, 15:00 — offer this to the client.")
     assert free_slots_of(line) == {("dr_silva", "2026-12-15"): {"14:00", "15:00"}}
 
@@ -51,7 +51,7 @@ def test_the_host_id_is_the_parenthesised_tail():
 
 
 @pytest.mark.parametrize("line", [
-    "Dr. Silva (dr_silva) has no free slots on 2026-12-14 (and none in the next two weeks).",
+    "Dr. Tavorin (dr_silva) has no free slots on 2026-12-14 (and none in the next two weeks).",
     "No appointments found.",
     "Booked dr_silva on 2026-12-14 at 09:00.",
     "",
