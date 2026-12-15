@@ -6,6 +6,38 @@ assistant that reads class schedules across a tenant's course spreadsheets and m
 tools and the calendar export are described in the [README](../README.md#verticals). This file
 holds the notes about its prompts that the README does not.
 
+## A class group's grid, read without an identity: `get_class_group_schedule(turma, month?)`
+
+Every other read scopes to a caller: a professor sees their own classes, a supervisor sees
+anyone's. `get_class_group_schedule` reads a whole class group's schedule with NO identity — the
+grid a room of registered contacts (students included) may see — so it is its own tool, not a flag
+on `get_professor_schedule`, and three rules make it safe to offer a room:
+
+- **No identity, no role scoping.** The host links the room's `turma` and offers the tool; the
+  answer is the group's, not a caller's. There is no `professor`/`role`/`identity_label`.
+- **Exactly one configured group, or it refuses.** The `turma` is matched by the group's
+  DESIGNATOR as a whole (`service._group_designator`), not as a token run: «DE_09», «Turma DE_09»,
+  «de 09» and «Dé_09» all name the one group «Turma DE_09» and nothing else. A bare «DE», «A» or
+  «09», or a word that fits no single group, names none and refuses — it enumerates no other
+  group, and a sibling spreadsheet that could not be read is never pinned on this room. An empty
+  `turma` refuses too: a group read with none would be the whole institution's grid.
+- **Declared columns only, contact scrubbed.** Every row — dated or not — is drawn through
+  `_fmt_line`: the date (with the hour the sheet records), the group, the discipline, an
+  exceptional status and the professor's NAME (declared data), never a cell the sheet merely holds
+  beside them. A value typed INTO a declared cell that looks like an e-mail or a phone is removed
+  before the line is shown (`server._strip_contact`). It never calls `_fmt_entry`, the fallback
+  that printed every remaining cell and is why a group's grid used to be held out of a room.
+
+`month` (`'2026-03'`, `'03'`, a month name — `'março'`, `'September'` — or a name with a year,
+`'março de 2027'`, the way a room says it aloud) reads another month, past or future, because a
+room asks «e em março?». A named month comes back WHOLE, its already-past days included, since the
+room means the month; a `month` that names nothing legible («amanhã», «13») is refused, not
+silently answered with the next 30 days. The default 30-day forward window applies when no month
+is named, but this tool takes no `include_past`, so its footer offers only `month`, the one
+argument the room can pass. The shared month resolver, and every other tool's month grammar, is
+untouched — the name-with-a-year shape is read by this tool alone.
+`tests/unit/test_coordinator_class_group_schedule.py` pins all of this.
+
 ## Deadlines: the ones OPEN now, and the RULES a teacher must follow
 
 `prompts/system.txt` gives the executor a hard tool mapping. Two different questions both say
