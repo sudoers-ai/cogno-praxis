@@ -144,6 +144,30 @@ _NO_IDENTITY = ("This turn carries no identified professor, so there is nobody f
                 "to be about. This is an access rule working as intended, not a failure — say "
                 "that the caller could not be identified.")
 
+#: The refusal a class-group read gives when it is handed no group at all
+#: (:meth:`CoordinatorService.get_class_group_schedule`). A group read with no turma would be
+#: the whole institution's grid, so a blank argument raises rather than widening — the room
+#: links a turma or the tool is not offered.
+_EMPTY_TURMA = ("This read needs a class group and none was given. It never returns the whole "
+                "schedule without one.")
+
+#: The refusal a class-group read gives when the ``turma`` it was handed does not designate
+#: EXACTLY ONE configured group (:meth:`CoordinatorService.get_class_group_schedule`). It names
+#: no group and enumerates none: a room reads its OWN grid or nothing — never another room's, and
+#: never the roster of groups the institution runs. On doubt (zero matches, or a prefix shared by
+#: two groups) it refuses rather than guessing which one the room meant.
+_ROOM_TURMA_UNKNOWN = ("The class group linked to this room does not name exactly one configured "
+                       "group, so no schedule was read.")
+
+#: The refusal a class-group read gives when it was handed a ``month`` it could not read
+#: (:meth:`CoordinatorService.get_class_group_schedule`). A string that names no month ("amanhã",
+#: "xyz", "13") is REFUSED rather than silently dropped: dropping it answered the next 30 days
+#: under a footer that said to «call again with month», so the room could never tell a far month
+#: from a typo. Only this tool refuses an unreadable month — the shared resolver, and every other
+#: tool's grammar, is untouched.
+_MONTH_UNREAD = ("The month given could not be read. Name it as YYYY-MM (2027-03), a number 1-12, "
+                 "or a month name alone (março, September).")
+
 #: How far ahead a schedule read looks when the caller named NO period at all.
 #:
 #: The old default was ``[today, ∞)``, which on the box's own data answered "traga minhas aulas"
@@ -234,10 +258,8 @@ def _names_a_turma(text: str, keys: "Iterable[str]") -> bool:
     """Does ``text`` name one of the configured class groups — the key's designator (its tokens
     with a leading «turma» dropped) as a contiguous run of whole tokens (:func:`_turma_matches`)?"""
     for key in keys:
-        toks = _turma_tokens(key)
-        if toks[:1] == ["turma"]:
-            toks = toks[1:]
-        if toks and _turma_matches(toks, text):
+        d = _group_designator(key)
+        if d and _turma_matches(d, text):
             return True
     return False
 
@@ -653,6 +675,17 @@ def _turma_tokens(text: str) -> list[str]:
     return _TURMA_TOKENS.findall(_norm(text))
 
 
+def _group_designator(text: str) -> list[str]:
+    """A class group's designator — its tokens (:func:`_turma_tokens`) with a leading «turma»
+    label dropped, so ``'Turma DE_09'``, ``'DE_09'`` and ``'de 09'`` share one list
+    (``['de', '09']``). It is the identity a class-group read matches EXACTLY against the
+    configured keys (:meth:`CoordinatorService.get_class_group_schedule`): one group or none,
+    never a family. Compare it with ``_turma_matches``, the LISTING's filter, which matches a
+    contiguous RUN of tokens so a bare prefix selects a family."""
+    toks = _turma_tokens(text)
+    return toks[1:] if toks[:1] == ["turma"] else toks
+
+
 def _turma_matches(query: list[str], key: str) -> bool:
     """Does a ``turma`` argument designate the class group ``key``?
 
@@ -703,6 +736,35 @@ def _resolve_month(raw: str) -> Optional[tuple[int, int]]:
         return (m, 0) if 1 <= m <= 12 else None
     named = _MONTH_NAMES.get(_norm(s))                    # "março" / "mar" / "September"
     return (named, 0) if named else None
+
+
+#: A month name said WITH a year, the way a room asks it out loud — "março de 2027", "março 2027",
+#: "September 2027". Captures the name part (any non-digit run) and a four-digit year in 1900–2099,
+#: with an optional "de" between them.
+_NAME_YEAR = re.compile(r"^\s*([^\d]+?)\s+(?:de\s+)?((?:19|20)\d\d)\s*$", re.IGNORECASE)
+
+
+def _room_month(raw: str) -> Optional[str]:
+    """This tool's reading of a ``month`` argument, returned as a string the shared
+    :func:`_resolve_month` can parse (``"2027-03"`` or a bare name/number), ``""`` when none was
+    asked, or ``None`` when nothing legible is there.
+
+    It is the shared grammar PLUS one extra shape: a month name followed by a year ("março de
+    2027", "março 2027"), because that is how a room asks for a month in another year. The shared
+    resolver is NOT widened — the extra shape is normalised to ``"YYYY-MM"`` here — so no other
+    tool's month reading changes. A string that resolves to nothing under either rule ("amanhã",
+    "13", "próximo mês") returns ``None`` and the caller refuses it rather than ignoring it."""
+    s = (raw or "").strip()
+    if not s:
+        return ""
+    if _resolve_month(s) is not None:
+        return s
+    m = _NAME_YEAR.match(s)
+    if m:
+        month = _MONTH_NAMES.get(_norm(m.group(1)))
+        if month:
+            return f"{m.group(2)}-{month:02d}"
+    return None
 
 
 # English month names, written out rather than read from ``calendar.month_name``: that table is
@@ -1370,6 +1432,77 @@ class CoordinatorService:
                     report.beyond_horizon = True
                 entries = near
         return entries
+
+    def get_class_group_schedule(self, *, turma: str, month: str = "",
+                                 report: Optional[ReadReport] = None) -> list[ClassEntry]:
+        """One CLASS GROUP's schedule, read WITHOUT an identity — the grid a whole room of
+        registered contacts (students included) may see, not one professor's own list.
+
+        It differs from :meth:`get_professor_schedule` in exactly two ways, and both are the
+        point of this method existing rather than a flag on that one:
+
+        **No identity, no role scoping.** There is no ``professor``/``role``/``identity_label``
+        here and :meth:`_visible` is never called. The room injects the ``turma`` and hides the
+        argument from the model; the answer is the group's, not a caller's, so pinning it to
+        «your own classes» would answer the wrong question. What keeps this safe is not WHO asks
+        but WHICH COLUMNS leave: the renderer prints only the declared date/time/discipline and
+        the professor's NAME (the group schedule read in a group),
+        never a row's other cells. A sheet's e-mail or phone column is on the row and never on
+        the line.
+
+        **An empty ``turma`` is refused, loudly.** A professor read with no turma is «the whole
+        schedule»; a GROUP read with no turma would be the whole institution's grid handed to a
+        room, which is precisely what no caller may get. A blank argument is a wiring fault (the
+        room links a turma or the tool is not offered at all), not a filter, so it raises rather
+        than widening.
+
+        **The ``turma`` names EXACTLY ONE configured group, or this refuses.** Unlike the
+        listing's own filter — a token RUN, so a bare prefix selects a family — a room's grid is
+        matched by the group DESIGNATOR as a whole (:func:`_group_designator`): «DE_09», «Turma
+        DE_09», «de 09» and «Dé_09» all name the one group «Turma DE_09» and nothing else, while a
+        bare «DE», «A» or «09» names no single group and is refused with :data:`_ROOM_TURMA_UNKNOWN`
+        — a CONFIG refusal, because the room's wiring, not the reader, chose the word. A room hears
+        about its OWN grid or nothing: the refusal enumerates no other group, and a sibling
+        spreadsheet that could not be read is dropped from ``report`` so its PARTIAL RESULT is
+        never pinned on this room.
+
+        ``month`` (``'2026-03'``, ``'03'``, a month name — ``'março'``, ``'September'`` — or a
+        name with a year, ``'março de 2027'``, the way a room says it) reads another month, past
+        or future, because a room asks «e em março?». A named month is read WHOLE, its already-
+        past days included (:func:`_room_month`, then ``include_past``), since the room means the
+        month and cannot ask for the past any other way. A ``month`` that names nothing legible is
+        REFUSED (:data:`_MONTH_UNREAD`), not silently answered with the next 30 days. The default
+        forward window still applies when no month is named, but this tool takes no
+        ``include_past`` of its own, so the today-onward footer is suppressed
+        (``report.hidden_past`` zeroed) and the footer offers only ``month``."""
+        designator = _group_designator(turma)
+        if not designator:
+            raise CoordinatorError(_EMPTY_TURMA)
+        keys = [k for k in self.cfg.spreadsheets if _group_designator(k) == designator]
+        if len(keys) != 1:
+            raise CoordinatorConfigError(_ROOM_TURMA_UNKNOWN)
+        key = keys[0]
+        entries = [e for e in self.aggregate(report=report) if e.sheet_key == key]
+        if report is not None:
+            # A room hears about ITS OWN sheet only: any read error from a sibling spreadsheet is
+            # not this room's partial result and must not name another group.
+            report.errors[:] = [x for x in report.errors if x.sheet_key == key]
+        resolved = _room_month(month)
+        if resolved is None:
+            raise CoordinatorError(_MONTH_UNREAD)
+        # A month that WAS named is read WHOLE — its past days included — because a room asking
+        # «e em julho?» means the month, not «julho from today on». ``include_past`` is set from
+        # whether a month was named, never offered as an argument of its own.
+        result = self._filter_schedule(entries, month=resolved,
+                                       include_past=bool(resolved.strip()), report=report)
+        if report is not None:
+            # The room cannot pass ``include_past``, so the today-onward footer must not offer it:
+            # the window's past end is reached only by naming a ``month`` (which it DOES take). The
+            # forward end stays — ``beyond_horizon`` points at ``month``, which is accepted. When a
+            # month was named there is no hidden past to report; this zero still holds for the
+            # default forward window, which does hide the past.
+            report.hidden_past = 0
+        return result
 
     @staticmethod
     def _last_class_key(e: ClassEntry, *, by_discipline: bool = False) -> tuple:

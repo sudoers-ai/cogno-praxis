@@ -9,11 +9,15 @@ line's WORDING breaks the twin HERE, in this repo, never a downstream consumer i
 
 from __future__ import annotations
 
+from datetime import date, timedelta
+
 import pytest
 
 from cogno_praxis.scheduler.server import build_server, free_slots_of, _seeded_service
 
-_FUT = "2026-12-14"          # a Monday, well into the future (scheduling starts from tomorrow)
+# The Monday of the week after next: scheduling starts from tomorrow, so a fixed date expires.
+_TODAY = date.today()
+_FUT = (_TODAY + timedelta(days=14 - _TODAY.weekday())).isoformat()
 
 
 @pytest.mark.asyncio

@@ -16,6 +16,7 @@ Run the demo standalone (stdio):  ``python -m cogno_praxis.coordinator.server``
 from __future__ import annotations
 
 import os
+import re
 from typing import Callable, Mapping, Optional, Sequence
 
 from mcp.server.fastmcp import FastMCP
@@ -413,11 +414,68 @@ def _hour_order(entries: list[ClassEntry], times: "Mapping[int, str]") -> list[C
     return out
 
 
+# A contact detail written INSIDE a declared cell — an e-mail, a phone (with its optional
+# country/area code), a number written with a leading ``+``, or a wa.me link — so a group grid can
+# scrub one from the professor/discipline/status/date it prints. The phone branch needs the 4-to-5
+# then 4 digit TAIL of a real number (``\d{4,5}`` then a separator then ``\d{4}``), so an hour
+# ``19:00``, a date ``20.07.2026``, a term ``2026/2`` and a room ``Sala 302`` are left whole. The
+# phone branch never STARTS inside an hour, a date or another number, so a legitimate number written
+# right before a phone (``Sala 302 98765-4321``, ``19:00 98765-4321``) survives; two four-digit years
+# in a row (``2025-2026``) read as a span of academic years, not a phone, and are kept. A number
+# written with a ``+`` and a wa.me link (in any case) each come out WHOLE through their own branch,
+# the ``+`` branch stopping before an hour or a ``(2026)`` written after it. The e-mail branch is
+# ``local@host``.
+_CONTACT = re.compile(
+    r"[\w.+-]+@[\w-]+(?:\.[\w-]+)*"                                   # e-mail
+    r"|(?i:(?:https?://)?wa\.me/\+?\d+)"                              # wa.me link, any case, whole
+    r"|\+\d{1,3}(?:[\s.()-]*\d){6,}(?![\d:)])"                        # "+" number, whole; stops before 19:00 / (2026)
+    r"|(?<!\d)(?<!\d[:.])"                                            # never start inside 19:00, 20.07 or a number
+    r"(?:(?:\+|00)?55[\s.-]?)?"                                       # country code
+    r"(?:\(?\d{2}\)?[\s.-]?)?"                                        # area code
+    r"(?!(?:19|20)\d\d[\s.-](?:19|20)\d\d(?!\d))"                     # two years in a row are not a phone
+    r"(?:9[\s.-]?\d{4}|\d{4,5})[\s.-]?\d{4}(?!\d)")                   # the number
+
+# Run ONLY on a field a contact was actually cut from: trim the punctuation that joined the detail
+# on (`` - ``, `` / ``), and drop a bare ``()`` left where one sat between brackets. Neither touches
+# a field no contact was cut from, so a declared cell that legitimately ends in ``)`` or carries a
+# trailing ``:`` (``Machine Learning (EAD)``, ``Revisão:``) keeps every character. Note ``)`` is
+# NOT in the tail set — only an EMPTY pair is removed, never a closing bracket with content.
+_CONTACT_TAIL = re.compile(r"[\s\-–—/|,;(]+$")
+_CONTACT_EMPTY_BRACKETS = re.compile(r"\([\s\-–—/|,;:]*\)")
+
+
+def _strip_contact(line: str, keep: "tuple[str, ...]" = ()) -> str:
+    """One rendered line with any contact detail taken out of each « · » field, and a field left
+    with nothing but its label (``Professor:``) or nothing at all dropped whole.
+
+    The group grid a whole room reads prints declared cells verbatim, and a secretary may have
+    typed an e-mail or a phone into one (into the professor cell, or appended to the discipline);
+    this removes it WITHOUT inventing a field the sheet never had. It runs per field so a contact
+    in one never eats the next. Trimming and dropping run ONLY where a contact was actually cut,
+    so a cell that merely ends in ``)`` or ``:`` keeps every character; a field named in ``keep``
+    (the class-group key, which may itself read like a number — ``Turma 2025-2026``) is passed
+    through untouched."""
+    kept: list[str] = []
+    for field in line.split(" · "):
+        if field in keep:
+            kept.append(field)
+            continue
+        cleaned = _CONTACT.sub("", field)
+        if cleaned != field:                     # trim/drop ONLY where a contact was cut
+            cleaned = re.sub(r"\s{2,}", " ", _CONTACT_TAIL.sub("", _CONTACT_EMPTY_BRACKETS.sub("", cleaned))).strip()
+            if not cleaned or cleaned.endswith(":"):
+                continue
+        kept.append(cleaned)
+    return " · ".join(kept)
+
+
 def _fmt_list(entries: list[ClassEntry], *, empty: str,
               report: Optional[ReadReport] = None,
               defaults: tuple[str, ...] = (), status_column: str = "", role: str = "",
               names: "Optional[Mapping[str, str]]" = None,
-              time_of: "Optional[Callable[[ClassEntry], str]]" = None) -> str:
+              time_of: "Optional[Callable[[ClassEntry], str]]" = None,
+              professor: "Optional[bool]" = None,
+              undated_declared: bool = False, strip_contact: bool = False) -> str:
     """The listing: classes grouped under a bold month header, in date order.
 
     ``role`` is the CALLER's, and it decides one thing: whether each dated line names its
@@ -431,6 +489,14 @@ def _fmt_list(entries: list[ClassEntry], *, empty: str,
     hour the sheet records and the classes of one day are listed by hour (:func:`_hour_order`),
     the order a templated e-mail has always listed them in. Without it — or on a sheet with no
     hour — the listing is the one it always was, byte for byte.
+
+    The last three keywords are the GROUP-GRID mode (:func:`_fmt_group_schedule`), each defaulting
+    to the listing's own behaviour so the six read tools render byte for byte as before:
+    ``professor`` forces the name onto every line rather than asking ``role`` (``None`` keeps the
+    role rule); ``undated_declared`` draws an undated row through :func:`_fmt_line` (declared
+    columns only) and keeps it only when a DECLARED field carries something, instead of the
+    :func:`_fmt_entry` fallback that prints every remaining cell; ``strip_contact`` scrubs a
+    contact detail a declared cell happens to hold (:func:`_strip_contact`).
 
     **This function is not adding a shape — it is refusing to destroy one.** Measured on the
     box's own turns for 2026-09-06: handed the flat labelled block, the executor's own draft came
@@ -450,28 +516,64 @@ def _fmt_list(entries: list[ClassEntry], *, empty: str,
     else:
         chunks: list[str] = []
         current: Optional[tuple[int, int]] = None
-        named = _professor_per_line(entries, role)
+        named = _professor_per_line(entries, role) if professor is None else professor
         times: "dict[int, str]" = (
             {id(e): time_of(e) for e in entries if e.when is not None} if time_of else {})
         if any(times.values()):
             entries = _hour_order(entries, times)
         for e in entries:
             if e.when is None:
-                if not _has_listable_content(e):   # a blank row is nothing to list
+                if undated_declared:
+                    # The group grid draws an undated row through _fmt_line too, and keeps it only
+                    # when a DECLARED field carries something — an undated row whose only content
+                    # is an undeclared cell (an e-mail column) is no line at all, not a bare group
+                    # label. It falls through to the shared render below, with no month header.
+                    if not (e.date_str.strip() or e.subject.strip() or e.professor.strip()):
+                        continue
+                else:
+                    if not _has_listable_content(e):   # a blank row is nothing to list
+                        continue
+                    chunks.append(f"- {_fmt_entry(e)}")
                     continue
-                chunks.append(f"- {_fmt_entry(e)}")
-                continue
-            key = (e.when.year, e.when.month)
-            if key != current:
-                chunks.append(("\n" if chunks else "") + _month_header(e.when))
-                current = key
-            chunks.append(f"- {_fmt_line(e, defaults=defaults, status_column=status_column, professor=named, names=names, time=times.get(id(e), ''))}")
+            else:
+                key = (e.when.year, e.when.month)
+                if key != current:
+                    chunks.append(("\n" if chunks else "") + _month_header(e.when))
+                    current = key
+            line = _fmt_line(e, defaults=defaults, status_column=status_column,
+                             professor=named, names=names, time=times.get(id(e), ''))
+            if strip_contact:
+                line = _strip_contact(line, keep=(e.sheet_key.strip(),))
+            chunks.append(f"- {line}")
         body = "\n".join(chunks)
     head = _fmt_head(report)
     if head:
         body = f"{head}\n\n{body}"
     footer = _fmt_report(report, discipline=False) if report else ""
     return f"{body}\n\n{footer}" if footer else body
+
+
+def _fmt_group_schedule(svc: CoordinatorService, entries: list[ClassEntry], *, empty: str,
+                        report: Optional[ReadReport] = None) -> str:
+    """A CLASS GROUP's schedule — :func:`_fmt_list` in GROUP-GRID mode: every row (dated or not)
+    drawn through :func:`_fmt_line`, the professor NAMED on each, and any contact detail a
+    declared cell happens to hold scrubbed (:func:`_strip_contact`).
+
+    **This renderer never reaches ``_fmt_entry``, and that is the whole safety property.** The
+    listing falls back to ``_fmt_entry`` — every remaining non-empty cell as ``Header: value`` —
+    for a row it cannot date; that was the shape that copied a sheet's e-mail/phone column onto
+    the line and is why a class group's grid was held out of a room. Here EVERY row is DECLARED
+    COLUMNS ONLY (``COLUMN_DATE``/``COLUMN_TIME``/``COLUMN_SUBJECT``/``COLUMN_PROFESSOR`` and an
+    exceptional status), never a cell the sheet merely happens to hold; and even a value typed
+    INTO one of those cells that looks like an e-mail or a phone is removed before the line is
+    shown. The professor is always named (``professor=True``): a group grid says who teaches, and
+    the name is declared data; the e-mail and phone beside it in the sheet are not and never reach
+    the line. An undated row kept only when a declared field carries something."""
+    return _fmt_list(
+        entries, empty=empty, report=report,
+        names=(svc.canonical_professor_names(entries) if entries else None),
+        professor=True, undated_declared=True, strip_contact=True,
+        **_status_args(svc))
 
 
 #: The section labels of a daily check, in the order a professor needs them: what is happening
@@ -762,6 +864,23 @@ def build_server(service: Optional[CoordinatorService] = None, *,
                                        mark_last_class=mark_last_class, report=report,
                                        identity_label=identity_label, role=role, said=said),
             empty="No classes found.", report=report, role=role))
+
+    @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True))
+    def get_class_group_schedule(turma: str = "", month: str = "") -> str:
+        """List one CLASS GROUP's schedule (its classes under a bold month header): the date, the
+        hour when the sheet records one, the discipline and the professor's NAME —
+        ``08/09 19:00 · DE_09 · Bancos NoSQL · Professor: Professor A``. This is the group's grid
+        a whole room may read; it carries NO contact detail — no e-mail, no phone — only those
+        fields. Returns the next 30 days; name a ``month`` (YYYY-MM, a bare number, or a month
+        name in Portuguese or English — "março", "September") to read another month, past or
+        future. ``turma`` is the class group and is REQUIRED, and must name EXACTLY ONE configured
+        group: with none, or with a word that fits no single group, this refuses rather than
+        listing the whole institution. The room supplies the group; do not fill ``turma`` from the
+        conversation."""
+        report = ReadReport()
+        return _guard(lambda: _fmt_group_schedule(
+            svc, svc.get_class_group_schedule(turma=turma, month=month, report=report),
+            empty="No classes found for this class group.", report=report))
 
     @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True))
     def get_professor_info(professor: str = "", identity_label: str = "", role: str = "") -> str:

@@ -1,5 +1,52 @@
 # Changelog
 
+## 0.1.6 — a class group's schedule, read without an identity and in declared columns only
+
+### Added — `coordinator`: `get_class_group_schedule(turma)`, the grid a whole room may read
+
+- **`coordinator/service.py` (`CoordinatorService.get_class_group_schedule`)**: one class
+  group's schedule, read WITHOUT an identity — no `professor`/`role`/`identity_label` and
+  `_visible` is never called. The answer is the group's, not a caller's. The `turma` must name
+  EXACTLY ONE configured group: it is matched by the group DESIGNATOR as a whole
+  (`_group_designator`), not as a token run, so «DE_09», «Turma DE_09», «de 09» and «Dé_09» all
+  name the one group «Turma DE_09» and nothing else; a bare «DE»/«A»/«09», a prefix shared by two
+  groups, or an empty `turma` refuses (`_EMPTY_TURMA` / `_ROOM_TURMA_UNKNOWN`) rather than reading
+  a sibling group or the whole institution. The refusal enumerates no other group, and a sibling
+  spreadsheet that could not be read is dropped from the `ReadReport` so its partial-result note
+  is never pinned on this room. `month` (`'2026-03'`, `'03'`, a month name, or a name with a year
+  — `'março de 2027'`, read by this tool alone, leaving the shared resolver untouched) reads
+  another month, past or future; a NAMED month comes back WHOLE, its already-past days included,
+  and a `month` that names nothing legible («amanhã», «13») is refused (`_MONTH_UNREAD`) rather
+  than silently answered with the next 30 days. The default forward window applies when none is
+  named, and the today-onward footer is suppressed because this read takes no `include_past`.
+- **`coordinator/server.py` (`_fmt_group_schedule` + the `get_class_group_schedule` tool)**: the
+  class-group render is `_fmt_list` in GROUP-GRID mode — EVERY row, dated or not, drawn through
+  `_fmt_line` (declared date/hour/discipline + professor NAME), never `_fmt_entry` (the render
+  that copies every remaining cell onto the line, the shape that held a group's grid out of a
+  room). A contact detail typed INTO a declared cell is scrubbed before the line is shown
+  (`_strip_contact`), and an undated row is kept only when a declared field carries something: a
+  sheet's e-mail or phone never reaches the line. The scrub trims or drops a field ONLY where a
+  contact was cut, so a declared cell that legitimately ends in `)` or carries a trailing `:`
+  (`Machine Learning (EAD)`, `Revisão:`) and the class-group key itself are left whole; it takes
+  out a whole wa.me link or a `+`-prefixed international number, leaves no country/carrier
+  fragment (`55`, `11 9`) behind, and keeps a span of two four-digit years (`2025-2026`) that is
+  not a phone. The tool gains a `month` argument.
+- Tests: `tests/unit/test_coordinator_class_group_schedule.py` — the exact-and-unique turma
+  (siblings kept apart, a bare prefix refused, case/accent/spacing equivalent), an «E-mail»/
+  «Telefone» fixture whose columns never reach the line (including a contact typed into a declared
+  cell, and an undated undeclared-only row), the empty-turma refusal, a no-match turma that lists
+  no other group, an unreadable sibling that raises no partial result, a named `month` that
+  returns that month (read whole, past days included) and one named with a year, an unreadable
+  `month` refused with no class leaked, a footer that never offers `include_past`, the contact
+  regex's preservation of hour/date/term/room/workload, declared cells ending in `)` or `:` left
+  whole, a contact between brackets leaving no empty `()`, a whole link/international number
+  removed with no fragment left, a 0800 number kept, and a two-year span kept while an
+  eight-digit non-year is cut; a legitimate number written right before a phone kept (the phone
+  alone cut), two four-digit years after a number kept, the `+` branch stopping before a following
+  hour or year, and an uppercase wa.me link / an api link / a `0055` run leaving no fragment.
+- Safety: this read shows a professor's NAME (declared data) and no contact detail. The host
+  decides whether and where to offer the tool; the library offers nothing by itself.
+
 ## Unreleased — the bookkeeper's AI cost by week and by model, the split by model, «Not available» (2026-11-04)
 
 ### Added — a catalog value may be declared «a combinar» (price on request), a valid value that carries no money
