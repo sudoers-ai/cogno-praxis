@@ -3,8 +3,8 @@
 Before any model runs, the host scans the untouched text of a group message for a league token
 and, separately, for a multiple-choice answer. Both are deterministic and read-only.
 
-* :func:`find_tokens` returns the opening (``OS-``), delivery (``LIGA2-``) and credit
-  (``CREDITO-``) codes a message carries, each in canonical form and with whether its CRC closes.
+* :func:`find_tokens` returns the opening (``OS-``), delivery (``LIGA2-``), credit
+  (``CREDITO-``) and certificate (``CERT-``) codes a message carries, each in canonical form and with whether its CRC closes.
 * :func:`parse_choice` reads an ``A``/``B``/``C``/``D`` answer, and nothing looser.
 
 Nothing here needs the discipline or the step catalogue: a token's own bits say how long it is.
@@ -16,6 +16,8 @@ import re
 from dataclasses import dataclass
 
 from cogno_praxis.league.keys import (
+    _CERT_CHARS,
+    _CERT_HERO_CHARS,
     _CREDIT_FIELDS,
     _INDEX,
     _LOOKALIKES,
@@ -26,6 +28,7 @@ from cogno_praxis.league.keys import (
     _crc16,
     _decode_fixed,
     _read_liga2_body,
+    read_certificate,
 )
 
 __all__ = ["Token", "find_tokens", "parse_choice"]
@@ -48,8 +51,10 @@ _LOOSE = frozenset(" \t\r\n\v\f-")
 
 # A prefix anywhere; the word-edge rule (no letter or digit immediately before, unless it sits
 # right after another token) is applied in code, which also lets a second glued token through.
-_PREFIX_RE = re.compile(r"(OS|LIGA2|CREDITO)-", re.IGNORECASE)
-_KIND = {"OS": "opening", "LIGA2": "delivery", "CREDITO": "credit"}
+_PREFIX_RE = re.compile(r"(OS|LIGA2|CREDITO|CERT)-", re.IGNORECASE)
+_KIND = {"OS": "opening", "LIGA2": "delivery", "CREDITO": "credit", "CERT": "certificate"}
+# A certificate starts with the hero, so its 3-bit version (1) is in the character AFTER it.
+_CERT_VERSION_HEAD = frozenset("4567")
 _FIXED = {"opening": (_OPENING_FIELDS, _OS_CHARS), "credit": (_CREDIT_FIELDS, _CREDIT_CHARS)}
 # A ceiling on how much text is scanned; the scan is already linear, this only caps a pathological input.
 _MAX_INPUT = 65_536
@@ -59,7 +64,7 @@ _MAX_INPUT = 65_536
 class Token:
     """A token found in a message.
 
-    ``kind`` is ``"opening"``, ``"delivery"`` or ``"credit"``. ``text`` is the canonical form —
+    ``kind`` is ``"opening"``, ``"delivery"``, ``"credit"`` or ``"certificate"``. ``text`` is the canonical form —
     the prefix plus the uppercase base32 body, with the ``I``/``L``/``O`` look-alikes folded to
     ``1``/``1``/``0`` and every separator removed — ready to hand to the reader. ``crc_ok`` is
     whether the CRC closes AND the padding is clean; ``False`` marks a plausible but broken code
@@ -135,7 +140,22 @@ def _read_delivery(text: str, start: int, skip: frozenset) -> "tuple[Token | Non
     return Token("delivery", "LIGA2-" + "".join(chars[:token_chars]), crc_ok), ends[token_chars - 1]
 
 
+def _read_certificate(text: str, start: int, skip: frozenset) -> "tuple[Token | None, int]":
+    chars, ends = _collect(text, start, _CERT_CHARS, skip)
+    if len(chars) < _CERT_CHARS or chars[_CERT_HERO_CHARS] not in _CERT_VERSION_HEAD:
+        return None, start
+    canonical = "CERT-" + "".join(chars)
+    try:
+        read_certificate(canonical)
+        crc_ok = True
+    except LeagueKeyError:
+        crc_ok = False
+    return Token("certificate", canonical, crc_ok), ends[-1]
+
+
 def _read(kind: str, prefix: str, text: str, start: int, loose: bool) -> "tuple[Token | None, int]":
+    if kind == "certificate":
+        return _read_certificate(text, start, _LOOSE if loose else _STRICT_LIGA)
     if kind == "delivery":
         return _read_delivery(text, start, _LOOSE if loose else _STRICT_LIGA)
     return _read_fixed(prefix, kind, text, start, _LOOSE if loose else _STRICT_FIXED)
@@ -147,7 +167,7 @@ def find_tokens(text: str) -> tuple[Token, ...]:
     A prefix starts a token only at a word edge — no letter or digit immediately before it —
     unless it sits right after another token (so two glued tokens are both found). A body broken
     across lines or spaces is rejoined; a word glued onto the end is trimmed, because the token's
-    length is fixed (``OS-``/``CREDITO-``) or self-describing (``LIGA2-``). A prefix is reported
+    length is fixed (``OS-``/``CREDITO-``/``CERT-``) or self-describing (``LIGA2-``). A prefix is reported
     only when the body is PLAUSIBLE: it begins with a version-1 head (``2`` or ``3``) and carries
     enough base32 to fill the code — ``OS-`` and ``CREDITO-`` their fixed length, ``LIGA2-`` at
     least its 82-bit header. Ordinary prose after ``os-`` fails this (a wrong first character, or

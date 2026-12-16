@@ -146,6 +146,27 @@ _CREDIT_FIELDS = (
     ("value", 14),
     ("number", 24),
 )
+# Fixed-width field layout of the badge code, in bits, in order. The CRC-16 trailer follows.
+_BADGE_FIELDS = (
+    ("version", 4),
+    ("email_token", 30),
+    ("discipline_token", 20),
+    ("level", 2),
+    ("kind", 2),
+    ("value", 14),
+    ("number", 24),
+    ("phrase", 16),
+)
+_BADGE_VERSION = 1
+_BADGE_NO_DISCIPLINE = 0  # a badge that belongs to no single discipline
+
+# The certificate token: the hero in clear base32 (6 characters), then version, discipline, day,
+# the CRC-16 over all of them, and two zero bits that complete the last character.
+_CERT_HERO_CHARS = 6
+_CERT_CHARS = 17
+_CERT_VERSION = 1
+_CERT_REST_BITS = 3 + 20 + 14
+
 # The one place the credit value's width lives (the format may raise this ceiling later).
 _CREDIT_MAX_VALUE = (1 << 14) - 1  # 16383
 _CREDIT_RESERVED_KIND = 3  # kind 3 is reserved and never minted or accepted
@@ -417,6 +438,132 @@ def read_credit_code(text: str) -> CreditCode:
         value=fields["value"],
         number=fields["number"],
     )
+
+
+# --------------------------------------------------------------------- badge code
+class BadgeKind(enum.IntEnum):
+    """What a ``BRASAO-`` code grants. The number is a wire contract."""
+
+    RESILIENCE = 0  # resilience points; ``value`` is how many
+    RULE = 1        # one badge of the app's fixed list; ``value`` is its number
+    DECISION = 2    # a badge people decide on; ``value`` is the reason
+    BORDER = 3      # the border of the crest
+
+
+@dataclass(frozen=True)
+class BadgeCode:
+    """A decoded ``BRASAO-`` code. ``discipline_token`` is 0 for a badge of no single discipline;
+    ``phrase`` is the checksum of the sentence that may follow the code, 0 for none."""
+
+    version: int
+    email_token: int
+    discipline_token: int
+    level: str
+    kind: BadgeKind
+    value: int
+    number: int
+    phrase: int
+
+
+def badge_phrase_checksum(phrase: str) -> int:
+    """The 16-bit checksum of the sentence a badge carries between « »: NFC, trimmed, with every
+    run of whitespace made one space. 0 means "no sentence", so a sentence never yields it."""
+    import unicodedata
+    import zlib
+
+    text = " ".join(unicodedata.normalize("NFC", str(phrase or "")).split())
+    if not text:
+        return 0
+    return (zlib.crc32(b"brasao:frase:" + text.encode("utf-8")) & 0xFFFF) or 1
+
+
+def make_badge_code(*, hero: int, kind: BadgeKind, value: int, number: int,
+                    discipline_id: "str | None" = None, level: str = LEVELS[0],
+                    phrase: str = "") -> str:
+    """Mint a ``BRASAO-`` code for one student. ``discipline_id`` stays ``None`` for a badge of no
+    single discipline. Raises :class:`ValueError` on a zero hero or a field that does not fit."""
+    if hero == _CLASS_EMAIL_TOKEN:
+        raise ValueError("a badge always belongs to a student")
+    return _encode_fixed("BRASAO", _BADGE_FIELDS, {
+        "version": _BADGE_VERSION,
+        "email_token": hero,
+        "discipline_token": (_BADGE_NO_DISCIPLINE if discipline_id is None
+                             else discipline_token(discipline_id)),
+        "level": LEVELS.index(level),
+        "kind": int(BadgeKind(kind)),
+        "value": value,
+        "number": number,
+        "phrase": badge_phrase_checksum(phrase),
+    })
+
+
+def read_badge_code(text: str) -> BadgeCode:
+    """Decode a ``BRASAO-`` code, verifying the checksum and the version. Raises
+    :class:`LeagueKeyError`."""
+    fields = _decode_fixed("BRASAO", _BADGE_FIELDS, text)
+    if fields["version"] != _BADGE_VERSION:
+        raise LeagueKeyError(Reason.UNKNOWN_VERSION)
+    if fields["email_token"] == _CLASS_EMAIL_TOKEN:
+        raise LeagueKeyError(Reason.CORRUPT)
+    return BadgeCode(
+        version=fields["version"],
+        email_token=fields["email_token"],
+        discipline_token=fields["discipline_token"],
+        level=LEVELS[fields["level"]],
+        kind=BadgeKind(fields["kind"]),
+        value=fields["value"],
+        number=fields["number"],
+        phrase=fields["phrase"],
+    )
+
+
+# --------------------------------------------------------------------- certificate token
+@dataclass(frozen=True)
+class Certificate:
+    """A decoded ``CERT-`` token: who, which discipline, and the day the app says the track was
+    closed. The checksum only proves the token was not mistyped — anyone can compute it — so a
+    caller must look for its own record of the work before calling it genuine."""
+
+    version: int
+    hero: int
+    discipline_token: int
+    closed_on: dt.date
+
+
+def hero_code(hero: int) -> str:
+    """The hero token as a student reads it: ``LIGA-`` and six characters."""
+    if not 0 < hero < (1 << 30):
+        raise ValueError(f"hero out of range: {hero!r}")
+    return "LIGA-" + _b32_encode(hero, 30)
+
+
+def read_certificate(text: str) -> Certificate:
+    """Decode a ``CERT-XXXXXX-XXXX-XXXX-XXX`` token. Tolerates lowercase, hyphens, spaces and the
+    O/I/L look-alikes. Raises :class:`LeagueKeyError`; no input raises anything else."""
+    if not isinstance(text, str):
+        raise LeagueKeyError(Reason.NOT_A_CODE)
+    if len(text) > _MAX_TOKEN_CHARS:
+        raise LeagueKeyError(Reason.BAD_SIZE)
+    cleaned = re.sub(r"[\s\-_.]", "", text.translate(_UNICODE_FOLD)).upper()
+    if not cleaned.startswith("CERT"):
+        raise LeagueKeyError(Reason.NOT_A_CODE)
+    body = cleaned[4:].translate(_LOOKALIKES)
+    if len(body) != _CERT_CHARS:
+        raise LeagueKeyError(Reason.BAD_SIZE)
+    try:
+        hero = _b32_decode(body[:_CERT_HERO_CHARS], 30)
+        tail = _b32_decode(body[_CERT_HERO_CHARS:], _CERT_REST_BITS + 16)
+    except ValueError as exc:
+        raise LeagueKeyError(Reason.CORRUPT) from exc
+    rest, crc = tail >> 16, tail & 0xFFFF
+    if _crc16("CERT", (hero << _CERT_REST_BITS) | rest, 30 + _CERT_REST_BITS) != crc:
+        raise LeagueKeyError(Reason.CORRUPT)
+    if rest >> 34 != _CERT_VERSION:
+        raise LeagueKeyError(Reason.UNKNOWN_VERSION)
+    if hero == _CLASS_EMAIL_TOKEN:
+        raise LeagueKeyError(Reason.CORRUPT)
+    return Certificate(version=_CERT_VERSION, hero=hero,
+                       discipline_token=(rest >> 14) & 0xFFFFF, closed_on=_day(rest & 0x3FFF))
 
 
 # --------------------------------------------------------------------- delivery token

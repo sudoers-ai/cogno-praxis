@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.1.9 — `league`: badge codes and certificate tokens
+
+### Added
+
+- **`cogno_praxis/league/keys.py`**: `make_badge_code` / `read_badge_code` mint and read a
+  `BRASAO-` code (resilience points, a badge by number, a decided badge, or the crest border),
+  with `badge_phrase_checksum` for the sentence that may follow it. `read_certificate` reads a
+  `CERT-` completion token and `hero_code` writes a hero token the way a student sees it. The
+  certificate's checksum catches a typing mistake and proves nothing else: a caller has to find
+  its own record of the work.
+- **`cogno_praxis/league/scan.py`**: `find_tokens` also returns `certificate` tokens. A caller
+  that treated every kind other than opening and delivery as a credit must now name the kind.
+
 ## 0.1.8 — `league`: reading a delivery token, minting codes, coins, and grading
 
 ### Added — `league`: a pure token/coin/grade module for the learning league
