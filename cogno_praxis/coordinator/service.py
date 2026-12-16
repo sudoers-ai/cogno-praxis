@@ -151,13 +151,13 @@ _NO_IDENTITY = ("This turn carries no identified professor, so there is nobody f
 _EMPTY_TURMA = ("This read needs a class group and none was given. It never returns the whole "
                 "schedule without one.")
 
-#: The refusal a class-group read gives when the ``turma`` it was handed does not designate
-#: EXACTLY ONE configured group (:meth:`CoordinatorService.get_class_group_schedule`). It names
+#: The refusal a class-group read gives when the ``turma`` it was handed names no
+#: configured group (:meth:`CoordinatorService.get_class_group_schedule`). It names
 #: no group and enumerates none: a room reads its OWN grid or nothing — never another room's, and
-#: never the roster of groups the institution runs. On doubt (zero matches, or a prefix shared by
-#: two groups) it refuses rather than guessing which one the room meant.
-_ROOM_TURMA_UNKNOWN = ("The class group linked to this room does not name exactly one configured "
-                       "group, so no schedule was read.")
+#: never the roster of groups the institution runs. On doubt it refuses rather than guessing
+#: which one the room meant.
+_ROOM_TURMA_UNKNOWN = ("The text linked to this room names no configured class group, so no "
+                       "schedule was read.")
 
 #: The refusal a class-group read gives when it was handed a ``month`` it could not read
 #: (:meth:`CoordinatorService.get_class_group_schedule`). A string that names no month ("amanhã",
@@ -709,6 +709,54 @@ def _turma_matches(query: list[str], key: str) -> bool:
     k = _turma_tokens(key)
     n = len(query)
     return any(k[i:i + n] == query for i in range(len(k) - n + 1))
+
+
+def _groups_named(text: str, configured: "Iterable[str]") -> list[str]:
+    """The configured class groups a ``turma`` text NAMES, for a room's grid read
+    (:meth:`CoordinatorService.get_class_group_schedule`). A group enters when its COMPLETE
+    designator (:func:`_group_designator`) appears in ``text`` as a contiguous run of whole
+    tokens (:func:`_turma_tokens`); the scan is LONGEST-match first, so a name is never also read
+    as a shorter sibling inside it — «DE_09_B» is that group, not also «DE_09». A bare prefix
+    («DE», «DSA») or the preposition «de» completes no designator and names nothing; a designator
+    contained in another («DE_1» vs «DE_10») matches only on the whole token, never inside it. The
+    result is in CONFIGURATION order, with no repeat. A one-token designator («Turma A») is an
+    ordinary word too: inside a sentence it needs «turma(s)» right before it. A longer one
+    must be written as ONE word there («DE_09», «DE09»): «de 10» in prose is never «DE_10».
+
+    This is the room grid's own rule. It is not :func:`_turma_matches`, the LISTING's filter,
+    which matches a RUN so a bare prefix selects a family: a room hears the groups it was linked
+    to, never a family it merely prefixes.
+    """
+    configured = list(configured)
+    whole = tuple(_group_designator(text))
+    exact = [k for k in configured if tuple(_group_designator(k)) == whole]
+    if exact:                       # the text IS one designator: «DE_09», «Turma DE_09», «de 09»
+        return exact
+    folded = _norm(text)
+    spans = [m.span() for m in _TURMA_TOKENS.finditer(folded)]
+    tokens = [folded[a:b] for a, b in spans]
+    n = len(tokens)
+    designators = {tuple(d) for d in (_group_designator(k) for k in configured) if d}
+    found: set[tuple[str, ...]] = set()
+    i = 0
+    while i < n:
+        best = max((len(d) for d in designators
+                    if i + len(d) <= n and tuple(tokens[i:i + len(d)]) == d), default=0)
+        if not best:
+            i += 1
+            continue
+        # Inside a sentence: a one-token designator («Turma A») counts only right after
+        # «turma(s)»; a longer one only written as ONE word («DE_09», «DE09», «DE-09») — «de 10»
+        # in prose («grupo de 10 alunos») is a preposition and a number, never DE_10.
+        if best == 1:
+            ok = i > 0 and tokens[i - 1] in ("turma", "turmas")
+        else:
+            ok = all(not any(c.isspace() for c in folded[spans[j][1]:spans[j + 1][0]])
+                     for j in range(i, i + best - 1))
+        if ok:
+            found.add(tuple(tokens[i:i + best]))
+        i += best
+    return [k for k in configured if tuple(_group_designator(k)) in found]
 
 
 def _resolve_month(raw: str) -> Optional[tuple[int, int]]:
@@ -1456,15 +1504,19 @@ class CoordinatorService:
         room links a turma or the tool is not offered at all), not a filter, so it raises rather
         than widening.
 
-        **The ``turma`` names EXACTLY ONE configured group, or this refuses.** Unlike the
-        listing's own filter — a token RUN, so a bare prefix selects a family — a room's grid is
-        matched by the group DESIGNATOR as a whole (:func:`_group_designator`): «DE_09», «Turma
-        DE_09», «de 09» and «Dé_09» all name the one group «Turma DE_09» and nothing else, while a
-        bare «DE», «A» or «09» names no single group and is refused with :data:`_ROOM_TURMA_UNKNOWN`
-        — a CONFIG refusal, because the room's wiring, not the reader, chose the word. A room hears
-        about its OWN grid or nothing: the refusal enumerates no other group, and a sibling
-        spreadsheet that could not be read is dropped from ``report`` so its PARTIAL RESULT is
-        never pinned on this room.
+        **The ``turma`` NAMES one or several configured groups, or this refuses.** It is a text
+        the room links — one name or many, «DE_09» or «DE_09 e DE_10» or a whole sentence. A group
+        enters when its COMPLETE designator appears as a contiguous run of whole tokens
+        (:func:`_groups_named`), longest-match first so «DE_09_B» is that group and not also
+        «DE_09», and a designator contained in another («DE_1» vs «DE_10») matches only on the
+        whole token. Unlike the listing's own filter — a token RUN, so a bare prefix selects a
+        family — a room reads the groups it was LINKED to: a bare «DE»/«DSA» prefix or the
+        preposition «de» completes no designator and names nothing, and a text that names no group
+        is refused with :data:`_ROOM_TURMA_UNKNOWN` — a CONFIG refusal, because the room's wiring
+        chose the word. The result is in configuration order, with no repeat. A room hears about
+        its OWN grids or nothing: the refusal enumerates no other group, and a spreadsheet of a
+        group it did not name is dropped from ``report`` so its PARTIAL RESULT is never pinned on
+        this room.
 
         ``month`` (``'2026-03'``, ``'03'``, a month name — ``'março'``, ``'September'`` — or a
         name with a year, ``'março de 2027'``, the way a room says it) reads another month, past
@@ -1475,18 +1527,17 @@ class CoordinatorService:
         forward window still applies when no month is named, but this tool takes no
         ``include_past`` of its own, so the today-onward footer is suppressed
         (``report.hidden_past`` zeroed) and the footer offers only ``month``."""
-        designator = _group_designator(turma)
-        if not designator:
+        if not _group_designator(turma):
             raise CoordinatorError(_EMPTY_TURMA)
-        keys = [k for k in self.cfg.spreadsheets if _group_designator(k) == designator]
-        if len(keys) != 1:
+        keys = _groups_named(turma, self.cfg.spreadsheets)
+        if not keys:
             raise CoordinatorConfigError(_ROOM_TURMA_UNKNOWN)
-        key = keys[0]
-        entries = [e for e in self.aggregate(report=report) if e.sheet_key == key]
+        chosen = set(keys)
+        entries = [e for e in self.aggregate(report=report) if e.sheet_key in chosen]
         if report is not None:
-            # A room hears about ITS OWN sheet only: any read error from a sibling spreadsheet is
-            # not this room's partial result and must not name another group.
-            report.errors[:] = [x for x in report.errors if x.sheet_key == key]
+            # A room hears about ITS OWN sheets only: any read error from a group it did not name
+            # is not this room's partial result and must not name another group.
+            report.errors[:] = [x for x in report.errors if x.sheet_key in chosen]
         resolved = _room_month(month)
         if resolved is None:
             raise CoordinatorError(_MONTH_UNREAD)
