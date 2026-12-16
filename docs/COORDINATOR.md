@@ -15,11 +15,15 @@ on `get_professor_schedule`, and three rules make it safe to offer a room:
 
 - **No identity, no role scoping.** The host links the room's `turma` and offers the tool; the
   answer is the group's, not a caller's. There is no `professor`/`role`/`identity_label`.
-- **Exactly one configured group, or it refuses.** The `turma` is matched by the group's
-  DESIGNATOR as a whole (`service._group_designator`), not as a token run: «DE_09», «Turma DE_09»,
-  «de 09» and «Dé_09» all name the one group «Turma DE_09» and nothing else. A bare «DE», «A» or
-  «09», or a word that fits no single group, names none and refuses — it enumerates no other
-  group, and a sibling spreadsheet that could not be read is never pinned on this room. An empty
+- **It names one or several configured groups, or it refuses.** The `turma` is a text the room
+  links — one name or many, «DE_09» or «DE_09 e DE_10» or a whole sentence. A group enters when
+  its COMPLETE designator is written as ONE word («DE_09», «DE09»; `service._groups_named`),
+  longest-match first so «DE_09_B» is that group and not also «DE_09», and a designator contained
+  in another («DE_1» vs «DE_10») matches only on the whole token. Unlike the listing's own filter
+  (a token RUN, so a bare prefix selects a family), a room reads the groups it was LINKED to: a
+  bare «DE»/«DSA» prefix or the preposition «de» names nothing, and a text that names no group
+  refuses — it enumerates no other group, and a spreadsheet of a group it did not name is never
+  pinned on this room. The groups come back in configuration order, with no repeat. An empty
   `turma` refuses too: a group read with none would be the whole institution's grid.
 - **Declared columns only, contact scrubbed.** Every row — dated or not — is drawn through
   `_fmt_line`: the date (with the hour the sheet records), the group, the discipline, an

@@ -432,3 +432,157 @@ def test_a_month_named_with_a_year_reads_that_year():
         out = _call(mcp, {"turma": "DE_09", "month": spoken})
         assert "Futura" in out                   # March 2027 is read when the year is spoken
         assert "Atual" not in out                # and only that month
+
+
+# ── a text that NAMES one or several configured groups ────────────────────────────────────
+#
+# The room may link a `turma` text that names more than one group — «DE_09 e DE_10», or a whole
+# sentence «Grupo da DE_09 e da DE_10, mais a DSA_33». A configured group enters when its
+# COMPLETE designator appears in the text as a contiguous run of whole tokens; a bare prefix
+# («DE», «DSA») or the preposition «de» names none, and a designator contained in another
+# («DE_1» inside «DE_10») matches only the whole token. The order is the configuration's, no
+# repeat. All fixtures are invented; the subjects are single distinct words so one `in` says which
+# group came back.
+
+_WIDE = {
+    "Turma DE_09": "SID_DE09_wwwwwwwwwwwwwwwwwwwwwwww",
+    "Turma DE_10": "SID_DE10_xxxxxxxxxxxxxxxxxxxxxxxx",
+    "Turma DSA_33": "SID_DSA33_yyyyyyyyyyyyyyyyyyyyyy",
+    "Turma DSA_34": "SID_DSA34_zzzzzzzzzzzzzzzzzzzzzz",
+    "Turma DE_1": "SID_DE1_000000000000000000000000",
+}
+_WIDE_SUBJECT = {
+    "Turma DE_09": "Alfa",
+    "Turma DE_10": "Beta",
+    "Turma DSA_33": "Gama",
+    "Turma DSA_34": "Delta",
+    "Turma DE_1": "Omega",
+}
+
+
+def _wide_rules():
+    lines = ["SPREADSHEETS:"] + [f"{k} = {v}" for k, v in _WIDE.items()]
+    lines += ['TAB_SCHEDULE: "Secretaria"', 'RANGE_SCHEDULE: "A4:F200"',
+              'COLUMN_DATE: "Data"', 'COLUMN_PROFESSOR: "Professor"',
+              'COLUMN_SUBJECT: "Disciplina"']
+    return "\n".join(lines) + "\n"
+
+
+def _wide_server(today=date(2026, 7, 13)):
+    cfg = CoordinatorConfig(_wide_rules())
+    store = InMemorySpreadsheetStore()
+    for key, sid in _WIDE.items():
+        store.put(sid, "Secretaria",
+                  [[""] * 6] * 3 + [_HEADER]
+                  + [["20/07/2026", "Seg", "Ana", _WIDE_SUBJECT[key], _EMAIL, _PHONE]])
+    return build_server(CoordinatorService(store, cfg, today=lambda: today))
+
+
+def test_a_text_naming_two_groups_returns_both():
+    mcp = _wide_server()
+    out = _call(mcp, {"turma": "DE_09 e DE_10"})
+    assert _WIDE_SUBJECT["Turma DE_09"] in out
+    assert _WIDE_SUBJECT["Turma DE_10"] in out
+    # the ones NOT named stay out
+    assert _WIDE_SUBJECT["Turma DSA_33"] not in out
+    assert _WIDE_SUBJECT["Turma DE_1"] not in out
+    assert _EMAIL not in out and _PHONE not in out
+
+
+def test_a_sentence_naming_several_groups_returns_all_of_them():
+    mcp = _wide_server()
+    out = _call(mcp, {"turma": "Grupo da DE_09 e da DE_10, mais a DSA_33"})
+    for key in ("Turma DE_09", "Turma DE_10", "Turma DSA_33"):
+        assert _WIDE_SUBJECT[key] in out
+    assert _WIDE_SUBJECT["Turma DSA_34"] not in out      # the stray «de» before DSA_33 names nothing
+    assert _WIDE_SUBJECT["Turma DE_1"] not in out
+
+
+def test_the_order_is_the_configuration_and_has_no_repeat():
+    mcp = _wide_server()
+    # named in reverse and with a repeat; the lines still follow configuration order, once each
+    out = _call(mcp, {"turma": "DE_10, DE_09 e DE_09"})
+    i09, i10 = out.index(_WIDE_SUBJECT["Turma DE_09"]), out.index(_WIDE_SUBJECT["Turma DE_10"])
+    assert i09 < i10                                     # DE_09 precedes DE_10, as configured
+    assert out.count(_WIDE_SUBJECT["Turma DE_09"]) == 1  # named twice, listed once
+
+
+def test_a_bare_prefix_or_preposition_names_nothing():
+    mcp = _wide_server()
+    for arg in ("DE", "DSA", "as aulas de outubro"):
+        out = _call(mcp, {"turma": arg})
+        assert out.startswith("NOT CONFIGURED")
+        for subject in _WIDE_SUBJECT.values():
+            assert subject not in out
+
+
+def test_a_designator_contained_in_another_matches_only_the_whole_token():
+    mcp = _wide_server()
+    # naming both selects both
+    out = _call(mcp, {"turma": "DE_1 e DE_10"})
+    assert _WIDE_SUBJECT["Turma DE_1"] in out and _WIDE_SUBJECT["Turma DE_10"] in out
+    assert _WIDE_SUBJECT["Turma DE_09"] not in out
+    # naming only DE_10 never pulls in DE_1, and the other way round
+    out = _call(mcp, {"turma": "DE_10"})
+    assert _WIDE_SUBJECT["Turma DE_10"] in out and _WIDE_SUBJECT["Turma DE_1"] not in out
+    out = _call(mcp, {"turma": "DE_1"})
+    assert _WIDE_SUBJECT["Turma DE_1"] in out and _WIDE_SUBJECT["Turma DE_10"] not in out
+
+
+def test_accents_and_double_spaces_in_a_multi_group_text():
+    mcp = _wide_server()
+    for arg in ("DÉ_09  e  dé_10", "Dé09 E de-10"):
+        out = _call(mcp, {"turma": arg})
+        assert _WIDE_SUBJECT["Turma DE_09"] in out and _WIDE_SUBJECT["Turma DE_10"] in out
+
+
+def test_an_exact_single_name_still_returns_only_that_group():
+    mcp = _wide_server()
+    out = _call(mcp, {"turma": "DSA_33"})
+    assert _WIDE_SUBJECT["Turma DSA_33"] in out
+    assert _WIDE_SUBJECT["Turma DSA_34"] not in out      # the sibling stays out
+    for key in ("Turma DE_09", "Turma DE_10", "Turma DE_1"):
+        assert _WIDE_SUBJECT[key] not in out
+
+
+def test_a_month_filter_applies_across_several_named_groups():
+    cfg = CoordinatorConfig(_wide_rules())
+    store = InMemorySpreadsheetStore()
+    # a September class (beyond the July 30-day window) in two groups
+    store.put(_WIDE["Turma DE_09"], "Secretaria",
+              [[""] * 6] * 3 + [_HEADER] + [["03/09/2026", "Qua", "Ana", "Alfa", _EMAIL, _PHONE]])
+    store.put(_WIDE["Turma DE_10"], "Secretaria",
+              [[""] * 6] * 3 + [_HEADER] + [["04/09/2026", "Qui", "Ana", "Beta", _EMAIL, _PHONE]])
+    for key in ("Turma DSA_33", "Turma DSA_34", "Turma DE_1"):
+        store.put(_WIDE[key], "Secretaria", [[""] * 6] * 3 + [_HEADER])
+    mcp = build_server(CoordinatorService(store, cfg, today=lambda: date(2026, 7, 13)))
+    out = _call(mcp, {"turma": "DE_09 e DE_10", "month": "setembro"})
+    assert "Alfa" in out and "Beta" in out
+    assert "*Setembro de 2026*" in out
+
+
+def test_a_text_with_no_group_is_refused_and_leaks_no_class():
+    mcp = _wide_server()
+    out = _call(mcp, {"turma": "quais as aulas de amanhã?"})
+    assert out.startswith("NOT CONFIGURED")
+    for subject in _WIDE_SUBJECT.values():
+        assert subject not in out
+
+
+def test_a_one_word_group_is_named_only_after_turma_or_alone():
+    """«Turma A» and «Turma 1» are also an article and a number: a sentence never picks them."""
+    from cogno_praxis.coordinator.service import _groups_named
+    keys = ["Turma A", "Turma 1", "Turma DE_09"]
+    assert _groups_named("Grupo da DE_09 com a secretaria, 1 vez por mês", keys) == ["Turma DE_09"]
+    assert _groups_named("Grupo da turma A e da turma 1", keys) == ["Turma A", "Turma 1"]
+    assert _groups_named("A", keys) == ["Turma A"]
+    assert _groups_named("Turma 1", keys) == ["Turma 1"]
+
+
+def test_prose_with_de_and_a_number_names_no_group():
+    from cogno_praxis.coordinator.service import _groups_named
+    keys = ["Turma DE_09", "Turma DE_10", "Turma DE_1"]
+    for t in ("Grupo de 10 alunos do projeto", "Uma turma de 10 alunos",
+              "Reunião de 1 hora por semana", "Aulas de 09 a 12 de dezembro"):
+        assert _groups_named(t, keys) == [], t
+    assert _groups_named("de 09", keys) == ["Turma DE_09"]     # the whole text alone still names it

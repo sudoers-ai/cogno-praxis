@@ -873,9 +873,11 @@ def build_server(service: Optional[CoordinatorService] = None, *,
         a whole room may read; it carries NO contact detail — no e-mail, no phone — only those
         fields. Returns the next 30 days; name a ``month`` (YYYY-MM, a bare number, or a month
         name in Portuguese or English — "março", "September") to read another month, past or
-        future. ``turma`` is the class group and is REQUIRED, and must name EXACTLY ONE configured
-        group: with none, or with a word that fits no single group, this refuses rather than
-        listing the whole institution. The room supplies the group; do not fill ``turma`` from the
+        future. ``turma`` is REQUIRED and names the class group or groups to read: a text that
+        names one or several configured groups by their full designator ("DE_09", "Turma DE_09",
+        "DE_09 e DE_10", or a sentence that names them). A bare prefix ("DE", "DSA") or a stray
+        preposition ("de") names nothing; with no named group this refuses rather than listing the
+        whole institution. The room supplies the group; do not fill ``turma`` from the
         conversation."""
         report = ReadReport()
         return _guard(lambda: _fmt_group_schedule(

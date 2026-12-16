@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.1.7 — a class-group read accepts a text that names one or several groups
+
+### Changed — `coordinator`: `get_class_group_schedule(turma)` reads the groups a text NAMES
+
+- **`coordinator/service.py` (`CoordinatorService.get_class_group_schedule`, `_groups_named`)**:
+  the `turma` is now a text that may name ONE OR SEVERAL configured groups — «DE_09», «DE_09 e
+  DE_10», or a whole sentence «Grupo da DE_09 e da DE_10, mais a DSA_33». A group enters
+  when its COMPLETE designator is written as ONE word («DE_09», «DE09» — «grupo de 10 alunos» is
+  never DE_10; a one-token name, «Turma A», needs «turma(s)» before it),
+  scanned longest-match first, so a name is never also read as a shorter sibling inside it («DE_09_B»
+  is that group, not also «DE_09») and a designator contained in another («DE_1» vs «DE_10»)
+  matches only on the whole token. A single exact name resolves exactly as before. A bare prefix
+  («DE», «DSA») or the preposition «de» completes no designator and names nothing; a text that
+  names no configured group still refuses (`_ROOM_TURMA_UNKNOWN`), enumerating none, and an empty
+  `turma` still refuses (`_EMPTY_TURMA`). The named groups come back in configuration order with
+  no repeat; each line already carries its own group, so the output separates by group as it does
+  by month, and the contact scrubbing is unchanged. A spreadsheet of a group the text did not name
+  is dropped from the `ReadReport` so its partial-result note is never pinned on this room. The
+  tool docstring (read by a model) now says the argument names one or several groups.
+
 ## 0.1.6 — a class group's schedule, read without an identity and in declared columns only
 
 ### Added — `coordinator`: `get_class_group_schedule(turma)`, the grid a whole room may read
