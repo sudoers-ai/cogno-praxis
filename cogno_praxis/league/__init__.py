@@ -1,0 +1,75 @@
+"""The ``league`` package — the learning league's token reading, code minting and grading.
+
+A student does the work in the companion learning app, which mints a delivery token; the Cogno
+reads it, confirms whose it is, mints the codes that open the next level (per student or per
+class) and credit coins, and computes the grade. This package is only that arithmetic and
+parsing — no database, no network, no model, no registered tool, no stored state or balance.
+
+* :mod:`cogno_praxis.league.keys` — reading a delivery token (treated as text from a stranger),
+  the ownership check against a contact's e-mails, and minting/reading the opening and credit
+  codes.
+* :mod:`cogno_praxis.league.coins` — the coin value of a delivery and the work-credit decision.
+* :mod:`cogno_praxis.league.grade` — the work grade and the final grade, with a weight config.
+* :mod:`cogno_praxis.league.scan` — finding a token in a raw message and reading an A–D answer.
+"""
+
+from cogno_praxis.league.coins import (
+    HINTS_CAP,
+    CoinEntry,
+    CoinResult,
+    WorkCredit,
+    coin_credit,
+    coin_value,
+    new_credit,
+)
+from cogno_praxis.league.scan import Token, find_tokens, parse_choice
+from cogno_praxis.league.grade import (
+    GradeConfig,
+    GradePart,
+    Participation,
+    PartScore,
+    QuestionResult,
+    Rubric,
+    WorkGrade,
+    final_grade,
+    grade_work,
+    round_grade,
+)
+from cogno_praxis.league.keys import (
+    CALL_IDS,
+    LEVEL_BY_LETTER,
+    LEVELS,
+    CallRecord,
+    CreditCode,
+    CreditKind,
+    DeliveryKey,
+    LeagueKeyError,
+    OpeningCode,
+    OpeningRef,
+    OwnerMatch,
+    Reason,
+    StepRecord,
+    check_owner,
+    discipline_token,
+    email_token,
+    make_credit_code,
+    make_opening_code,
+    normalize_email,
+    read_credit_code,
+    read_delivery,
+    read_opening_code,
+    steps_checksum,
+)
+
+__all__ = [
+    "CALL_IDS", "LEVELS", "LEVEL_BY_LETTER", "CallRecord", "CreditCode", "CreditKind",
+    "DeliveryKey", "LeagueKeyError", "OpeningCode", "OpeningRef", "OwnerMatch", "Reason",
+    "StepRecord", "check_owner", "discipline_token", "email_token", "make_credit_code",
+    "make_opening_code", "normalize_email", "read_credit_code", "read_delivery",
+    "read_opening_code", "steps_checksum",
+    "HINTS_CAP", "CoinEntry", "CoinResult", "WorkCredit", "coin_credit", "coin_value",
+    "new_credit",
+    "Token", "find_tokens", "parse_choice",
+    "GradeConfig", "GradePart", "Participation", "PartScore", "QuestionResult", "Rubric",
+    "WorkGrade", "final_grade", "grade_work", "round_grade",
+]

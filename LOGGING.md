@@ -82,8 +82,8 @@ opens with `stage=coordinator`; a line of the scheduler with `stage=scheduler`.
 
 ## Modules that log nothing
 
-The admin vertical, the bookkeeper, the companies vertical, the closer, the interviewer and the
-three commercial personas (SDR, SELLER, AFTERSALES) log nothing.
+The admin vertical, the bookkeeper, the companies vertical, the closer, the interviewer, the league
+and the three commercial personas (SDR, SELLER, AFTERSALES) log nothing.
 
 - `cogno_praxis`
 - `cogno_praxis.admin`
@@ -128,6 +128,11 @@ three commercial personas (SDR, SELLER, AFTERSALES) log nothing.
 - `cogno_praxis.grounding`
 - `cogno_praxis.honorifics`
 - `cogno_praxis.interviewer`
+- `cogno_praxis.league`
+- `cogno_praxis.league.coins`
+- `cogno_praxis.league.grade`
+- `cogno_praxis.league.keys`
+- `cogno_praxis.league.scan`
 - `cogno_praxis.logsafe`
 - `cogno_praxis.render`
 - `cogno_praxis.scheduler`

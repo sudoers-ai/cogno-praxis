@@ -1,0 +1,646 @@
+"""Reading a student's delivery token and minting a level-opening code — pure, no infra.
+
+The learning app runs on the student's own machine, and the Cogno hands out codes; three kinds
+of short token travel through the chat:
+
+* a **level-opening code** (``OS-…``) the Cogno hands out so a level unlocks,
+* a **credit code** (``CREDITO-…``) the Cogno hands out to credit coins, and
+* a **delivery token** (``LIGA2-…``) the student pastes back when the work is done.
+
+All three are short, self-describing base32 (Crockford) bit-packs with a CRC-16 trailer; the
+wire formats are PUBLIC (the app is open source), so a token can be forged and MUST be treated
+as text from a stranger. This module READS without trusting: every refusal carries a
+:class:`Reason` from a closed list, and no input ever raises a bare exception.
+
+The delivery token carries no name or e-mail — only the one-way *hero* token of the student's
+e-mail — so ownership is checked by comparing hero tokens against a contact's e-mail list
+(:func:`check_owner`). What the token records is WHAT was done and WHEN (by the student's own
+clock, so an untrusted value); turning that into a grade is :mod:`cogno_praxis.league.grade`.
+This library neither stores anything nor keeps a coin balance: it only reads, and mints the
+codes the host asks it to.
+
+Nothing here touches a database, a network, a model or a registered tool. The uniqueness of a
+code's number is the caller's problem (the host keeps a table of what it emitted); this module
+only packs the number it is given.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import enum
+import hashlib
+import re
+from dataclasses import dataclass
+from typing import Any, Iterable
+
+__all__ = [
+    "Reason",
+    "LeagueKeyError",
+    "LEVELS",
+    "LEVEL_BY_LETTER",
+    "CALL_IDS",
+    "EPOCH",
+    "normalize_email",
+    "email_token",
+    "discipline_token",
+    "steps_checksum",
+    "make_opening_code",
+    "read_opening_code",
+    "OpeningCode",
+    "make_credit_code",
+    "read_credit_code",
+    "CreditCode",
+    "CreditKind",
+    "read_delivery",
+    "DeliveryKey",
+    "StepRecord",
+    "CallRecord",
+    "OpeningRef",
+    "OwnerMatch",
+    "check_owner",
+]
+
+
+# --------------------------------------------------------------------- vocabulary
+class Reason(enum.Enum):
+    """The closed list of refusal reasons. The ``value`` is a short, stable code safe to log; it
+    never carries a student's e-mail."""
+
+    # opening code (``OS-``)
+    NOT_A_CODE = "not_a_code"
+    CORRUPT = "corrupt"
+    # delivery token (``LIGA2-``)
+    BAD_PREFIX = "bad_prefix"
+    BAD_CHAR = "bad_char"
+    BAD_SIZE = "bad_size"
+    BAD_CRC = "bad_crc"
+    UNKNOWN_DISCIPLINE = "unknown_discipline"
+    STEP_CHECKSUM = "step_checksum"
+    BAD_CALL_STATE = "bad_call_state"
+    NONZERO_PADDING = "nonzero_padding"
+    ZERO_HERO = "zero_hero"
+    # shared
+    UNKNOWN_VERSION = "unknown_version"
+
+
+class LeagueKeyError(Exception):
+    """A refusal with a machine-readable :class:`Reason`. ``str(error)`` is the reason code
+    only — never the offending text, which a forged token could craft."""
+
+    def __init__(self, reason: "Reason"):
+        super().__init__(reason.value)
+        self.reason = reason
+
+
+# The level order is a WIRE contract: a 2-bit index (opening code) or the fixed order below
+# (delivery token). The names are this library's own English identifiers.
+LEVELS = ("beginner", "junior", "mid", "senior")
+LEVEL_BY_LETTER = {"i": "beginner", "j": "junior", "p": "mid", "s": "senior"}
+_LEVEL_LETTERS = tuple(LEVEL_BY_LETTER)  # field order for the per-level opening references
+CALL_IDS = ("j1", "j2", "j3", "p1", "p2", "p3", "s1", "s2", "s3")
+EPOCH = dt.date(2026, 1, 1)
+
+_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"  # Crockford base32: no I, L, O, U
+_INDEX = {ch: i for i, ch in enumerate(_ALPHABET)}
+_LOOKALIKES = str.maketrans("OIL", "011")  # a reader's eye confuses these with 0/1/1
+
+# A single Unicode normalisation every reader (and the token scanner) applies first, so a token
+# survives a copy-paste that smuggles in invisible marks or typographic dashes/spaces: the
+# zero-width and soft-hyphen code points are deleted, the typographic dashes become "-", and the
+# no-break spaces become a plain space.
+_UNICODE_FOLD: dict = {cp: None for cp in (0x200B, 0x200C, 0x200D, 0x2060, 0xFEFF, 0x00AD)}
+_UNICODE_FOLD.update({cp: "-" for cp in range(0x2010, 0x2016)})  # U+2010..U+2015 dashes
+_UNICODE_FOLD.update({0x2212: "-", 0xFF0D: "-"})                 # minus sign, fullwidth hyphen
+_UNICODE_FOLD.update({0x00A0: " ", 0x2007: " ", 0x202F: " "})    # no-break / figure / narrow
+
+# A token is short (a few dozen characters). The bound is generous headroom so a pasted blob
+# cannot force unbounded work before validation.
+_MAX_TOKEN_CHARS = 4_096
+_LIGA2_VERSION = 1
+_OS_VERSION = 1
+_CREDIT_VERSION = 1
+
+# Fixed-width field layout of the opening code, in bits, in order. The CRC-16 trailer follows.
+_OPENING_FIELDS = (
+    ("version", 4),
+    ("email_token", 30),
+    ("discipline_token", 20),
+    ("level", 2),
+    ("opened", 15),
+    ("due", 15),
+    ("hours", 10),
+    ("minutes", 10),
+    ("hint_pct", 7),
+    ("number", 24),
+)
+# A class-wide opening code carries no student: its e-mail field is zero.
+_CLASS_EMAIL_TOKEN = 0
+
+# Fixed-width field layout of the credit code, in bits, in order. The CRC-16 trailer follows.
+_CREDIT_FIELDS = (
+    ("version", 4),
+    ("email_token", 30),
+    ("discipline_token", 20),
+    ("level", 2),
+    ("kind", 2),
+    ("value", 14),
+    ("number", 24),
+)
+# The one place the credit value's width lives (the format may raise this ceiling later).
+_CREDIT_MAX_VALUE = (1 << 14) - 1  # 16383
+_CREDIT_RESERVED_KIND = 3  # kind 3 is reserved and never minted or accepted
+
+
+# --------------------------------------------------------------------- identity
+def normalize_email(email: Any) -> str:
+    """Normalize an e-mail the way the app does: trim and lowercase. ``None`` becomes ``""``."""
+    return str(email or "").strip().lower()
+
+
+def email_token(email: Any) -> int:
+    """The 30-bit *hero* token that stands in for an e-mail. A one-way digest: the raw address
+    is never carried in a token."""
+    digest = hashlib.sha256(("liga1:email:" + normalize_email(email)).encode("utf-8")).digest()
+    return int.from_bytes(digest[:4], "big") >> 2
+
+
+def discipline_token(discipline_id: str) -> int:
+    """The 20-bit token for a discipline id, as packed in a code or token."""
+    digest = hashlib.sha256(("liga1:disciplina:" + str(discipline_id)).encode("utf-8")).digest()
+    return int.from_bytes(digest[:3], "big") >> 4
+
+
+def steps_checksum(step_ids: "tuple[str, ...] | list[str]") -> int:
+    """The 8-bit conference byte over an ordered list of step ids — the first byte of
+    ``sha256('liga2:etapas:' + ids joined by comma)``. A forged token that claims a different
+    step set does not match it."""
+    joined = ",".join(step_ids)
+    return hashlib.sha256(("liga2:etapas:" + joined).encode("utf-8")).digest()[0]
+
+
+# --------------------------------------------------------------------- base32 + crc
+def _b32_encode(value: int, bits: int) -> str:
+    pad = (-bits) % 5
+    value <<= pad
+    count = (bits + pad) // 5
+    return "".join(_ALPHABET[(value >> (5 * (count - 1 - i))) & 31] for i in range(count))
+
+
+def _b32_decode(text: str, bits: int) -> int:
+    pad = (-bits) % 5
+    if len(text) != (bits + pad) // 5:
+        raise ValueError("length")
+    value = 0
+    for ch in text:
+        try:
+            value = value * 32 + _INDEX[ch]
+        except KeyError as exc:
+            raise ValueError("alphabet") from exc
+    if value & ((1 << pad) - 1):
+        raise ValueError("padding")
+    return value >> pad
+
+
+def _crc16(kind: str, n: int, bits: int) -> int:
+    import zlib  # local: used only to checksum, never to (de)compress
+
+    return zlib.crc32(kind.encode("ascii") + n.to_bytes((bits + 7) // 8, "big")) & 0xFFFF
+
+
+def _day(day_number: int) -> dt.date:
+    return EPOCH + dt.timedelta(days=day_number)
+
+
+def _encode_fixed(kind: str, fields: tuple, values: dict) -> str:
+    """Pack a fixed-width field layout into ``KIND-<base32>`` with a CRC-16 trailer, exactly as
+    the app packs ``OS`` and ``CREDITO``. Raises :class:`ValueError` if a value does not fit."""
+    n = 0
+    bits = 0
+    for name, width in fields:
+        v = values[name]
+        if not 0 <= v < (1 << width):
+            raise ValueError(f"{name} out of range for {width} bits: {v!r}")
+        n = (n << width) | v
+        bits += width
+    return kind + "-" + _b32_encode((n << 16) | _crc16(kind, n, bits), bits + 16)
+
+
+def _decode_fixed(kind: str, fields: tuple, text: str) -> dict:
+    """Decode a ``KIND-`` fixed-width code, verifying the checksum. Tolerates lowercase,
+    hyphens/spaces and the O/I/L look-alikes. Raises :class:`LeagueKeyError`."""
+    if not isinstance(text, str):
+        raise LeagueKeyError(Reason.NOT_A_CODE)
+    cleaned = re.sub(r"[\s\-_.]", "", text.translate(_UNICODE_FOLD)).upper()
+    if not cleaned.startswith(kind):
+        raise LeagueKeyError(Reason.NOT_A_CODE)
+    body = cleaned[len(kind):].translate(_LOOKALIKES)
+    bits = sum(width for _, width in fields)
+    try:
+        total = _b32_decode(body, bits + 16)
+    except ValueError as exc:
+        raise LeagueKeyError(Reason.CORRUPT) from exc
+    n, crc = total >> 16, total & 0xFFFF
+    if _crc16(kind, n, bits) != crc:
+        raise LeagueKeyError(Reason.CORRUPT)
+    out: dict[str, int] = {}
+    rest = bits
+    for name, width in fields:
+        rest -= width
+        out[name] = (n >> rest) & ((1 << width) - 1)
+    return out
+
+
+# --------------------------------------------------------------------- opening code
+@dataclass(frozen=True)
+class OpeningCode:
+    """A decoded ``OS-`` level-opening code. Carries the e-mail only as its one-way token; a
+    class-wide code carries none (``email_token == 0`` and ``for_class`` is true)."""
+
+    version: int
+    email_token: int
+    discipline_token: int
+    level: str
+    opened_on: dt.date
+    due_on: dt.date
+    hours: int
+    minutes: int
+    hint_pct: int
+    number: int
+
+    @property
+    def for_class(self) -> bool:
+        """Whether this code opens a level for a whole class, not one student."""
+        return self.email_token == _CLASS_EMAIL_TOKEN
+
+
+def make_opening_code(
+    *,
+    email: Any,
+    discipline_id: str,
+    level: str,
+    opened_on: dt.date,
+    due_on: dt.date,
+    hours: int,
+    minutes: int,
+    hint_pct: int,
+    number: int,
+) -> str:
+    """Mint an ``OS-`` code, byte-for-byte as the app reads it.
+
+    ``email=None`` mints a CLASS-wide code: its e-mail field is zero and it opens the level for
+    a whole class. A blank or whitespace-only e-mail is NOT a class code — it is a mistake, and
+    is refused, so a slip cannot silently become one. A real e-mail whose token is zero (1 in
+    2**30) is refused too, so it can be reissued rather than read as class-wide.
+
+    ``number`` is supplied by the caller; its uniqueness is a database's job, later. Raises
+    :class:`ValueError` if a value does not fit its field (a programming error on the minting
+    side, not stranger input)."""
+    if level not in LEVELS:
+        raise ValueError(f"unknown level: {level!r}")
+    if email is None:
+        token = _CLASS_EMAIL_TOKEN
+    elif not normalize_email(email):
+        raise ValueError("e-mail is empty — pass email=None for a class-wide code, never a blank")
+    else:
+        token = email_token(email)
+        if token == _CLASS_EMAIL_TOKEN:
+            raise ValueError("this e-mail hashes to the class token; reissue the code")
+    return _encode_fixed("OS", _OPENING_FIELDS, {
+        "version": _OS_VERSION,
+        "email_token": token,
+        "discipline_token": discipline_token(discipline_id),
+        "level": LEVELS.index(level),
+        "opened": (opened_on - EPOCH).days,
+        "due": (due_on - EPOCH).days,
+        "hours": int(hours),
+        "minutes": int(minutes),
+        "hint_pct": int(hint_pct),
+        "number": int(number),
+    })
+
+
+def read_opening_code(text: str) -> OpeningCode:
+    """Decode an ``OS-`` code the student pasted, verifying the checksum and the version.
+
+    Raises :class:`LeagueKeyError` with a :class:`Reason` on anything that is not a valid,
+    current ``OS`` code."""
+    fields = _decode_fixed("OS", _OPENING_FIELDS, text)
+    if fields["version"] != _OS_VERSION:
+        raise LeagueKeyError(Reason.UNKNOWN_VERSION)
+    return OpeningCode(
+        version=fields["version"],
+        email_token=fields["email_token"],
+        discipline_token=fields["discipline_token"],
+        level=LEVELS[fields["level"]],
+        opened_on=_day(fields["opened"]),
+        due_on=_day(fields["due"]),
+        hours=fields["hours"],
+        minutes=fields["minutes"],
+        hint_pct=fields["hint_pct"],
+        number=fields["number"],
+    )
+
+
+# --------------------------------------------------------------------- credit code
+class CreditKind(enum.Enum):
+    """What a credit rewards. ``kind`` 3 is reserved and never minted or accepted."""
+
+    WORK = 0  # value is the student's ACCUMULATED work total for the level
+    QUESTION = 1  # value is this event's own coins, summed by the app
+    EXTRA = 2  # value is this event's own coins, summed by the app
+
+
+@dataclass(frozen=True)
+class CreditCode:
+    """A decoded ``CREDITO-`` code: a credit of ``value`` coins for a student at a level. Carries
+    the student only as the one-way ``email_token`` (never zero — a credit is always a
+    student's)."""
+
+    version: int
+    email_token: int
+    discipline_token: int
+    level: str
+    kind: CreditKind
+    value: int
+    number: int
+
+
+def make_credit_code(*, hero: int, discipline_id: str, level: str, kind: CreditKind,
+                     value: int, number: int) -> str:
+    """Mint a ``CREDITO-`` code.
+
+    ``hero`` is the student's hero code (``1..2**30-1``), read from a delivery token — a contact
+    without an e-mail still has one. Zero, a negative, a bool, or a value above 30 bits is
+    refused; whoever holds only the e-mail has :func:`email_token`. ``kind`` must be
+    WORK/QUESTION/EXTRA (the reserved kind is refused). ``value`` must be 1..16383 (the 14-bit
+    field). ``number`` is the caller's."""
+    if level not in LEVELS:
+        raise ValueError(f"unknown level: {level!r}")
+    if not isinstance(kind, CreditKind) or kind.value == _CREDIT_RESERVED_KIND:
+        raise ValueError("kind must be WORK, QUESTION or EXTRA")
+    if isinstance(hero, bool) or not isinstance(hero, int):
+        raise ValueError("hero must be an int")
+    if not 1 <= hero <= (1 << 30) - 1:
+        raise ValueError("hero must be 1..2**30-1")
+    if not 1 <= int(value) <= _CREDIT_MAX_VALUE:
+        raise ValueError(f"value must be 1..{_CREDIT_MAX_VALUE}")
+    return _encode_fixed("CREDITO", _CREDIT_FIELDS, {
+        "version": _CREDIT_VERSION,
+        "email_token": hero,
+        "discipline_token": discipline_token(discipline_id),
+        "level": LEVELS.index(level),
+        "kind": kind.value,
+        "value": int(value),
+        "number": int(number),
+    })
+
+
+def read_credit_code(text: str) -> CreditCode:
+    """Decode a ``CREDITO-`` code, verifying the checksum and the version. A zero hero, the
+    reserved kind, or a value outside 1..16383 is refused — none is a valid credit. Raises
+    :class:`LeagueKeyError`."""
+    fields = _decode_fixed("CREDITO", _CREDIT_FIELDS, text)
+    if fields["version"] != _CREDIT_VERSION:
+        raise LeagueKeyError(Reason.UNKNOWN_VERSION)
+    if fields["email_token"] == _CLASS_EMAIL_TOKEN:
+        raise LeagueKeyError(Reason.CORRUPT)
+    if fields["kind"] == _CREDIT_RESERVED_KIND:
+        raise LeagueKeyError(Reason.CORRUPT)
+    if not 1 <= fields["value"] <= _CREDIT_MAX_VALUE:
+        raise LeagueKeyError(Reason.CORRUPT)
+    return CreditCode(
+        version=fields["version"],
+        email_token=fields["email_token"],
+        discipline_token=fields["discipline_token"],
+        level=LEVELS[fields["level"]],
+        kind=CreditKind(fields["kind"]),
+        value=fields["value"],
+        number=fields["number"],
+    )
+
+
+# --------------------------------------------------------------------- delivery token
+@dataclass(frozen=True)
+class OpeningRef:
+    """A reference, in a delivery token, to an opening code the student used: the level's wire
+    letter (``i``/``j``/``p``/``s``) and the code's number. The caller looks the number up among
+    the codes the Cogno emitted — which is where a level's real deadline and rate come from."""
+
+    level_letter: str
+    number: int
+
+
+@dataclass(frozen=True)
+class StepRecord:
+    """A step-by-step item. ``done_on`` is the student-clock date it was answered, or ``None``
+    while unsolved."""
+
+    item_id: str
+    done: bool
+    done_on: dt.date | None
+
+
+@dataclass(frozen=True)
+class CallRecord:
+    """A level call (``j1``…``s3``). ``state`` is 0 (not opened), 1 (opened) or 2 (resolved);
+    the resolved fields are present only when ``state == 2``."""
+
+    item_id: str
+    state: int
+    resolved_on: dt.date | None
+    hints: int | None
+    minutes: int | None
+
+
+@dataclass(frozen=True)
+class DeliveryKey:
+    """A validated delivery token. It carries no name or e-mail — only ``hero`` (the one-way
+    e-mail token). ``base_day`` is the oldest day the token packs its others against."""
+
+    version: int
+    hero: int
+    discipline_id: str
+    base_day: int
+    steps: tuple[StepRecord, ...]
+    calls: tuple[CallRecord, ...]
+    openings: tuple[OpeningRef, ...]
+    referred_by: int | None
+    badge: int  # 0..7, cosmetic; nothing computes with it
+    color: int  # 0..7, cosmetic; nothing computes with it
+
+
+class _BitReader:
+    """Reads fields MSB-first from a fixed-width integer. Running off the end is a refusal, not
+    an ``IndexError``."""
+
+    def __init__(self, value: int, width: int):
+        self.value = value
+        self.width = width
+        self.pos = 0
+
+    def read(self, k: int) -> int:
+        if self.pos + k > self.width:
+            raise LeagueKeyError(Reason.BAD_SIZE)
+        shift = self.width - self.pos - k
+        self.pos += k
+        return (self.value >> shift) & ((1 << k) - 1)
+
+    @property
+    def remaining(self) -> int:
+        return self.width - self.pos
+
+
+@dataclass(frozen=True)
+class _Liga2Body:
+    """The LIGA2 field layout read off the wire, plus the bit span it occupies."""
+
+    version: int
+    hero: int
+    disc: int
+    n: int
+    checksum: int
+    base: int
+    openings: tuple[OpeningRef, ...]
+    steps: tuple[tuple[bool, "dt.date | None"], ...]  # (done, done_on), by catalogue position
+    calls: tuple[CallRecord, ...]
+    referred_by: int | None
+    badge: int
+    color: int
+    payload_bits: int
+
+
+def _read_liga2_body(r: _BitReader, *, version: "int | None" = None,
+                     max_steps: "int | None" = None) -> _Liga2Body:
+    """Read the self-describing LIGA2 field layout from a bit reader and report how many payload
+    bits it spans. Shared by :func:`read_delivery` and the token scanner, so the wire layout
+    lives in ONE place. It needs no step catalogue — the step entries are read by position.
+
+    When ``version`` is given, it is checked right after the first 4 bits; when ``max_steps`` is
+    given, the step count is checked right after the base — so the reader raises UNKNOWN_VERSION
+    and STEP_CHECKSUM at the same point it always did. The scanner passes neither and reads the
+    whole structure to learn its length. Raises ``LeagueKeyError(BAD_CALL_STATE)`` on an invalid
+    call state, ``BAD_SIZE`` if the bits run out."""
+    this_version = r.read(4)
+    if version is not None and this_version != version:
+        raise LeagueKeyError(Reason.UNKNOWN_VERSION)
+    hero = r.read(30)
+    disc = r.read(20)
+    n = r.read(5)
+    checksum = r.read(8)
+    base = r.read(15)
+    if max_steps is not None and n > max_steps:
+        raise LeagueKeyError(Reason.STEP_CHECKSUM)
+    openings = []
+    for letter in _LEVEL_LETTERS:
+        if r.read(1):
+            openings.append(OpeningRef(letter, r.read(24)))
+    steps: list[tuple[bool, "dt.date | None"]] = []
+    for _ in range(n):
+        if r.read(1):
+            steps.append((True, _day(base + r.read(9))))
+        else:
+            steps.append((False, None))
+    calls = []
+    for item_id in CALL_IDS:
+        state = r.read(2)
+        if state == 3:
+            raise LeagueKeyError(Reason.BAD_CALL_STATE)
+        if state == 2:
+            calls.append(CallRecord(item_id, 2, _day(base + r.read(9)), r.read(2), r.read(12)))
+        else:
+            calls.append(CallRecord(item_id, state, None, None, None))
+    referred_by = r.read(30) if r.read(1) else None
+    if referred_by == 0:  # a present-but-zero referrer is "nobody", not hero 0
+        referred_by = None
+    badge = r.read(3)
+    color = r.read(3)
+    return _Liga2Body(this_version, hero, disc, n, checksum, base, tuple(openings), tuple(steps),
+                      tuple(calls), referred_by, badge, color, r.pos)
+
+
+def read_delivery(text: str, *, discipline_id: str, step_ids: "tuple[str, ...] | list[str]") -> DeliveryKey:
+    """Parse and validate a ``LIGA2-`` delivery token for a known discipline and step list.
+
+    ``step_ids`` is the discipline's full, ordered catalogue of step ids; the token names how
+    many (``n``) it covers and carries a conference byte over the first ``n``. Reading tolerates
+    lowercase, hyphens, spaces and newlines, and reads ``I``/``L`` as 1 and ``O`` as 0. Every
+    refusal is a :class:`LeagueKeyError` with a :class:`Reason`; no input raises a bare
+    exception."""
+    if not isinstance(text, str):
+        raise LeagueKeyError(Reason.BAD_PREFIX)
+    if len(text) > _MAX_TOKEN_CHARS:
+        raise LeagueKeyError(Reason.BAD_SIZE)
+    cleaned = re.sub(r"[\s\-]", "", text.translate(_UNICODE_FOLD)).upper()
+    if not cleaned.startswith("LIGA2"):
+        raise LeagueKeyError(Reason.BAD_PREFIX)
+    body = cleaned[5:].translate(_LOOKALIKES)
+    if not body:
+        raise LeagueKeyError(Reason.BAD_SIZE)
+    value = 0
+    for ch in body:
+        idx = _INDEX.get(ch)
+        if idx is None:
+            raise LeagueKeyError(Reason.BAD_CHAR)
+        value = (value << 5) | idx
+    width = len(body) * 5
+
+    r = _BitReader(value, width)
+    fields = _read_liga2_body(r, version=_LIGA2_VERSION, max_steps=len(step_ids))
+    used_ids = tuple(step_ids[:fields.n])
+
+    crc = r.read(16)
+    leftover = r.remaining
+    if leftover >= 5:
+        raise LeagueKeyError(Reason.BAD_SIZE)
+    if value & ((1 << leftover) - 1):
+        raise LeagueKeyError(Reason.NONZERO_PADDING)
+    payload_int = value >> (width - fields.payload_bits)
+    if _crc16("LIGA2", payload_int, fields.payload_bits) != crc:
+        raise LeagueKeyError(Reason.BAD_CRC)
+    if fields.disc != discipline_token(discipline_id):
+        raise LeagueKeyError(Reason.UNKNOWN_DISCIPLINE)
+    if fields.checksum != steps_checksum(used_ids):
+        raise LeagueKeyError(Reason.STEP_CHECKSUM)
+    if fields.hero == 0:  # a delivery always belongs to a student; hero 0 is not one
+        raise LeagueKeyError(Reason.ZERO_HERO)
+
+    steps = tuple(StepRecord(item_id, done, done_on)
+                  for item_id, (done, done_on) in zip(used_ids, fields.steps))
+    return DeliveryKey(
+        version=_LIGA2_VERSION,
+        hero=fields.hero,
+        discipline_id=discipline_id,
+        base_day=fields.base,
+        steps=steps,
+        calls=fields.calls,
+        openings=fields.openings,
+        referred_by=fields.referred_by,
+        badge=fields.badge,
+        color=fields.color,
+    )
+
+
+class OwnerMatch(enum.Enum):
+    """The verdict of :func:`check_owner`."""
+
+    MINE = "mine"  # one of the contact's e-mails yields the token's hero
+    OTHER = "other"  # there are e-mails and none matches — the token is someone else's
+    UNKNOWN = "unknown"  # no e-mail to check against; the caller decides what to do
+
+
+def check_owner(hero: int, emails: Iterable[Any]) -> OwnerMatch:
+    """Compare a token's hero code against a contact's list of e-mails.
+
+    A contact already carries its e-mails on the host, so ownership needs no knowledge of the
+    raw address here: ``MINE`` when one e-mail's hero token equals ``hero``, ``OTHER`` when there
+    are e-mails and none does, and ``UNKNOWN`` when the list is empty or only blanks — which the
+    CALLER decides how to handle; this function does not choose for it. A bare string is taken as
+    one e-mail, not a sequence of characters."""
+    if isinstance(emails, str):
+        emails = [emails]
+    valid = [e for e in (emails or []) if normalize_email(e)]
+    if not valid:
+        return OwnerMatch.UNKNOWN
+    if any(email_token(e) == hero for e in valid):
+        return OwnerMatch.MINE
+    return OwnerMatch.OTHER
