@@ -1,5 +1,60 @@
 # Changelog
 
+## 0.1.8 — `league`: reading a delivery token, minting codes, coins, and grading
+
+### Added — `league`: a pure token/coin/grade module for the learning league
+
+- **`cogno_praxis/league/keys.py`**: `read_delivery` parses a short `LIGA2-` delivery token —
+  a Crockford base32 bit-pack with a CRC-16 trailer — as text from a stranger. Given the
+  discipline and its ordered step catalogue, it reads the version, the student's one-way hero
+  token, the per-level opening references, each step and each call (state, resolution day, hints,
+  minutes), the referrer, and two cosmetic fields (badge, colour), refusing with a `Reason` from
+  a closed list — bad prefix, character, size, CRC, version, discipline, step conference,
+  call state, or non-zero padding — and never a bare exception. It carries no name or e-mail.
+  `make_opening_code` / `read_opening_code` mint and read an `OS-` level-opening code
+  byte-for-byte (version-checked on read); it may be for one student or, with `email=None`, for a
+  whole class (`OpeningCode.for_class`), a blank e-mail refused rather than taken as class-wide.
+  `make_credit_code` / `read_credit_code` mint and read a `CREDITO-` credit code (kind
+  work/question/extra; a 14-bit value 1..16383 whose width lives in one place; a zero hero, the
+  reserved kind, or an out-of-range value refused). `check_owner` compares the token's hero to a
+  contact's list of e-mails and returns `MINE`, `OTHER`, or `UNKNOWN` (empty/blank list) — the
+  caller decides on `UNKNOWN`.
+- **`cogno_praxis/league/coins.py`**: `coin_value` reproduces the app's integer coin formula;
+  `coin_credit` applies it per item, taking the rate (hours, minutes, hint discount, deadline)
+  from the opening code the Cogno EMITTED that MATCHES the one the token names for the level
+  (same number, discipline and class-or-hero) — only matched levels count — and pinning each
+  item's date to its OWN level's window (opening to arrival; the beginner's opening for a step),
+  so the student's clock cannot move it outside the window and work done before the level opened
+  counts as on time. `new_credit` returns the accumulated total to stamp in a
+  work-credit token and the new coins beyond what was already credited (never negative), and says
+  when there is nothing new to issue. This module stores no balance.
+- **`cogno_praxis/league/grade.py`**: `grade_work` scores each weighted part proportionally to
+  the items done (weights, the full item set per part, and whether a part is required come in as
+  a `Rubric`, never hidden constants; the weights sum to the 0–10 scale; an item outside the part
+  does not count; a part with no items scores zero without dividing by zero and its weight is not
+  rescaled). `final_grade` weights the work grade, one question (full on a first try, a
+  configurable fraction on a second, none on a miss) and group participation; when a required
+  part is incomplete the grade is capped. The shares (60/30/10), the second-try fraction and the
+  cap (6.9) are a `GradeConfig`, a parameter whose shares must sum to 100%. All of it is exact
+  (`Fraction`) until one rounding rule (`round_grade`, one place, half away from zero), applied
+  once. No database, network, model or registered tool.
+- **`cogno_praxis/league/scan.py`**: `find_tokens` reads the raw text of a message and returns,
+  in order and once each, the `OS-`/`LIGA2-`/`CREDITO-` codes it carries — each in canonical form
+  (prefix plus uppercase base32, look-alikes folded, separators removed) and with whether its CRC
+  closes. A prefix is recognised only at a word edge (and a second token glued straight onto the
+  first is still found); a token broken across lines or spaces rejoins; a glued trailing word is
+  trimmed, because a code's length is fixed (`OS-`/`CREDITO-`) or self-describing (`LIGA2-`). A
+  prefix counts only with a PLAUSIBLE body: it must begin with a version-1 head (`2` or `3`) and
+  carry enough base32 to fill the code — so a number or a word after `os-` never matches and a
+  common sentence never wakes the host. The text is read strictly first (a space ends the body)
+  and only re-read across spaces when that closes the CRC. A plausible body whose CRC fails, and
+  a `LIGA2-` cut short past its header, are returned as defective rather than swallowed. Invisible
+  marks and typographic dashes/spaces are normalised once, shared with the readers. Input is
+  scanned linearly under a size ceiling. `parse_choice` reads a single-letter `A`–`D` answer
+  (`B`, `(B)`, `B.`, `letra B`, `é a B`, behind an optional `@number`) in linear time, and
+  refuses two letters or a sentence. The `LIGA2-` field layout has one definition
+  (`_read_liga2_body`), shared by `read_delivery` and the scanner.
+
 ## 0.1.7 — a class-group read accepts a text that names one or several groups
 
 ### Changed — `coordinator`: `get_class_group_schedule(turma)` reads the groups a text NAMES
