@@ -115,9 +115,9 @@ class GoogleSheetsStore:
         r.raise_for_status()
         payload = r.json()
         want = tab.strip().lower()
-        sheet = next((s for s in payload.get("sheets", [])
-                      if str(s.get("properties", {}).get("title", "")).strip().lower() == want),
-                     payload.get("sheets", [{}])[0] if payload.get("sheets") else {})
+        sheet: dict = next((s for s in payload.get("sheets", [])
+                            if str(s.get("properties", {}).get("title", "")).strip().lower() == want),
+                           payload.get("sheets", [{}])[0] if payload.get("sheets") else {})
         grid_id = int(sheet.get("properties", {}).get("sheetId", 0))
         out: dict[int, dict[int, object]] = {}
         for abs_row, data in zip(abs_rows, _first_data_rows(sheet)):
