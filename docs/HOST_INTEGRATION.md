@@ -371,3 +371,24 @@ package's own files (`docs/ADMIN.md`).
 
 The integration tests read two more, never the library: `COGNO_TEST_PG_DSN` and the libpq
 variables (`PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD`) — see the README, «Development».
+
+## 9. A pure rule package has no server to connect (`league`)
+
+`cogno_praxis.league` is not a vertical: it is a pure rule package — the token reading, code
+minting and grading of a learning league — with no FastMCP server, no store, no environment and
+no registered tool. None of §§1–8 apply to it. A host does not spawn it over stdio or bridge it
+through cogno-mcp; it imports the functions it needs and calls them in process:
+
+```python
+from cogno_praxis.league import read_delivery, find_tokens, decide_entry
+```
+
+The split of responsibilities is the same in spirit as a vertical's, drawn in a different place:
+the package owns the **domain arithmetic and parsing** — what a token means, what a delivery is
+worth, what the grade is — and the host owns **everything stateful and every decision to act**. The
+host holds the records (which e-mails a contact owns, which codes it has already emitted, each
+balance), reads every clock and passes the time in as `now`, and decides which of these functions a
+persona may reach and whether to surface any of them as its own tool. The package keeps no state
+and opens no connection; each function treats its input as text from a stranger and returns a
+refusal rather than raising, so a forged code is a value the host branches on, never an exception.
+The `league` package docstring is the module map; the README lists the five modules.
