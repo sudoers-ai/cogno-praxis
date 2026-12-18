@@ -119,6 +119,9 @@ NEIGHBOURS_AT_MAIN = {
     "sdr": "59606ef1b8665f94a40663f0dca7b7abec96e0ffe0b35696e3996d0a8551a495",
     "seller": "4f46f8016911d07af608eaa4be23c315474525443aa44abf977d8c9b7f4713bf",
     "aftersales": "dd79da1fd8cd14d32c234f8ed930433d96af8dc073be4d01118bf43bc6e1833d",
+    # the narrator is prompts-only with no ``notify_user`` on the table, so the line stays
+    # absent; its digest pins the file as shipped, there is no prior tree to compare against.
+    "narrator": "80e5e137ba0e5b03bdc168b41073ae80e22aadaf16e33f60c3323b023723ae23",
 }
 
 

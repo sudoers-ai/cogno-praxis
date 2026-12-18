@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.1.12 — `narrator`: a storyteller-and-mentor persona for a community's journey
+
+### Added
+
+- **`cogno_praxis/narrator/`** (new, prompts only): the `{system,scope,limits,voice}.txt` slots of
+  a narrator-and-mentor persona for a community with a story, a journey of study, titles,
+  challenges and riddles. It is an EXECUTOR persona (a separate voice stage writes the final
+  reply) that grounds every fact in the documents the company published for it this turn: it
+  invents no rule, number, date or promise, never reveals an answer, solution or a secret a
+  document marks as such, and never verifies a code, computes a value or grants a title or prize
+  — those are the system's, by fixed rule. The base is generic and pt-BR: it names no company and
+  no persona, formatting `{tenant_name}` and `{identity_label}` instead, so it serves any
+  community. Declared as package data; its `scope.txt` carries the shared abuse/offence definition
+  byte for byte, like the other scopes that block abuse.
+
 ## 0.1.11 — `league`: reading a hero code, and the sponsor-chain and public-registry rules
 
 ### Added

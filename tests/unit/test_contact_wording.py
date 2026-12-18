@@ -2,7 +2,7 @@
 
 **Why.** A host keeps the contact's label inside a fence of data and has the prompt point at
 it; the only path left in line is the ``{identity_label}`` the persona templates interpolate
-(21 places, 11 files, 5 verticals — derived below). A label that is itself an order with no
+(28 places, 18 files, 9 verticals — derived below). A label that is itself an order with no
 sentence terminator is not cut by any form a name takes, and one of these sentences tells the
 voice to greet by that string.
 
@@ -113,9 +113,12 @@ AT_MAIN = {
     # byte.
     ("aftersales", "system"): "16680a9052779e91f6e12a44b0ca8e9913ea7c2bb47968e1a73648e328041eaa",
     ("aftersales", "voice"): "399b01a96fce3966c10b28f9d1421d3f051a3472c738b8ad63ae81b4e5b55403",
+    # the narrator, born in this change: names the contact once, in its opening (system.txt);
+    # its voice speaks of «esta comunidade», not the contact. Digest pins the file as shipped.
+    ("narrator", "system"): "102f5235e91de11af61532cf6a5d2dccd2bed6168335899091651dc251622c6e",
 }
 
-#: How many times each template names the contact in line — 27 in 17 files. DERIVED: the test
+#: How many times each template names the contact in line — 28 in 18 files. DERIVED: the test
 #: counts the files. The by-reference count is zero for every one of them.
 IN_LINE = {
     ("scheduler", "system"): 2, ("scheduler", "limits"): 1, ("scheduler", "voice"): 5,
@@ -126,9 +129,10 @@ IN_LINE = {
     ("sdr", "system"): 1, ("sdr", "voice"): 1,
     ("seller", "system"): 1, ("seller", "voice"): 1,
     ("aftersales", "system"): 1, ("aftersales", "voice"): 1,
+    ("narrator", "system"): 1,
 }
 
-PORTUGUESE = {"closer", "interviewer", "sdr", "seller", "aftersales"}
+PORTUGUESE = {"closer", "interviewer", "sdr", "seller", "aftersales", "narrator"}
 KEYS = sorted(AT_MAIN)
 
 
@@ -169,14 +173,14 @@ def test_control_the_template_is_byte_for_byte_the_one_of_main(key):
     assert hashlib.sha256(_path(*key).read_bytes()).hexdigest() == AT_MAIN[key]
 
 
-def test_control_the_templates_that_name_the_contact_are_these_seventeen():
-    """…and the count per file is the declared table: 27 occurrences."""
+def test_control_the_templates_that_name_the_contact_are_these_eighteen():
+    """…and the count per file is the declared table: 28 occurrences."""
     found = {(p.parent.parent.name, p.stem): p.read_text(encoding="utf-8").count(LABEL)
              for p in PKG.glob("*/prompts/*.txt")}
     naming = {k: n for k, n in found.items() if n}
     assert naming == IN_LINE
-    assert sum(naming.values()) == 27 and len(naming) == 17
-    assert len({v for v, _ in naming}) == 8
+    assert sum(naming.values()) == 28 and len(naming) == 18
+    assert len({v for v, _ in naming}) == 9
     assert not any(slot == "scope" for _, slot in naming)       # a scope names nobody
 
 

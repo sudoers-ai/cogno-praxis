@@ -1,6 +1,6 @@
 [project]
 name = "cogno-praxis"
-version = "0.1.11"
+version = "0.1.12"
 description = "The Cogno business verticals as standalone MCP servers (the product layer). Each vertical is an independent FastMCP server the host orchestrates via cogno-mcp; verticals own their domain logic + data behind their own store ports. Verticals: scheduler (agenda → SECRETARY persona), bookkeeper (finance → BOOKKEEPER persona), coordinator (academic schedule) and companies (brand registration, transversal)."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -91,6 +91,7 @@ cogno_praxis = ["py.typed"]
 "cogno_praxis.sdr" = ["prompts/*.txt"]
 "cogno_praxis.seller" = ["prompts/*.txt"]
 "cogno_praxis.aftersales" = ["prompts/*.txt"]
+"cogno_praxis.narrator" = ["prompts/*.txt"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
