@@ -21,15 +21,14 @@ from cogno_praxis.league import (
     read_badge_code,
     read_certificate,
 )
-from cogno_praxis.league.keys import _ALPHABET, _crc16
+from cogno_praxis.league.keys import EPOCH, _ALPHABET, _crc16
 
 EMAIL = "ana@example.com"
 COURSE = "track_one"
 
 
-def certificate(hero: int, course: str = COURSE, day: int = 349, version: int = 1) -> str:
-    """The app's writer, written again: 6 characters of hero, then 11 for the rest and the CRC."""
-    rest = (version << 34) | (discipline_token(course) << 14) | day
+def _cert_from_field(hero: int, field: int, day: int, version: int) -> str:
+    rest = (version << 34) | (field << 14) | day
     tail = ((rest << 16) | _crc16("CERT", (hero << 37) | rest, 67)) << 2
 
     def b32(n, count):
@@ -37,6 +36,18 @@ def certificate(hero: int, course: str = COURSE, day: int = 349, version: int = 
 
     h, t = b32(hero, 6), b32(tail, 11)
     return f"CERT-{h}-{t[:4]}-{t[4:8]}-{t[8:]}"
+
+
+def certificate(hero: int, course: str = COURSE, day: int = 349, version: int = 1) -> str:
+    """The app's writer, written again: 6 characters of hero, then 11 for the rest and the CRC."""
+    return _cert_from_field(hero, discipline_token(course), day, version)
+
+
+def certificate_v2(hero: int, title: int = 0, age_band: int = 0, reserved: int = 0,
+                   day: int = 349) -> str:
+    """The app's version-2 writer: the 20-bit field is title | age band | 12 reserved bits."""
+    field = (title << 15) | (age_band << 12) | reserved
+    return _cert_from_field(hero, field, day, version=2)
 
 
 def test_a_badge_code_round_trips():
@@ -134,3 +145,77 @@ def test_prose_is_never_a_certificate(prose):
 def test_a_hero_code_needs_a_hero(hero):
     with pytest.raises(ValueError):
         hero_code(hero)
+
+
+# ── version 2: the 20-bit field is a title and an age band, not a discipline ─────────────────────
+# The example tokens are BUILT here, from the fixture e-mail and neutral days, with the library's
+# own version-2 writer — nothing is a token copied from elsewhere.
+V2_CASES = [
+    (0, 4, dt.date(2030, 1, 15)),
+    (0, 2, dt.date(2030, 3, 12)),
+    (3, 4, dt.date(2030, 5, 2)),
+]
+
+
+def _v2(title: int, age_band: int, day: dt.date) -> str:
+    return certificate_v2(email_token(EMAIL), title=title, age_band=age_band,
+                          day=(day - EPOCH).days)
+
+
+@pytest.mark.parametrize("title, age_band, day", V2_CASES)
+def test_a_version_2_certificate_reads_its_title_and_age_band(title, age_band, day):
+    c = read_certificate(_v2(title, age_band, day))
+    assert c.version == 2
+    assert (c.title, c.age_band, c.closed_on) == (title, age_band, day)
+    assert c.discipline_token is None
+    assert c.hero == email_token(EMAIL)
+
+
+def test_a_version_1_certificate_keeps_its_discipline_and_no_title():
+    c = read_certificate(certificate(email_token(EMAIL)))
+    assert c.version == 1
+    assert c.discipline_token == discipline_token(COURSE)
+    assert c.title is None and c.age_band is None
+
+
+def test_the_scanner_finds_a_version_2_certificate_in_a_sentence():
+    token = _v2(0, 4, dt.date(2030, 1, 15))
+    phrase = f"Entrei no programa como aluno. Meu certificado de aluno: {token}"
+    found = find_tokens(phrase)
+    assert [(t.kind, t.crc_ok) for t in found] == [("certificate", True)]
+    read = read_certificate(found[0].text)
+    assert (read.version, read.title, read.age_band) == (2, 0, 4)
+
+
+def test_hero_zero_with_an_unknown_version_is_unknown_version_not_corrupt():
+    # the version is judged before the hero: an unknown version carrying hero zero is
+    # UNKNOWN_VERSION, never reported as a corrupt hero of an otherwise unreadable shape.
+    token = _cert_from_field(0, 0, 349, version=3)
+    with pytest.raises(LeagueKeyError) as e:
+        read_certificate(token)
+    assert e.value.reason is Reason.UNKNOWN_VERSION
+
+
+def test_a_changed_letter_breaks_a_version_2_certificate():
+    token = certificate_v2(email_token(EMAIL), title=2, age_band=5)
+    assert read_certificate(token).version == 2  # it is sound before the change
+    broken = token[:-1] + ("0" if token[-1] != "0" else "4")
+    assert [(t.kind, t.crc_ok) for t in find_tokens(broken)] == [("certificate", False)]
+    with pytest.raises(LeagueKeyError) as e:
+        read_certificate(broken)
+    assert e.value.reason is Reason.CORRUPT
+
+
+def test_a_version_2_certificate_with_a_nonzero_reserved_span_is_refused():
+    token = certificate_v2(email_token(EMAIL), title=1, age_band=3, reserved=1)
+    with pytest.raises(LeagueKeyError) as e:
+        read_certificate(token)
+    assert e.value.reason is Reason.UNKNOWN_VERSION
+
+
+@pytest.mark.parametrize("title", [7, 31])
+def test_a_version_2_title_above_the_ceiling_is_refused(title):
+    token = certificate_v2(email_token(EMAIL), title=title, age_band=0)
+    with pytest.raises(LeagueKeyError) as e:
+        read_certificate(token)
+    assert e.value.reason is Reason.UNKNOWN_VERSION

@@ -160,12 +160,21 @@ _BADGE_FIELDS = (
 _BADGE_VERSION = 1
 _BADGE_NO_DISCIPLINE = 0  # a badge that belongs to no single discipline
 
-# The certificate token: the hero in clear base32 (6 characters), then version, discipline, day,
-# the CRC-16 over all of them, and two zero bits that complete the last character.
+# The certificate token: the hero in clear base32 (6 characters), then a 3-bit version, a 20-bit
+# field, a 14-bit day, the CRC-16 over all of them, and two zero bits that complete the last
+# character. In version 1 the 20-bit field is the discipline token. In version 2 it is a title
+# (5 bits, 0..6), an age band (3 bits, 0..7), and 12 reserved bits that MUST be zero; a non-zero
+# reserved span or a title above the ceiling is rejected like an unknown version. Both versions
+# share the same layout and the same CRC arithmetic.
 _CERT_HERO_CHARS = 6
 _CERT_CHARS = 17
 _CERT_VERSION = 1
+_CERT_VERSION_V2 = 2
 _CERT_REST_BITS = 3 + 20 + 14
+_CERT_V2_TITLE_BITS = 5
+_CERT_V2_AGE_BITS = 3
+_CERT_V2_RESERVED_BITS = 12
+_CERT_V2_MAX_TITLE = 6
 
 # The one place the credit value's width lives (the format may raise this ceiling later).
 _CREDIT_MAX_VALUE = (1 << 14) - 1  # 16383
@@ -305,6 +314,7 @@ def make_opening_code(
     minutes: int,
     hint_pct: int,
     number: int,
+    hero: int | None = None,
 ) -> str:
     """Mint an ``OS-`` code, byte-for-byte as the app reads it.
 
@@ -313,12 +323,22 @@ def make_opening_code(
     is refused, so a slip cannot silently become one. A real e-mail whose token is zero (1 in
     2**30) is refused too, so it can be reissued rather than read as class-wide.
 
+    ``hero`` mints the code for ONE student from the hero code a delivery token carries
+    (``1..2**30-1``), when the e-mail is not known; it goes with ``email=None``, and giving both
+    is refused. The app takes it only where that student is registered.
+
     ``number`` is supplied by the caller; its uniqueness is a database's job, later. Raises
     :class:`ValueError` if a value does not fit its field (a programming error on the minting
     side, not stranger input)."""
     if level not in LEVELS:
         raise ValueError(f"unknown level: {level!r}")
-    if email is None:
+    if hero is not None:
+        if email is not None:
+            raise ValueError("pass email or hero, not both")
+        if type(hero) is not int or not 1 <= hero <= (1 << 30) - 1:
+            raise ValueError("hero must be an int in 1..2**30-1")
+        token = hero
+    elif email is None:
         token = _CLASS_EMAIL_TOKEN
     elif not normalize_email(email):
         raise ValueError("e-mail is empty — pass email=None for a class-wide code, never a blank")
@@ -520,14 +540,21 @@ def read_badge_code(text: str) -> BadgeCode:
 # --------------------------------------------------------------------- certificate token
 @dataclass(frozen=True)
 class Certificate:
-    """A decoded ``CERT-`` token: who, which discipline, and the day the app says the track was
-    closed. The checksum only proves the token was not mistyped — anyone can compute it — so a
-    caller must look for its own record of the work before calling it genuine."""
+    """A decoded ``CERT-`` token: who, the day the app says the track was closed, and — by
+    version — either the discipline (version 1) or the title and age band (version 2). The
+    checksum only proves the token was not mistyped — anyone can compute it — so a caller must
+    look for its own record of the work before calling it genuine.
+
+    ``discipline_token`` carries the discipline in version 1 and is ``None`` in version 2;
+    ``title`` and ``age_band`` carry the version-2 fields and are ``None`` in version 1. A caller
+    branches on ``version`` and reads only the fields that version fills."""
 
     version: int
     hero: int
-    discipline_token: int
+    discipline_token: int | None
     closed_on: dt.date
+    title: int | None = None
+    age_band: int | None = None
 
 
 def hero_code(hero: int) -> str:
@@ -539,7 +566,13 @@ def hero_code(hero: int) -> str:
 
 def read_certificate(text: str) -> Certificate:
     """Decode a ``CERT-XXXXXX-XXXX-XXXX-XXX`` token. Tolerates lowercase, hyphens, spaces and the
-    O/I/L look-alikes. Raises :class:`LeagueKeyError`; no input raises anything else."""
+    O/I/L look-alikes. Raises :class:`LeagueKeyError`; no input raises anything else.
+
+    Both versions share the layout and the CRC; they differ only in the 20-bit field. Version 1
+    reads it as the discipline token; version 2 reads it as a title (0..6), an age band (0..7)
+    and 12 reserved bits that must be zero — a non-zero reserved span or a title above the
+    ceiling is an :data:`Reason.UNKNOWN_VERSION`, like any other version this reader does not
+    know."""
     if not isinstance(text, str):
         raise LeagueKeyError(Reason.NOT_A_CODE)
     if len(text) > _MAX_TOKEN_CHARS:
@@ -558,12 +591,27 @@ def read_certificate(text: str) -> Certificate:
     rest, crc = tail >> 16, tail & 0xFFFF
     if _crc16("CERT", (hero << _CERT_REST_BITS) | rest, 30 + _CERT_REST_BITS) != crc:
         raise LeagueKeyError(Reason.CORRUPT)
-    if rest >> 34 != _CERT_VERSION:
-        raise LeagueKeyError(Reason.UNKNOWN_VERSION)
-    if hero == _CLASS_EMAIL_TOKEN:
-        raise LeagueKeyError(Reason.CORRUPT)
-    return Certificate(version=_CERT_VERSION, hero=hero,
-                       discipline_token=(rest >> 14) & 0xFFFFF, closed_on=_day(rest & 0x3FFF))
+    # The version is read (and, for version 2, fully accepted) BEFORE the hero-zero check, so a
+    # version this reader does not know is UNKNOWN_VERSION whatever the hero — never reported as a
+    # corrupt hero of an otherwise unknown shape.
+    version = rest >> 34
+    field = (rest >> 14) & 0xFFFFF
+    closed_on = _day(rest & 0x3FFF)
+    if version == _CERT_VERSION:
+        if hero == _CLASS_EMAIL_TOKEN:
+            raise LeagueKeyError(Reason.CORRUPT)
+        return Certificate(version=version, hero=hero, discipline_token=field, closed_on=closed_on)
+    if version == _CERT_VERSION_V2:
+        title = field >> (_CERT_V2_AGE_BITS + _CERT_V2_RESERVED_BITS)
+        age_band = (field >> _CERT_V2_RESERVED_BITS) & ((1 << _CERT_V2_AGE_BITS) - 1)
+        reserved = field & ((1 << _CERT_V2_RESERVED_BITS) - 1)
+        if reserved != 0 or title > _CERT_V2_MAX_TITLE:
+            raise LeagueKeyError(Reason.UNKNOWN_VERSION)
+        if hero == _CLASS_EMAIL_TOKEN:
+            raise LeagueKeyError(Reason.CORRUPT)
+        return Certificate(version=version, hero=hero, discipline_token=None, closed_on=closed_on,
+                           title=title, age_band=age_band)
+    raise LeagueKeyError(Reason.UNKNOWN_VERSION)
 
 
 # --------------------------------------------------------------------- delivery token

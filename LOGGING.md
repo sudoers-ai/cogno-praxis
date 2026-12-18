@@ -130,6 +130,7 @@ and the three commercial personas (SDR, SELLER, AFTERSALES) log nothing.
 - `cogno_praxis.interviewer`
 - `cogno_praxis.league`
 - `cogno_praxis.league.coins`
+- `cogno_praxis.league.entry`
 - `cogno_praxis.league.grade`
 - `cogno_praxis.league.keys`
 - `cogno_praxis.league.scan`

@@ -10,10 +10,25 @@ import time
 
 import pytest
 
-from cogno_praxis.league.keys import read_delivery, read_opening_code
+from cogno_praxis.league.keys import _ALPHABET, _crc16, email_token, read_delivery, read_opening_code
 from cogno_praxis.league.scan import find_tokens, parse_choice
 
 DISC, STEPS = "jornada_primeiros_passos", ("1", "2", "3")
+EMAIL = "ana@example.com"
+
+
+def _cert_v2(title: int = 0, age_band: int = 4, day: int = 349) -> str:
+    """Build a sound version-2 ``CERT-`` token from a fixture e-mail with the library primitives,
+    so the scan tests never carry a token copied from elsewhere."""
+    hero = email_token(EMAIL)
+    field = (title << 15) | (age_band << 12)
+    rest = (2 << 34) | (field << 14) | day
+    tail = ((rest << 16) | _crc16("CERT", (hero << 37) | rest, 67)) << 2
+
+    def b32(n: int, count: int) -> str:
+        return "".join(_ALPHABET[(n >> (5 * (count - 1 - i))) & 31] for i in range(count))
+
+    return "CERT-" + b32(hero, 6) + b32(tail, 11)
 
 # Tokens from the app's own encoder (a delivery, a long delivery, an opening and a credit code).
 DELIVERY = "LIGA2-34RNK-F33YS-86ZG3-N400F-M8G0G-0G000-000Z5-GG"
@@ -164,6 +179,37 @@ def test_two_tokens_glued_with_no_space_both_found():
     tokens = find_tokens(_canon(DELIVERY) + _canon(OPENING))
     assert [t.kind for t in tokens] == ["delivery", "opening"]
     assert all(t.crc_ok for t in tokens)
+
+
+def test_a_version_2_certificate_is_found_in_a_sentence():
+    (tok,) = find_tokens(f"meu certificado de aluno: {_cert_v2()} obrigado")
+    assert tok.kind == "certificate" and tok.crc_ok is True
+
+
+@pytest.mark.parametrize("head", ["9", "A", "B"])
+def test_a_certificate_head_above_the_title_ceiling_is_not_a_token(head):
+    # a valid version 2 always begins (after the hero) with "8"; "9", "A", "B" would need a title
+    # past the ceiling, which the reader refuses — so such a head is not read as a certificate at
+    # all, and ordinary prose or a link that lands on it is left alone.
+    body = "0A1B2C" + head + "D9E0F1A2B3"  # 17 base32 characters, the 7th in the 9AB range
+    assert find_tokens(f"veja http://exemplo/cert-{body.lower()}") == ()
+
+
+@pytest.mark.parametrize("other", [OPENING, CREDIT])
+def test_a_version_2_certificate_glued_to_another_code_is_found_with_it(other):
+    cert = _cert_v2()
+    for glued in (cert + other, other + cert):
+        for text in (glued, glued.lower()):
+            kinds = {t.kind for t in find_tokens(text)}
+            assert "certificate" in kinds and len(kinds) == 2
+
+
+def test_a_version_2_certificate_glued_to_a_delivery_is_found_with_it():
+    cert, delivery = _cert_v2(), _canon(DELIVERY)
+    for glued in (cert + delivery, delivery + cert):
+        for text in (glued, glued.lower()):
+            kinds = {t.kind for t in find_tokens(text)}
+            assert kinds == {"certificate", "delivery"}
 
 
 # --------------------------------------------------------------------- reading the answer

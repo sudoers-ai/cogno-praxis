@@ -386,3 +386,30 @@ def test_check_owner_takes_a_bare_string_as_one_email():
     assert check_owner(hero, "ana@example") is OwnerMatch.MINE
     assert check_owner(hero, "bruno@example") is OwnerMatch.OTHER
     assert check_owner(hero, "   ") is OwnerMatch.UNKNOWN
+
+
+# ── a personal code minted from the hero code, with no e-mail at hand ────────────────────────────
+def _opening(**kw):
+    base = dict(email=None, discipline_id="track_x", level="junior",
+                opened_on=dt.date(2027, 4, 20), due_on=dt.date(2027, 5, 24), hours=40, minutes=60,
+                hint_pct=10, number=9)
+    return make_opening_code(**{**base, **kw})
+
+
+def test_a_code_minted_by_hero_is_the_one_minted_by_email():
+    email = "ana@example.com"
+    code = _opening(hero=email_token(email))
+    assert code == _opening(email=email)
+    read = read_opening_code(code)
+    assert read.for_class is False and read.email_token == email_token(email)
+
+
+@pytest.mark.parametrize("hero", [0, -1, 1 << 30, True, "7", 1.0])
+def test_a_hero_that_is_not_a_student_is_refused(hero):
+    with pytest.raises(ValueError):
+        _opening(hero=hero)
+
+
+def test_email_and_hero_together_are_refused():
+    with pytest.raises(ValueError):
+        _opening(email="ana@example.com", hero=7)

@@ -1,5 +1,43 @@
 # Changelog
 
+## 0.1.10 — `league`: version 2 of the certificate, and a personal opening code from the hero code
+
+### Added
+
+- **`cogno_praxis/league/keys.py`**: `read_certificate` reads version 2 of the `CERT-` token.
+  Both versions share the layout and the CRC and differ only in the 20-bit field: version 1 reads
+  it as the discipline token, version 2 as a title (0..6), an age band (0..7) and 12 reserved
+  bits that must be zero. `Certificate` gains `version`, `title` and `age_band`: `title` and
+  `age_band` are set in version 2 and `None` in version 1, and `discipline_token` is `None` in
+  version 2. A non-zero reserved span or a title above the ceiling is refused with
+  `UNKNOWN_VERSION`. Version 1 is unchanged, byte for byte. `scan.find_tokens` now finds a
+  version-2 certificate in a message.
+- **`cogno_praxis/league/keys.py`**: `make_opening_code` takes `hero`: the code is minted for one
+  student from the hero code their delivery token carries, with no e-mail at hand. Byte for byte
+  the code minted from the e-mail; passing both `email` and `hero` is refused.
+- **`cogno_praxis/league/entry.py`** (new): pure entry, batching and rate rules with no infra.
+  `decide_entry` turns a certificate's version/title/age band plus the records a caller holds into
+  one of nine decisions and two room gates; `batch_due`/`compose_batch` time and size a batched
+  room reply; `send_allowance`/`release_waitlist` gate messages the system initiates by a daily
+  cap, a spacing and a pause; `owner_alert_due` fires once; `policy_from_mapping` validates and
+  clamps the configuration. `decide_entry` returns `UNSUPPORTED` for a record whose state is
+  neither active nor pending-email, for a title or age band that is not an `int` in range (`bool`
+  and `str` included), and for a record that belongs to a different hero than the one presented.
+  The entry version and the title ceiling are taken from the certificate reader, so the wire
+  facts have one home. `remaining_today(sent_today, cap, paused)` is the one definition of the
+  daily room the cap and the pause leave; `send_allowance` and `release_waitlist` both read it,
+  so `release_waitlist(waiting, slots, sent_today, cap, paused)` computes the allowance itself
+  instead of taking a pre-computed one. `policy_from_mapping` can no longer drop the default age
+  bands — band 1 stays never-named and never-linked whatever the configuration — and reads a
+  non-mapping configuration as an empty one.
+- **`cogno_praxis/league/keys.py`**: `read_certificate` resolves the version before the
+  hero-zero check, so a token of an unknown version carrying hero zero is `UNKNOWN_VERSION`, not
+  `CORRUPT`.
+- **`cogno_praxis/league/scan.py`**: the set of characters that may begin a certificate is
+  derived from the version and title constants. A valid version-2 certificate always begins
+  (after the hero) with `8`; the `9`/`A`/`B` a title past the ceiling would produce are no longer
+  accepted, which narrows false positives in prose and links.
+
 ## 0.1.9 — `league`: badge codes and certificate tokens
 
 ### Added

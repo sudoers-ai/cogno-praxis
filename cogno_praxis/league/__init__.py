@@ -22,6 +22,24 @@ from cogno_praxis.league.coins import (
     coin_value,
     new_credit,
 )
+from cogno_praxis.league.entry import (
+    ENTRY_VERSION,
+    STATE_ACTIVE,
+    STATE_BLOCKED,
+    STATE_PENDING_EMAIL,
+    EntryDecision,
+    EntryOutcome,
+    EntryRecord,
+    LeaguePolicy,
+    batch_due,
+    compose_batch,
+    decide_entry,
+    owner_alert_due,
+    policy_from_mapping,
+    release_waitlist,
+    remaining_today,
+    send_allowance,
+)
 from cogno_praxis.league.scan import Token, find_tokens, parse_choice
 from cogno_praxis.league.grade import (
     GradeConfig,
@@ -70,6 +88,22 @@ from cogno_praxis.league.keys import (
 )
 
 __all__ = [
+    "ENTRY_VERSION",
+    "STATE_ACTIVE",
+    "STATE_BLOCKED",
+    "STATE_PENDING_EMAIL",
+    "EntryDecision",
+    "EntryOutcome",
+    "EntryRecord",
+    "LeaguePolicy",
+    "batch_due",
+    "compose_batch",
+    "decide_entry",
+    "owner_alert_due",
+    "policy_from_mapping",
+    "release_waitlist",
+    "remaining_today",
+    "send_allowance",
     "CALL_IDS", "LEVELS", "LEVEL_BY_LETTER", "CallRecord", "CreditCode", "CreditKind",
     "DeliveryKey", "LeagueKeyError", "OpeningCode", "OpeningRef", "OwnerMatch", "Reason",
     "StepRecord", "check_owner", "discipline_token", "email_token", "make_credit_code",
