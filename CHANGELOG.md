@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.1.14 — `bookkeeper`: a generic double-entry ledger
+
+### Added
+
+- **`cogno_praxis/bookkeeper/ledger.py`** (new): a generic double-entry ledger — the layer any
+  financial feature records against, with no money semantics, no model-facing tool and no
+  logging. `Ledger(store, *, unit, countable=True, today=...)` over a `LedgerStore` (the
+  in-memory store satisfies it) posts `Leg`s with `post(key, legs, memo="", on="", *,
+  floored=())`:
+  - **balanced** — a posting's legs sum to zero, or `LedgerError`; value is only moved between
+    accounts;
+  - **a key is a posting** — the leg id is `<key>#<i>` and the store's `(scope, tx_id)` primary
+    key makes a key idempotent: the same key with the same legs is a no-op, with DIFFERENT legs is
+    refused. There is no delete — a correction is a reversing posting under a new key;
+  - **account floors** — an account named in `floored` may not be driven below zero;
+  - a **countable** unit (the default) moves in whole units: a leg amount must be an `int`.
+  `balance(account)` and `legs(account)` are the reads.
+- **`AsyncPgLedger`** (`bookkeeper/stores/postgres.py`): the ledger over the host's async pool,
+  one transaction per posting, a per-account `pg_advisory_xact_lock` on each debited floored
+  account so two concurrent debits cannot both pass the floor.
+
+### Changed
+
+- **`Transaction` gains `unit` (DEFAULT `'BRL'`) and `account` (DEFAULT `''`)** and the Postgres
+  schema gains them by an **additive, idempotent** migration — `ADD COLUMN IF NOT EXISTS` with a
+  constant DEFAULT (metadata-only; no existing row is rewritten) before a new `(scope, account)`
+  index. Every row written before the columns existed reads as a `BRL` cash-book entry.
+- **The cash-book reads keep seeing exactly their own rows.** `get_summary`, `search` and
+  `remove_by_search` now filter `kind in (income, outcome)` **and** `unit = 'BRL'`, so a ledger
+  leg — even one in the same scope — is invisible to them (the three walls: scope, unit/kind,
+  path). The LLM-facing tools, their arguments, descriptions and annotations are unchanged.
+
 ## 0.1.13 — `league`: the title-promotion rules, title codes and exit states
 
 ### Added

@@ -15,8 +15,9 @@ opaque strings the host resolves/authorizes.
 | File | Role |
 |---|---|
 | `engine.py` | Pure rules — amount/date validation, defaults, summary aggregation. No I/O. |
-| `store.py` | Domain types (`Client`, `Transaction`) + the `BookkeeperStore` Protocol + `InMemoryBookkeeperStore`. |
-| `stores/postgres.py` | `PgBookkeeperStore` — the Postgres adapter (schema-scoped, per-tenant). |
+| `store.py` | Domain types (`Client`, `Transaction`) + the `BookkeeperStore` Protocol + `InMemoryBookkeeperStore`. `Transaction` carries `unit`/`account` for the ledger (below). |
+| `ledger.py` | The generic double-entry ledger (`Ledger`, `Leg`, `Posting`) — balanced postings, idempotency by key, account floors. No money semantics, no tool, no logging. |
+| `stores/postgres.py` | `PgBookkeeperStore` (the cash-book adapter) + `AsyncPgLedger` (the ledger over the host's async pool) + the additive schema migration. |
 | `service.py` | `BookkeeperService` — orchestrates engine+store, applies **role visibility** (EMPLOYEE sees own; oversight sees all). Raises `BookkeeperError`; the server maps to recoverable tool errors. |
 | `server.py` | `build_server(service)` → FastMCP. `python -m cogno_praxis.bookkeeper.server` runs the stdio server. |
 | `prompts/{system,scope,limits,voice}.txt` | The BOOKKEEPER persona prompts (the host loads them). |
@@ -199,6 +200,52 @@ operations, and they were not widened, because none of them was measured.
 `tests/unit/test_bookkeeper_scope_names_assets_and_investments.py` pins that the sentence is in
 the ALLOW paragraph. It also pins that the file without it is `main`'s byte for byte, and that
 every neighbouring `scope.txt` is unchanged.
+
+## The double-entry ledger
+
+Under the cash-book sits a generic **double-entry ledger** (`ledger.py`), the layer any financial
+feature records against. It owns no money semantics and no persona — only `unit`, `account`,
+`entry`, `leg`, `scope` — and it has **no model-facing tool**: a host posts to it in process.
+
+`Ledger(store, *, unit, countable=True, today=...)` over any `LedgerStore` (the in-memory
+`InMemoryBookkeeperStore` satisfies it; production uses `AsyncPgLedger` over the host's pool).
+Three rules are the whole contract:
+
+- **a posting is balanced** — `post(key, legs, memo="", on="", *, floored=())` writes `Leg`s whose
+  amounts sum to zero, or refuses with `LedgerError`. Value is only MOVED between accounts.
+- **a key is a posting** — the leg id is `<key>#<i>` and the store's primary key `(scope, tx_id)`
+  makes a key idempotent: the same key with the same legs is a no-op that returns the posting
+  already there; the same key with DIFFERENT legs is refused. A correction is a reversing posting
+  under a NEW key — the ledger has **no delete**.
+- **an account may have a floor** — an account named in `floored` may not be driven below zero; a
+  debit of it reads its balance (under a per-account advisory lock, in `AsyncPgLedger`) and the
+  posting is refused if it would breach the floor, so two concurrent debits cannot both pass.
+
+A **countable** unit (the default) moves in whole units — a leg amount must be an `int`; a `float`
+(or a `bool`) is refused. `balance(account)` and `legs(account)` are the reads.
+
+### The three walls between the ledger and the cash-book
+
+A leg may share the cash-book's table (`bookkeeper_transactions`, as `kind='leg'`). Three
+independent walls keep a cash-book read from ever seeing one, each with its own test
+(`tests/unit/test_bookkeeper_three_walls.py`, and the Postgres contract for the live ones):
+
+1. **scope** — a book is one opaque scope and every store query is `scope = <this one>`
+   (equality), so a ledger in another scope is not in the cash-book's rows.
+2. **unit/kind** — the cash-book reads (`get_summary`, `search`, `remove_by_search`) take only
+   `kind in (income, outcome)` **and** `unit = 'BRL'`, so a leg planted in the SAME scope in
+   another unit is still invisible to them.
+3. **path** — the model-facing MCP server exposes the cash-book tools only; the ledger has no
+   tool and is reached in process, so no model turn can post a leg or name the ledger's scope.
+
+### Migration on a live table
+
+`bookkeeper_transactions` holds real cash-books, so the ledger's columns arrive by an **additive,
+idempotent** migration (`AsyncPgLedger.ensure_schema`, mirrored by the sync store's
+`_ensure_schema`): `ADD COLUMN IF NOT EXISTS unit text NOT NULL DEFAULT 'BRL'` and `… account text
+NOT NULL DEFAULT ''` **before** the `(scope, account)` index. A constant `DEFAULT` is a
+metadata-only change — no existing row is rewritten, and every row written before the columns
+existed reads as a `BRL` entry with no account. Running the migration twice is a no-op.
 
 ## Host integration
 

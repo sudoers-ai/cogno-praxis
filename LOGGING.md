@@ -97,6 +97,7 @@ the narrator and the three commercial personas (SDR, SELLER, AFTERSALES) log not
 - `cogno_praxis.bookkeeper.durability`
 - `cogno_praxis.bookkeeper.engine`
 - `cogno_praxis.bookkeeper.grounding`
+- `cogno_praxis.bookkeeper.ledger`
 - `cogno_praxis.bookkeeper.server`
 - `cogno_praxis.bookkeeper.service`
 - `cogno_praxis.bookkeeper.store`

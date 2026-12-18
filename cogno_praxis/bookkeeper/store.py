@@ -10,9 +10,14 @@ strings** the host resolves/authorizes; the bookkeeper just persists and echoes 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Optional, Protocol, runtime_checkable
+from typing import List, Optional, Protocol, runtime_checkable
 
-from cogno_praxis.bookkeeper.engine import INCOME, OUTCOME  # noqa: F401 — re-exported for callers
+from cogno_praxis.bookkeeper.engine import (  # noqa: F401 — re-exported for callers
+    INCOME,
+    LEG,
+    OUTCOME,
+    UNIT_DEFAULT,
+)
 
 # Roles whose view is UNSCOPED (see every transaction in the scope) — the oversight roles.
 # An EMPLOYEE sees only the transactions they recorded (their own identity_id). The vertical
@@ -35,10 +40,17 @@ class Client:
 
 @dataclass
 class Transaction:
-    """One financial entry — an income (entrada) or an outcome (saída)."""
+    """One row of the book — a cash-book income/outcome, or a double-entry ``leg`` (``ledger.py``).
+
+    ``unit`` and ``account`` are the generic double-entry columns. They carry defaults so a row
+    written before they existed — every cash-book row to date — reads as a ``BRL`` entry with no
+    ``account``, and the cash-book reads (summary, search, removal) stay exactly what they were:
+    they take only ``kind in (income, outcome)`` and ``unit == BRL``. See the three walls in
+    ``docs/BOOKKEEPER.md``.
+    """
 
     tx_id: str
-    kind: str                 # "income" | "outcome"
+    kind: str                 # "income" | "outcome" | "leg"
     identity_id: str          # who recorded it (opaque; the host's identity id)
     description: str
     amount: float
@@ -46,6 +58,8 @@ class Transaction:
     client_id: str = ""       # optional (incomes may be attributed to a client)
     client_name: str = ""     # denormalized display name (NOT a key)
     created_at: str = ""      # ISO datetime — recency tiebreaker within a tx_date (set by service)
+    unit: str = UNIT_DEFAULT  # the accounting unit; "BRL" for every cash-book row
+    account: str = ""         # the ledger account a leg moves (opaque; empty on a cash-book row)
 
 
 @runtime_checkable
@@ -96,7 +110,10 @@ class InMemoryBookkeeperStore:
 
     def list(self, *, kind: Optional[str] = None, identity_id: Optional[str] = None,
              date_from: Optional[str] = None, date_to: Optional[str] = None) -> list[Transaction]:
-        out = list(self.txs.values())
+        # Wall (b): the cash-book reads see only BRL income/outcome. A double-entry leg — even
+        # one planted in THIS scope with unit='TOKEN' — is invisible here, so a summary, a search
+        # and a removal are byte-for-byte what they were before the ledger existed.
+        out = [t for t in self.txs.values() if t.kind in (INCOME, OUTCOME) and t.unit == UNIT_DEFAULT]
         if kind is not None:
             out = [t for t in out if t.kind == kind]
         if identity_id is not None:
@@ -107,3 +124,19 @@ class InMemoryBookkeeperStore:
             out = [t for t in out if t.tx_date <= date_to]
         # most recent first (by date, then creation time within the day)
         return sorted(out, key=lambda t: (t.tx_date, t.created_at), reverse=True)
+
+    # ── the double-entry side (used by ledger.Ledger; never by the cash-book reads above) ──
+    def add_leg(self, tx: Transaction) -> None:
+        """Persist one leg. Keyed by ``tx_id`` (``<key>#<i>``); re-adding the same id overwrites
+        it, so the idempotency check in ``Ledger.post`` must run BEFORE the write (as it does)."""
+        self.txs[tx.tx_id] = tx
+
+    def legs_of_key(self, key: str) -> List[Transaction]:
+        """Every leg already written under a posting ``key`` (its ``<key>#<i>`` rows)."""
+        return [t for t in self.txs.values()
+                if t.kind == LEG and t.tx_id.rsplit("#", 1)[0] == key]
+
+    def legs_of_account(self, account: str, unit: str) -> List[Transaction]:
+        """Every leg of one account in one unit — the rows that make up its balance."""
+        return [t for t in self.txs.values()
+                if t.kind == LEG and t.account == account and t.unit == unit]
