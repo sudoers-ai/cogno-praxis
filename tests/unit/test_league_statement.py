@@ -99,7 +99,7 @@ def test_not_a_code_is_refused():
     assert exc.value.reason is Reason.NOT_A_CODE
 
 
-@pytest.mark.parametrize("bad", [None, 123, object()])
+@pytest.mark.parametrize("bad", [None, 123, object()], ids=["none", "int", "object"])
 def test_a_non_string_is_refused(bad):
     with pytest.raises(LeagueKeyError) as exc:
         read_statement_code(bad)
