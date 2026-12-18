@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+from datetime import date
 
 import pytest
 
@@ -30,7 +31,12 @@ pytestmark = pytest.mark.skipif(
     not DSN or not names_a_test_database(DSN),
     reason="set COGNO_TEST_PG_DSN to a database whose name contains 'test' (these tests DROP TABLE)")
 
-from cogno_praxis.bookkeeper import Leg, LedgerError                       # noqa: E402
+from cogno_praxis.bookkeeper import (                                      # noqa: E402
+    InMemoryBookkeeperStore,
+    Ledger,
+    Leg,
+    LedgerError,
+)
 from cogno_praxis.bookkeeper.stores.postgres import AsyncPgLedger          # noqa: E402
 
 _UNIT = "TOKEN"
@@ -135,3 +141,65 @@ async def test_the_migration_is_additive_over_a_table_with_existing_cash_book_ro
     # the ledger works over the migrated table, and the old R$ row is not a leg of any account
     await led.post("credit:evt-1", [Leg("mint", -5), Leg("alice", 5)], "credit", _ON)
     assert await led.balance("alice") == 5
+
+
+# ── read a posting / an account by key, and the twins agree ─────────────────────────────────
+async def test_posting_of_an_unwritten_key_is_none():
+    await _drop()
+    led = _ledger("read")
+    await led.ensure_schema(partitions=4)
+    assert await led.posting("credit:evt-1") is None
+
+
+async def test_posting_returns_the_same_legs_in_write_order_and_the_same_date():
+    await _drop()
+    led = _ledger("read")
+    await led.ensure_schema(partitions=4)
+    legs = [Leg("mint", -5), Leg("alice", 5)]
+    await led.post("credit:evt-1", legs, "credit", _ON)
+    got = await led.posting("credit:evt-1")
+    assert got is not None
+    assert list(got.legs) == legs      # same legs, in write order
+    assert got.on == _ON
+    assert got.unit == _UNIT
+
+
+async def test_legs_of_an_account_only_this_unit_and_scope():
+    await _drop()
+    led = _ledger("read")
+    other = AsyncPgLedger(_acquire, "read", unit="POINT")   # same scope, another unit
+    await led.ensure_schema(partitions=4)
+    await led.post("credit:evt-1", [Leg("mint", -5), Leg("alice", 5)], "credit", _ON)
+    await other.post("credit:evt-1", [Leg("mint", -9), Leg("alice", 9)], "credit", _ON)
+    alice = await led.legs("alice")
+    assert alice == [Leg("alice", 5)]                       # the POINT leg is not in this unit
+
+
+async def test_the_twins_agree_on_posting_and_legs_over_the_same_sequence():
+    """The sync `Ledger` (in memory) and `AsyncPgLedger` (Postgres), posted the SAME sequence,
+    read back the same legs and the same `on` from `posting`/`legs` — memo aside, which the async
+    write path does not store."""
+    await _drop()
+    sync = Ledger(InMemoryBookkeeperStore(), unit=_UNIT, today=lambda: date(2026, 7, 10))
+    apg = _ledger("twins")
+    await apg.ensure_schema(partitions=4)
+
+    sequence = [
+        ("mint:1", [Leg("mint", -30), Leg("alice", 30)], "2026-07-10"),
+        ("spend:1", [Leg("alice", -5), Leg("shop", 5)], "2026-07-11"),
+        ("mint:1", [Leg("mint", -30), Leg("alice", 30)], "2026-07-10"),  # repeat: a no-op
+    ]
+    for key, legs, on in sequence:
+        sync.post(key, legs, "memo", on)
+        await apg.post(key, legs, "memo", on)
+
+    for key, legs, on in sequence[:2]:
+        s, a = sync.posting(key), await apg.posting(key)
+        assert s is not None and a is not None
+        assert list(s.legs) == list(a.legs) == legs
+        assert s.on == a.on == on
+
+    for account in ("mint", "alice", "shop"):
+        assert sync.legs(account) == await apg.legs(account)
+    assert sync.posting("never") is None
+    assert await apg.posting("never") is None

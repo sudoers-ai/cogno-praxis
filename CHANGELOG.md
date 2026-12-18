@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.1.16 — `bookkeeper`: read a posting by its key
+
+### Added
+
+- **`Ledger.posting(key) -> Posting | None`** (`cogno_praxis/bookkeeper/ledger.py`) and its async
+  twin **`AsyncPgLedger.posting(key)`** (`cogno_praxis/bookkeeper/stores/postgres.py`): the read
+  that returns the posting under a key — its legs, in write order, and the `on` date it was
+  written with — or `None` when the key names none. Read only from the ledger's own unit and
+  scope. It lets a host tell a key already posted from one it has yet to write without posting to
+  find out, and tell a `LedgerError` for a key reused with other legs from one for a floor breach.
+  The async write path stores no memo, so its `posting` reads `memo` back blank.
+- **`AsyncPgLedger.legs(account)`**: the async twin of `Ledger.legs`, which the docs already
+  promised; every leg of an account in this ledger's unit and scope, as `Leg` values.
+
 ## 0.1.15 — `league`: the token economy's pure rules and the statement code
 
 ### Added

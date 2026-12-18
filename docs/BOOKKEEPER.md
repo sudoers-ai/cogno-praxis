@@ -222,7 +222,15 @@ Three rules are the whole contract:
   posting is refused if it would breach the floor, so two concurrent debits cannot both pass.
 
 A **countable** unit (the default) moves in whole units — a leg amount must be an `int`; a `float`
-(or a `bool`) is refused. `balance(account)` and `legs(account)` are the reads.
+(or a `bool`) is refused. `balance(account)`, `legs(account)` and `posting(key)` are the reads —
+all three on `Ledger` and on `AsyncPgLedger` alike.
+
+`posting(key)` returns the `Posting` under a key (its legs, in write order, and the `on` date it
+was written with) or `None` when the key names none — read only from this ledger's unit and scope.
+It is how a host tells a key already posted (a re-post of it would be a no-op) from one it has yet
+to write, without posting to find out, and tells a `LedgerError` for *a key reused with other legs*
+from one for *a floor breach*. The `AsyncPgLedger` write path stores no memo, so its `posting`
+reads `memo` back blank; the legs and the date are what the read is for.
 
 ### The three walls between the ledger and the cash-book
 

@@ -46,6 +46,11 @@ def _stamp() -> str:
     return f"{datetime.now(timezone.utc).isoformat()}-{next(_ORDINAL):09d}"
 
 
+def _leg_index(tx: Transaction) -> int:
+    """The ``<i>`` of a leg's ``<key>#<i>`` id — the write order a posting is reassembled in."""
+    return int(tx.tx_id.rsplit("#", 1)[1])
+
+
 class LedgerError(BookkeeperError):
     """A double-entry rule was broken — unbalanced legs, a key reused with different legs, a
     floor breach, or a bad amount. A subclass of :class:`BookkeeperError` so one ``except`` in a
@@ -178,6 +183,25 @@ class Ledger:
     def legs(self, account: str) -> list[Leg]:
         """Every leg of an account in this ledger's unit, as :class:`Leg` values."""
         return self._legs(self._store.legs_of_account(account, self._unit))
+
+    def posting(self, key: str) -> Optional[Posting]:
+        """The posting written under ``key`` in this ledger's unit, or ``None`` if the key names
+        none here.
+
+        The read that lets a host tell a key ALREADY posted (a re-post of it would be a no-op)
+        from one it has yet to write, without posting to find out — and so tell a
+        :class:`LedgerError` for *a key reused with other legs* from one for *a floor breach*.
+        Returns the same legs, in the order they were written, and the same ``on`` date; it reads
+        only this ledger's unit (and, in the store, this scope), so a key reused in another unit
+        is not seen.
+        """
+        rows = sorted((t for t in self._store.legs_of_key(key) if t.unit == self._unit),
+                      key=_leg_index)
+        if not rows:
+            return None
+        legs = tuple(Leg(account=t.account, amount=int(t.amount)) for t in rows)
+        return Posting(key=key, unit=self._unit, memo=rows[0].description, on=rows[0].tx_date,
+                       legs=legs)
 
     @staticmethod
     def _legs(rows: Iterable[Transaction]) -> list[Leg]:

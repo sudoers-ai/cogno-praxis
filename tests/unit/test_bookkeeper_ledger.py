@@ -13,7 +13,7 @@ from datetime import date
 
 import pytest
 
-from cogno_praxis.bookkeeper import InMemoryBookkeeperStore, Ledger, LedgerError, Leg
+from cogno_praxis.bookkeeper import InMemoryBookkeeperStore, Ledger, LedgerError, Leg, Posting
 
 _UNIT = "TOKEN"
 _ON = "2026-07-10"
@@ -130,3 +130,38 @@ def test_a_reversal_is_a_posting_under_its_own_key():
     led.post("reverse:evt-1", [Leg("alice", -5), Leg("source", 5)], "reverse", _ON)
     assert led.balance("alice") == 0 and led.balance("source") == 0
     assert len(led.legs("alice")) == 2       # both movements are on the record, nothing erased
+
+
+# ── read a posting by key ─────────────────────────────────────────────────────────────────────
+def test_posting_of_an_unwritten_key_is_none():
+    led = _ledger()
+    assert led.posting("credit:evt-1") is None
+
+
+def test_posting_returns_the_same_legs_in_write_order_and_the_same_date():
+    led = _ledger()
+    legs = [Leg("source", -5), Leg("alice", 5)]
+    led.post("credit:evt-1", legs, "credit", _ON)
+    got = led.posting("credit:evt-1")
+    assert got == Posting(key="credit:evt-1", unit=_UNIT, memo="credit", on=_ON,
+                          legs=(Leg("source", -5), Leg("alice", 5)))
+
+
+def test_posting_reads_only_this_units_key():
+    # the SAME key posted in another unit over the same store is not this ledger's posting
+    store = InMemoryBookkeeperStore()
+    tokens = Ledger(store, unit="TOKEN", today=lambda: date(2026, 7, 10))
+    points = Ledger(store, unit="POINT", today=lambda: date(2026, 7, 10))
+    points.post("credit:evt-1", [Leg("source", -5), Leg("alice", 5)], "credit", _ON)
+    assert tokens.posting("credit:evt-1") is None
+    assert points.posting("credit:evt-1") is not None
+
+
+def test_posting_round_trips_a_posting_with_more_than_ten_legs():
+    # the write order is <key>#<i>; reassembly must sort NUMERICALLY, not as text (#10 < #2)
+    led = _ledger()
+    legs = [Leg(f"a{i}", 1) for i in range(11)] + [Leg("sink", -11)]
+    led.post("spread", legs, "spread", _ON)
+    got = led.posting("spread")
+    assert got is not None
+    assert list(got.legs) == legs
