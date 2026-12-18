@@ -15,7 +15,12 @@ gets back the entries, in order.
 * :func:`registry_entries` — filters the records to those allowed, splits them into heroes and
   students by the record's own ``is_hero`` flag (the library never guesses the status), seals and
   fills a hero's card while a student carries fewer fields (no day, no seal), hides a sponsor who is
-  not themselves listed (or whose link is unconfirmed), and orders by hero.
+  not themselves listed (or whose link is unconfirmed), and orders by hero. A listed member who has
+  left carries a REDUCED entry and still appears as the sponsor of their protégés.
+* :data:`MINOR_BANDS` and :func:`is_minor_band` — the fixed minor age bands, the mirror of
+  :data:`ADULT_BANDS`; a minor is never listed.
+* :data:`EXIT_STATES` and :func:`exit_state` — the three states a member who has left carries, and
+  the normaliser that returns one of them or ``None``.
 
 A hero is this library's one-way token for an e-mail
 (:func:`cogno_praxis.league.keys.hero_code`); it is a plain integer here, never a name or an
@@ -32,11 +37,18 @@ from typing import Iterable
 
 __all__ = [
     "ADULT_BANDS",
+    "MINOR_BANDS",
     "STATUS_HERO",
     "STATUS_STUDENT",
+    "EXIT_RETIRED",
+    "EXIT_MISSING",
+    "EXIT_MEMORIAL",
+    "EXIT_STATES",
     "HeroRecord",
     "RegistryEntry",
     "listing_allowed",
+    "is_minor_band",
+    "exit_state",
     "hero_seal",
     "registry_entries",
 ]
@@ -45,6 +57,19 @@ __all__ = [
 # 3..7 are the adult bands. This is a fixed constant — no policy or configuration widens it, so
 # a minor cannot be made listable by a setting.
 ADULT_BANDS = frozenset(range(3, 8))
+
+# The age bands of a minor: band 1 (a child, up to 12) and band 2 (a teen, 13..17). Band 0 is
+# "unknown" — neither adult nor minor. A fixed constant, the mirror of :data:`ADULT_BANDS`; no
+# configuration widens or narrows it. A minor is never listed in the public registry at all
+# (:func:`listing_allowed` admits only :data:`ADULT_BANDS`).
+MINOR_BANDS = frozenset({1, 2})
+
+# The three states a member who has left carries. Generic English on this library's wire; a host
+# maps them to whatever words its own file uses. A member with no exit state is active.
+EXIT_RETIRED = "retired"
+EXIT_MISSING = "missing"
+EXIT_MEMORIAL = "memorial"
+EXIT_STATES = frozenset({EXIT_RETIRED, EXIT_MISSING, EXIT_MEMORIAL})
 
 _SEAL_CHARS = 8
 _SEAL_MESSAGE_PREFIX = "hero-seal/v1|"
@@ -69,7 +94,10 @@ class HeroRecord:
     entry carries no ``day`` or seal. ``title`` and ``github`` ride through to BOTH statuses.
     ``sponsor`` is the member's sponsor, shown in the entry only if that sponsor is also listed and
     the link is confirmed. ``public_name``, ``github`` and ``title`` are carried as given — the
-    library neither reads nor validates them."""
+    library neither reads nor validates them. ``exit_state`` is one of :data:`EXIT_STATES` for a
+    member who has left (and ``None`` for an active one): a listed member who has left carries a
+    REDUCED entry — only the hero number, the public name, the status and the exit state — while
+    still appearing as the sponsor of their protégés (:func:`registry_entries`)."""
 
     hero: int
     active: bool
@@ -82,6 +110,7 @@ class HeroRecord:
     public_name: str | None = None
     github: str | None = None
     is_hero: bool = False
+    exit_state: str | None = None
 
 
 @dataclass(frozen=True)
@@ -93,7 +122,12 @@ class RegistryEntry:
     someone else passing themselves off as that student. Only a HERO carries ``day`` and ``seal``
     (:func:`hero_seal` over the hero and the day); for a STUDENT both are ``None``. So a student
     carries the hero number, the public name, the sponsor, the title, the GitHub login and the
-    status."""
+    status.
+
+    ``exit_state`` is ``None`` for an active member and one of :data:`EXIT_STATES` for one who has
+    left. A member who has left carries a REDUCED entry: the hero number, the public name, the
+    status and the exit state, with ``sponsor``, ``title``, ``day``, ``seal`` and ``github`` all
+    ``None`` — nothing but the fact that they were here and have gone."""
 
     hero: int
     status: str
@@ -103,12 +137,31 @@ class RegistryEntry:
     day: dt.date | None
     seal: str | None
     github: str | None
+    exit_state: str | None = None
 
 
 def listing_allowed(active: bool, public: bool, age_band: int) -> bool:
     """Whether a hero may appear in the public registry: active AND opted in AND an adult band.
     A band of 0, 1 or 2 is never listed, whatever ``active`` and ``public`` say."""
     return bool(active) and bool(public) and age_band in ADULT_BANDS
+
+
+def is_minor_band(age_band: int) -> bool:
+    """Whether an age band is a minor's — band 1 (a child) or band 2 (a teen). Band 0 (unknown)
+    and the adult bands 3..7 are ``False``. The mirror of membership in :data:`ADULT_BANDS`, read
+    off the fixed :data:`MINOR_BANDS`; no configuration changes it."""
+    return age_band in MINOR_BANDS
+
+
+def exit_state(value: object) -> "str | None":
+    """Normalise a member's exit state to one of :data:`EXIT_STATES`, or ``None``.
+
+    A known state (:data:`EXIT_RETIRED`, :data:`EXIT_MISSING`, :data:`EXIT_MEMORIAL`) is returned
+    as itself; anything else — ``None``, an unknown string, any other type — is ``None``, so the
+    library never guesses a member has left from a value it does not recognise."""
+    if isinstance(value, str) and value in EXIT_STATES:
+        return value
+    return None
 
 
 def hero_seal(key: bytes, hero: int, day: dt.date) -> str:
@@ -145,6 +198,23 @@ def registry_entries(records: Iterable[HeroRecord], key: bytes) -> list[Registry
     listed_heroes = {r.hero for r in listed}
     entries = []
     for r in sorted(listed, key=lambda r: r.hero):
+        left = exit_state(r.exit_state)
+        if left is not None:
+            # A member who has left carries a REDUCED entry: hero, name, status and exit state, and
+            # nothing else. They stay in ``listed_heroes``, so their protégés still show them as a
+            # sponsor — only their OWN card is reduced.
+            entries.append(RegistryEntry(
+                hero=r.hero,
+                status=STATUS_HERO if r.is_hero else STATUS_STUDENT,
+                public_name=r.public_name,
+                sponsor=None,
+                title=None,
+                day=None,
+                seal=None,
+                github=None,
+                exit_state=left,
+            ))
+            continue
         show_sponsor = (
             r.sponsor is not None and r.sponsor_confirmed and r.sponsor in listed_heroes
         )

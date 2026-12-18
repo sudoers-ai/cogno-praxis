@@ -1,5 +1,43 @@
 # Changelog
 
+## 0.1.13 — `league`: the title-promotion rules, title codes and exit states
+
+### Added
+
+- **`cogno_praxis/league/keys.py`**: the TITLE code and the reserved decision band, which change
+  NO wire format. `TITLE_DECISION_BASE` (16376) is eight below the top of the 14-bit value field;
+  a `BRASAO-` of kind `DECISION` with no discipline whose `value` is at or above it is never an
+  ordinary decision badge. `make_title_code(*, hero, title, number, phrase="")` mints a title
+  `1..6` as the reserved value `TITLE_DECISION_BASE + title` (a thin wrapper over `make_badge_code`,
+  byte for byte); title 0 and 7+ are refused, as is a `bool`. `title_of_code(code)` reads a decoded
+  `BadgeCode` back to its title `1..6` or `None` (the reserved title 0 at 16376 and the hero mark
+  at 16383 are not titles). `is_reserved_decision(code)` recognises the whole reserved band
+  16376..16383 so a caller that counts, borders or weighs a requirement against decision badges
+  leaves them out; `is_hero_code` (the single value 16383) is unchanged. `make_league_credit_code(*,
+  hero, value, number)` mints a league reward — a `CREDITO-` of kind `EXTRA` with a discipline
+  field of zero — which reads back with `discipline_token == 0` and `kind is CreditKind.EXTRA`.
+- **`cogno_praxis/league/promotion.py`** (new): pure title-promotion rules with no infra.
+  `TitleRule(courses, badges)` is a title's requirement (counts clamped to `>= 0`);
+  `rules_from_mapping(config)` builds `title -> TitleRule` for titles 1..6 from a configuration
+  mapping, leaving out a title with no readable rule (which never passes on its own). `Progress`
+  carries the distinct disciplines done at a title's level and the badge codes the Cogno emitted;
+  `requirements_missing(rule, progress)` returns a `Missing(courses, badges)` of what is still
+  needed, ignoring the reserved decision band. `within_sponsor_cap(title, sponsor_title)` is the
+  one definition of the sponsor ceiling — a protégé may tie the sponsor's title but never pass it,
+  and the root is read as `MAX_TITLE`;
+  a title that is not a real `int` is never within the cap. `promotion_verdict(...)` decides a
+  promotion in a fixed order and returns a `PromotionVerdict`: `OK`, `NOT_NEXT`, `TEAM_ONLY`,
+  `NO_CHAIN`, `INACTIVE`, `CAPPED`, `MISSING` or `NO_RULE`. Titles at or above `TEAM_OPENS_FROM`
+  (default 5) are team-only; a team request vouches for the work and skips the rule; one title at a
+  time; a `bool` title never promotes.
+- **`cogno_praxis/league/registry.py`**: `MINOR_BANDS` (the fixed `frozenset({1, 2})`, the mirror
+  of `ADULT_BANDS`) and `is_minor_band(age_band)`; `EXIT_STATES` (`retired`, `missing`, `memorial`)
+  and `exit_state(value)`, which normalises a value to one of them or `None`. `HeroRecord` and
+  `RegistryEntry` gain `exit_state`: a listed member who has left carries a REDUCED entry — the hero
+  number, the public name, the status and the exit state, with `sponsor`, `title`, `day`, `seal`
+  and `github` all `None` — while still appearing as the sponsor of their protégés. A member with
+  no exit state lists exactly as before.
+
 ## 0.1.12 — `narrator`: a storyteller-and-mentor persona for a community's journey
 
 ### Added

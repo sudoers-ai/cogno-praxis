@@ -49,8 +49,13 @@ __all__ = [
     "OpeningCode",
     "make_credit_code",
     "read_credit_code",
+    "make_league_credit_code",
     "CreditCode",
     "CreditKind",
+    "TITLE_DECISION_BASE",
+    "make_title_code",
+    "title_of_code",
+    "is_reserved_decision",
     "read_delivery",
     "DeliveryKey",
     "StepRecord",
@@ -166,6 +171,16 @@ _BADGE_NO_DISCIPLINE = 0  # a badge that belongs to no single discipline
 # member became a Hero" apart from a decision someone made about them. :func:`make_hero_code`
 # mints it and :func:`is_hero_code` recognises it.
 HERO_DECISION_VALUE = (1 << 14) - 1  # 16383, the top of the 14-bit value field
+
+# The reserved DECISION band. A ``BRASAO-`` of kind DECISION with no discipline whose ``value`` is
+# at or above this base is NEVER an ordinary decision badge: 16376 is the reserved title 0 (never
+# emitted), 16377..16382 are the six league titles, and 16383 is the hero mark
+# (:data:`HERO_DECISION_VALUE`). The whole band 16376..16383 is reserved and never counts as a
+# badge, a border, a count or a requirement (:func:`is_reserved_decision`). It changes NO wire
+# format — these are values the app agrees never to use for a real decision badge, exactly as the
+# hero mark already does. :func:`make_title_code` mints a title and :func:`title_of_code` reads one.
+TITLE_DECISION_BASE = (1 << 14) - 8  # 16376, eight below the top of the 14-bit value field
+_MAX_TITLE = 6  # titles run 1..6; title 0 (the entry rank) is reserved and never minted
 
 # The certificate token: the hero in clear base32 (6 characters), then a 3-bit version, a 20-bit
 # field, a 14-bit day, the CRC-16 over all of them, and two zero bits that complete the last
@@ -467,6 +482,39 @@ def read_credit_code(text: str) -> CreditCode:
     )
 
 
+# A league credit belongs to no single discipline — its discipline field is zero, the same value
+# a badge of no discipline carries. It is an ordinary ``CREDITO-`` of kind EXTRA; the app reads a
+# discipline-zero EXTRA credit as a league reward. The level field is unused, so it is pinned to
+# the first level — no wire format changes.
+_LEAGUE_CREDIT_DISCIPLINE = 0
+
+
+def make_league_credit_code(*, hero: int, value: int, number: int) -> str:
+    """Mint a league credit — a reward that belongs to no single discipline.
+
+    It is an ordinary ``CREDITO-`` code of kind :attr:`CreditKind.EXTRA` with a discipline field
+    of zero; :func:`read_credit_code` reads it back with ``discipline_token == 0`` and
+    ``kind is CreditKind.EXTRA``. ``hero`` is the student's hero code (``1..2**30-1``; a bool, a
+    zero, a negative or a value above 30 bits is refused); ``value`` must be 1..16383 (the 14-bit
+    field). ``number`` is the caller's, its uniqueness a database's job. It changes NO wire
+    format — the bytes are those of a discipline-zero EXTRA credit the app already understands."""
+    if isinstance(hero, bool) or not isinstance(hero, int):
+        raise ValueError("hero must be an int")
+    if not 1 <= hero <= (1 << 30) - 1:
+        raise ValueError("hero must be 1..2**30-1")
+    if not 1 <= int(value) <= _CREDIT_MAX_VALUE:
+        raise ValueError(f"value must be 1..{_CREDIT_MAX_VALUE}")
+    return _encode_fixed("CREDITO", _CREDIT_FIELDS, {
+        "version": _CREDIT_VERSION,
+        "email_token": hero,
+        "discipline_token": _LEAGUE_CREDIT_DISCIPLINE,
+        "level": 0,
+        "kind": CreditKind.EXTRA.value,
+        "value": int(value),
+        "number": int(number),
+    })
+
+
 # --------------------------------------------------------------------- badge code
 class BadgeKind(enum.IntEnum):
     """What a ``BRASAO-`` code grants. The number is a wire contract."""
@@ -573,6 +621,51 @@ def is_hero_code(code: BadgeCode) -> bool:
     return (code.kind is BadgeKind.DECISION
             and code.discipline_token == _BADGE_NO_DISCIPLINE
             and code.value == HERO_DECISION_VALUE)
+
+
+def make_title_code(*, hero: int, title: int, number: int, phrase: str = "") -> str:
+    """Mint a league TITLE code for a member who rose to ``title`` (``1..6``): a ``BRASAO-`` of
+    kind :attr:`BadgeKind.DECISION`, with no discipline and the reserved value
+    ``TITLE_DECISION_BASE + title``.
+
+    Like :func:`make_hero_code` it is a thin wrapper over :func:`make_badge_code` and changes NO
+    wire format. ``title`` must be 1..6 — title 0 is the entry rank (reserved, never minted) and
+    7 and above are refused — so a ``bool`` is refused too. ``number`` is the caller's; its
+    uniqueness is a database's job, later. Raises :class:`ValueError` on a zero hero or a title
+    out of range."""
+    if isinstance(title, bool) or not isinstance(title, int) or not 1 <= title <= _MAX_TITLE:
+        raise ValueError(f"title must be an int in 1..{_MAX_TITLE}")
+    return make_badge_code(hero=hero, kind=BadgeKind.DECISION, value=TITLE_DECISION_BASE + title,
+                           number=number, phrase=phrase)
+
+
+def title_of_code(code: BadgeCode) -> "int | None":
+    """The title (``1..6``) a decoded ``BRASAO-`` carries, or ``None`` when it is not a title code.
+
+    A title code is kind :attr:`BadgeKind.DECISION`, belongs to no single discipline, and carries
+    a value ``TITLE_DECISION_BASE + t`` for ``t`` in 1..6 (values 16377..16382). The reserved
+    title 0 (16376) and the hero mark (16383) are not titles and read back as ``None``, as does any
+    ordinary decision badge."""
+    if (code.kind is BadgeKind.DECISION
+            and code.discipline_token == _BADGE_NO_DISCIPLINE
+            and TITLE_DECISION_BASE < code.value <= TITLE_DECISION_BASE + _MAX_TITLE):
+        return code.value - TITLE_DECISION_BASE
+    return None
+
+
+def is_reserved_decision(code: BadgeCode) -> bool:
+    """Whether a decoded ``BRASAO-`` falls in the reserved DECISION band and so is NOT an ordinary
+    decision badge — a title (16377..16382), the reserved title 0 (16376) or the hero mark (16383).
+
+    True iff it is kind :attr:`BadgeKind.DECISION`, belongs to no single discipline, and carries a
+    value at or above :data:`TITLE_DECISION_BASE`. A caller that counts, sums, borders or weighs a
+    requirement against decision badges leaves these out: the reserved band marks a rank or a
+    title, not a decision someone made. :func:`is_hero_code` is the single reserved value 16383;
+    this is the whole band. An ordinary decision (value 0..16375) and any non-DECISION badge are
+    ``False``."""
+    return (code.kind is BadgeKind.DECISION
+            and code.discipline_token == _BADGE_NO_DISCIPLINE
+            and code.value >= TITLE_DECISION_BASE)
 
 
 # --------------------------------------------------------------------- certificate token

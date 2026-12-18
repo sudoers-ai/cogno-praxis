@@ -11,6 +11,10 @@ parsing — no database, no network, no model, no registered tool, no stored sta
 * :mod:`cogno_praxis.league.coins` — the coin value of a delivery and the work-credit decision.
 * :mod:`cogno_praxis.league.grade` — the work grade and the final grade, with a weight config.
 * :mod:`cogno_praxis.league.scan` — finding a token in a raw message and reading an A–D answer.
+* :mod:`cogno_praxis.league.sponsor` — the sponsor-chain rules and the gates they open.
+* :mod:`cogno_praxis.league.registry` — the public-registry rules, the minor bands and exit states.
+* :mod:`cogno_praxis.league.promotion` — the title-promotion rules: the per-title requirement, the
+  sponsor ceiling and the one verdict that grants a title.
 """
 
 from cogno_praxis.league.coins import (
@@ -61,6 +65,7 @@ from cogno_praxis.league.keys import (
     HERO_DECISION_VALUE,
     LEVEL_BY_LETTER,
     LEVELS,
+    TITLE_DECISION_BASE,
     CallRecord,
     CreditCode,
     CreditKind,
@@ -77,10 +82,13 @@ from cogno_praxis.league.keys import (
     email_token,
     hero_code,
     is_hero_code,
+    is_reserved_decision,
     make_badge_code,
     make_credit_code,
     make_hero_code,
+    make_league_credit_code,
     make_opening_code,
+    make_title_code,
     normalize_email,
     read_badge_code,
     read_certificate,
@@ -89,6 +97,21 @@ from cogno_praxis.league.keys import (
     read_hero_code,
     read_opening_code,
     steps_checksum,
+    title_of_code,
+)
+from cogno_praxis.league.promotion import (
+    MAX_TITLE,
+    ORIGIN_MEMBER,
+    ORIGIN_TEAM,
+    TEAM_OPENS_FROM,
+    Missing,
+    Progress,
+    PromotionVerdict,
+    TitleRule,
+    promotion_verdict,
+    requirements_missing,
+    rules_from_mapping,
+    within_sponsor_cap,
 )
 from cogno_praxis.league.sponsor import (
     MAX_SPONSOR_HOPS,
@@ -102,11 +125,18 @@ from cogno_praxis.league.sponsor import (
 )
 from cogno_praxis.league.registry import (
     ADULT_BANDS,
+    EXIT_MEMORIAL,
+    EXIT_MISSING,
+    EXIT_RETIRED,
+    EXIT_STATES,
+    MINOR_BANDS,
     STATUS_HERO,
     STATUS_STUDENT,
     HeroRecord,
     RegistryEntry,
+    exit_state,
     hero_seal,
+    is_minor_band,
     listing_allowed,
     registry_entries,
 )
@@ -136,10 +166,16 @@ __all__ = [
     "BadgeCode", "BadgeKind", "Certificate", "HERO_DECISION_VALUE", "badge_phrase_checksum",
     "hero_code", "read_hero_code", "make_badge_code", "read_badge_code", "read_certificate",
     "make_hero_code", "is_hero_code",
+    "TITLE_DECISION_BASE", "make_title_code", "title_of_code", "is_reserved_decision",
+    "make_league_credit_code",
+    "MAX_TITLE", "TEAM_OPENS_FROM", "ORIGIN_MEMBER", "ORIGIN_TEAM", "TitleRule",
+    "rules_from_mapping", "Progress", "Missing", "requirements_missing", "within_sponsor_cap",
+    "PromotionVerdict", "promotion_verdict",
     "MAX_SPONSOR_HOPS", "ChainVerdict", "SponsorLink", "SponsorWrite", "chain_verdict",
     "hero_allowed", "second_level_allowed", "sponsor_write",
-    "ADULT_BANDS", "STATUS_HERO", "STATUS_STUDENT", "HeroRecord", "RegistryEntry", "hero_seal",
-    "listing_allowed", "registry_entries",
+    "ADULT_BANDS", "MINOR_BANDS", "STATUS_HERO", "STATUS_STUDENT", "EXIT_RETIRED", "EXIT_MISSING",
+    "EXIT_MEMORIAL", "EXIT_STATES", "HeroRecord", "RegistryEntry", "hero_seal", "listing_allowed",
+    "is_minor_band", "exit_state", "registry_entries",
     "HINTS_CAP", "CoinEntry", "CoinResult", "WorkCredit", "coin_credit", "coin_value",
     "new_credit",
     "Token", "find_tokens", "parse_choice",
