@@ -9,6 +9,8 @@ parsing — no database, no network, no model, no registered tool, no stored sta
   the ownership check against a contact's e-mails, and minting/reading the opening and credit
   codes.
 * :mod:`cogno_praxis.league.coins` — the coin value of a delivery and the work-credit decision.
+* :mod:`cogno_praxis.league.economy` — the token economy's loan, price, repayment and verdict
+  rules, and the catalogue's yield.
 * :mod:`cogno_praxis.league.grade` — the work grade and the final grade, with a weight config.
 * :mod:`cogno_praxis.league.scan` — finding a token in a raw message and reading an A–D answer.
 * :mod:`cogno_praxis.league.sponsor` — the sponsor-chain rules and the gates they open.
@@ -44,6 +46,30 @@ from cogno_praxis.league.entry import (
     remaining_today,
     send_allowance,
 )
+from cogno_praxis.league.economy import (
+    DEFAULT_DUE_DAYS,
+    DEFAULT_LOAN,
+    DEFAULT_MIN_TITLE,
+    DEFAULT_PRICE_PCT,
+    DEFAULT_REPAY_PCT,
+    DEFAULT_RETURN_PCT,
+    DEFAULT_YIELD,
+    LoanTerms,
+    LoanVerdict,
+    PurchaseVerdict,
+    YieldTable,
+    amount_owed,
+    capacity,
+    course_question_yield,
+    course_work_yield,
+    free_balance,
+    loan_open,
+    loan_verdict,
+    master_balance,
+    price,
+    purchase_verdict,
+    repayment,
+)
 from cogno_praxis.league.scan import Token, find_tokens, parse_choice
 from cogno_praxis.league.grade import (
     GradeConfig,
@@ -75,6 +101,8 @@ from cogno_praxis.league.keys import (
     OpeningRef,
     OwnerMatch,
     Reason,
+    StatementCode,
+    StatementState,
     StepRecord,
     badge_phrase_checksum,
     check_owner,
@@ -88,6 +116,7 @@ from cogno_praxis.league.keys import (
     make_hero_code,
     make_league_credit_code,
     make_opening_code,
+    make_statement_code,
     make_title_code,
     normalize_email,
     read_badge_code,
@@ -96,6 +125,7 @@ from cogno_praxis.league.keys import (
     read_delivery,
     read_hero_code,
     read_opening_code,
+    read_statement_code,
     steps_checksum,
     title_of_code,
 )
@@ -160,9 +190,10 @@ __all__ = [
     "send_allowance",
     "CALL_IDS", "LEVELS", "LEVEL_BY_LETTER", "CallRecord", "CreditCode", "CreditKind",
     "DeliveryKey", "LeagueKeyError", "OpeningCode", "OpeningRef", "OwnerMatch", "Reason",
-    "StepRecord", "check_owner", "discipline_token", "email_token", "make_credit_code",
-    "make_opening_code", "normalize_email", "read_credit_code", "read_delivery",
-    "read_opening_code", "steps_checksum",
+    "StatementCode", "StatementState", "StepRecord", "check_owner", "discipline_token",
+    "email_token", "make_credit_code", "make_opening_code", "make_statement_code",
+    "normalize_email", "read_credit_code", "read_delivery", "read_opening_code",
+    "read_statement_code", "steps_checksum",
     "BadgeCode", "BadgeKind", "Certificate", "HERO_DECISION_VALUE", "badge_phrase_checksum",
     "hero_code", "read_hero_code", "make_badge_code", "read_badge_code", "read_certificate",
     "make_hero_code", "is_hero_code",
@@ -178,6 +209,11 @@ __all__ = [
     "is_minor_band", "exit_state", "registry_entries",
     "HINTS_CAP", "CoinEntry", "CoinResult", "WorkCredit", "coin_credit", "coin_value",
     "new_credit",
+    "DEFAULT_DUE_DAYS", "DEFAULT_LOAN", "DEFAULT_MIN_TITLE", "DEFAULT_PRICE_PCT",
+    "DEFAULT_REPAY_PCT", "DEFAULT_RETURN_PCT", "DEFAULT_YIELD", "LoanTerms", "LoanVerdict",
+    "PurchaseVerdict", "YieldTable", "amount_owed", "capacity", "course_question_yield",
+    "course_work_yield", "free_balance", "loan_open", "loan_verdict", "master_balance",
+    "price", "purchase_verdict", "repayment",
     "Token", "find_tokens", "parse_choice",
     "GradeConfig", "GradePart", "Participation", "PartScore", "QuestionResult", "Rubric",
     "WorkGrade", "final_grade", "grade_work", "round_grade",

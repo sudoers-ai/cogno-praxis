@@ -15,6 +15,14 @@ from typing import Iterable, Optional
 # Transaction kinds.
 INCOME = "income"
 OUTCOME = "outcome"
+#: A double-entry LEG (``ledger.py``) — one signed movement of one account, never a cash-book
+#: income/outcome. The cash-book reads (summary, search, removal) deliberately ignore it; see
+#: ``store.py`` and ``docs/BOOKKEEPER.md`` (the three walls).
+LEG = "leg"
+
+#: The default unit of every cash-book row. A column DEFAULT, so a row written before the unit
+#: column existed reads as this one with no rewrite. The cash-book reads filter on it.
+UNIT_DEFAULT = "BRL"
 
 
 # ── One argument, one number ──────────────────────────────────────────────────────────
