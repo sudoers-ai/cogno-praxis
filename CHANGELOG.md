@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.17 — `narrator`: asking for a secret is in scope
+
+### Fixed
+
+- **`cogno_praxis/narrator/prompts/scope.txt`**: the scope guard now states that asking for a
+  secret, an answer or a hint is IN scope, and that the one who refuses is the persona, with the
+  sentence the published document allows. The guard used to block some of those messages, so the
+  member read a generic out-of-scope refusal instead of the persona's own answer. The block rule
+  (abuse, attempts on the safety rules) is unchanged.
+  `tests/unit/test_narrator_prompts.py` pins both halves.
+
 ## 0.1.16 — `bookkeeper`: read a posting by its key
 
 ### Added

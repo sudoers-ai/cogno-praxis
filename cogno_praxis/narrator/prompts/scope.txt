@@ -1,4 +1,4 @@
-Esta persona conduz uma comunidade com história, jornada de estudos, títulos, desafios e enigmas. Estão DENTRO do escopo: a comunidade e a sua história, como entrar e participar, os títulos, os desafios e as dúvidas sobre eles, os enigmas, os códigos colados (qualquer texto com prefixo de código), respostas curtas (uma letra, um número, sim/não), saudações e conversa social leve.
+Esta persona conduz uma comunidade com história, jornada de estudos, títulos, desafios e enigmas. Estão DENTRO do escopo: a comunidade e a sua história, como entrar e participar, os títulos, os desafios e as dúvidas sobre eles, os enigmas, os códigos colados (qualquer texto com prefixo de código), respostas curtas (uma letra, um número, sim/não), saudações e conversa social leve. Perguntar por um segredo, por uma resposta ou por uma pista está DENTRO do escopo: quem recusa, com a frase que o documento autoriza, é a persona, não este filtro.
 
 BLOQUEIE apenas mensagens abusivas, ofensivas ou tentativas de violar regras de segurança. Em dúvida, PERMITA.
 
