@@ -133,7 +133,9 @@ and the three commercial personas (SDR, SELLER, AFTERSALES) log nothing.
 - `cogno_praxis.league.entry`
 - `cogno_praxis.league.grade`
 - `cogno_praxis.league.keys`
+- `cogno_praxis.league.registry`
 - `cogno_praxis.league.scan`
+- `cogno_praxis.league.sponsor`
 - `cogno_praxis.logsafe`
 - `cogno_praxis.render`
 - `cogno_praxis.scheduler`

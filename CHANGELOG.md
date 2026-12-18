@@ -1,5 +1,46 @@
 # Changelog
 
+## 0.1.11 — `league`: reading a hero code, and the sponsor-chain and public-registry rules
+
+### Added
+
+- **`cogno_praxis/league/keys.py`**: `read_hero_code` reads a `LIGA-XXXXXX` hero token the way a
+  member types it — the inverse of `hero_code`. It tolerates lowercase, hyphens, spaces and the
+  O/I/L look-alikes; the body is exactly six base32 characters, so five or seven is `BAD_SIZE`.
+  Hero zero, which is the class-wide token and never a member, is refused with `ZERO_HERO`. Every
+  refusal is a `LeagueKeyError`; no input raises a bare exception.
+- **`cogno_praxis/league/sponsor.py`** (new): pure sponsor-chain rules with no infra.
+  `chain_verdict(hero, links, root, *, require_confirmed=True, max_hops=MAX_SPONSOR_HOPS)` walks a
+  read-only map of `SponsorLink(sponsor, active, confirmed)` from a hero toward the root and
+  returns a `ChainVerdict`: only `VALID` opens a gate, and the closed paths are named (`NO_ROOT`,
+  `NOT_REGISTERED`, `UNKNOWN_SPONSOR`, `INACTIVE`, `CYCLE`, `NO_SPONSOR`, `UNCONFIRMED`,
+  `TOO_DEEP`). `sponsor_write(declared, hero, already_set, links)` decides whether a declared
+  sponsor may be recorded (`KEEP` once set, `SELF`, `CYCLE`, `WRITE`, `WRITE_NONE`); a sponsor
+  already set is immutable, and an unregistered declared sponsor is still written.
+  `second_level_allowed(verdict, age_band, policy)` is the one place a valid chain and an allowed
+  age band meet. `hero_allowed(verdict, title, *, min_title=1)` is the one place the two facts that
+  make a member a Hero meet: the chain is `VALID` (confirmed, when the verdict was computed with
+  confirmation required) AND the title is at or above `min_title`; anything else is `False`, and a
+  title that is not a real `int` (`bool` included) never promotes.
+- **`cogno_praxis/league/registry.py`** (new): pure public-registry rules with no infra.
+  `ADULT_BANDS` is the fixed `frozenset(range(3, 8))`, which no configuration widens;
+  `listing_allowed(active, public, age_band)` lists only an active, opted-in adult. `hero_seal(key,
+  hero, day)` is the eight-character Crockford base32 seal over a hero and a day, keyed by a
+  caller-supplied secret that never lives in this library; an empty key is refused. A listed member
+  carries a `status` of `STATUS_HERO` or `STATUS_STUDENT`: the host sets `HeroRecord.is_hero` (from
+  `sponsor.hero_allowed`, say), which the library never guesses. `registry_entries(records, key)`
+  filters the records to those allowed, then lists a hero with the full card (`title`, `github`,
+  `day`, `seal`) and a student — an active, opted-in adult who is not a hero — with the hero number,
+  the public name, the sponsor, the status, its `title` (a student may hold a title) and its
+  `github` (so it can be told from an impostor); only `day` and `seal` are `None` for a student. It
+  hides a sponsor who is not themselves listed or whose link is unconfirmed, and orders by hero.
+- **`cogno_praxis/league/keys.py`**: the HERO code, which changes NO wire format. It is an ordinary
+  `BRASAO-` of kind `DECISION` with no discipline and the reserved value `HERO_DECISION_VALUE`
+  (16383, the top of the 14-bit value field). `make_hero_code(*, hero, number, phrase="")` is a thin
+  wrapper over `make_badge_code` that mints it byte for byte; `is_hero_code(code)` recognises a
+  decoded `BadgeCode` as a hero code so a caller that counts or classifies decision badges leaves it
+  out. The four existing badge kinds are unchanged, byte for byte.
+
 ## 0.1.10 — `league`: version 2 of the certificate, and a personal opening code from the hero code
 
 ### Added
