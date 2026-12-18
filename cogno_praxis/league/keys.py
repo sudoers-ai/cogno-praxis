@@ -49,8 +49,13 @@ __all__ = [
     "OpeningCode",
     "make_credit_code",
     "read_credit_code",
+    "make_league_credit_code",
     "CreditCode",
     "CreditKind",
+    "TITLE_DECISION_BASE",
+    "make_title_code",
+    "title_of_code",
+    "is_reserved_decision",
     "read_delivery",
     "DeliveryKey",
     "StepRecord",
@@ -159,6 +164,23 @@ _BADGE_FIELDS = (
 )
 _BADGE_VERSION = 1
 _BADGE_NO_DISCIPLINE = 0  # a badge that belongs to no single discipline
+
+# The hero code is an ordinary ``BRASAO-`` of kind DECISION, with no discipline, whose ``value``
+# is this one reserved number — the last of the 14-bit field. It changes NO wire format: it is
+# just a value the app agrees never to use for a real decision badge, so a reader can tell "this
+# member became a Hero" apart from a decision someone made about them. :func:`make_hero_code`
+# mints it and :func:`is_hero_code` recognises it.
+HERO_DECISION_VALUE = (1 << 14) - 1  # 16383, the top of the 14-bit value field
+
+# The reserved DECISION band. A ``BRASAO-`` of kind DECISION with no discipline whose ``value`` is
+# at or above this base is NEVER an ordinary decision badge: 16376 is the reserved title 0 (never
+# emitted), 16377..16382 are the six league titles, and 16383 is the hero mark
+# (:data:`HERO_DECISION_VALUE`). The whole band 16376..16383 is reserved and never counts as a
+# badge, a border, a count or a requirement (:func:`is_reserved_decision`). It changes NO wire
+# format — these are values the app agrees never to use for a real decision badge, exactly as the
+# hero mark already does. :func:`make_title_code` mints a title and :func:`title_of_code` reads one.
+TITLE_DECISION_BASE = (1 << 14) - 8  # 16376, eight below the top of the 14-bit value field
+_MAX_TITLE = 6  # titles run 1..6; title 0 (the entry rank) is reserved and never minted
 
 # The certificate token: the hero in clear base32 (6 characters), then a 3-bit version, a 20-bit
 # field, a 14-bit day, the CRC-16 over all of them, and two zero bits that complete the last
@@ -460,13 +482,47 @@ def read_credit_code(text: str) -> CreditCode:
     )
 
 
+# A league credit belongs to no single discipline — its discipline field is zero, the same value
+# a badge of no discipline carries. It is an ordinary ``CREDITO-`` of kind EXTRA; the app reads a
+# discipline-zero EXTRA credit as a league reward. The level field is unused, so it is pinned to
+# the first level — no wire format changes.
+_LEAGUE_CREDIT_DISCIPLINE = 0
+
+
+def make_league_credit_code(*, hero: int, value: int, number: int) -> str:
+    """Mint a league credit — a reward that belongs to no single discipline.
+
+    It is an ordinary ``CREDITO-`` code of kind :attr:`CreditKind.EXTRA` with a discipline field
+    of zero; :func:`read_credit_code` reads it back with ``discipline_token == 0`` and
+    ``kind is CreditKind.EXTRA``. ``hero`` is the student's hero code (``1..2**30-1``; a bool, a
+    zero, a negative or a value above 30 bits is refused); ``value`` must be 1..16383 (the 14-bit
+    field). ``number`` is the caller's, its uniqueness a database's job. It changes NO wire
+    format — the bytes are those of a discipline-zero EXTRA credit the app already understands."""
+    if isinstance(hero, bool) or not isinstance(hero, int):
+        raise ValueError("hero must be an int")
+    if not 1 <= hero <= (1 << 30) - 1:
+        raise ValueError("hero must be 1..2**30-1")
+    if not 1 <= int(value) <= _CREDIT_MAX_VALUE:
+        raise ValueError(f"value must be 1..{_CREDIT_MAX_VALUE}")
+    return _encode_fixed("CREDITO", _CREDIT_FIELDS, {
+        "version": _CREDIT_VERSION,
+        "email_token": hero,
+        "discipline_token": _LEAGUE_CREDIT_DISCIPLINE,
+        "level": 0,
+        "kind": CreditKind.EXTRA.value,
+        "value": int(value),
+        "number": int(number),
+    })
+
+
 # --------------------------------------------------------------------- badge code
 class BadgeKind(enum.IntEnum):
     """What a ``BRASAO-`` code grants. The number is a wire contract."""
 
     RESILIENCE = 0  # resilience points; ``value`` is how many
     RULE = 1        # one badge of the app's fixed list; ``value`` is its number
-    DECISION = 2    # a badge people decide on; ``value`` is the reason
+    DECISION = 2    # a badge people decide on; ``value`` is the reason, EXCEPT the one reserved
+                    # number :data:`HERO_DECISION_VALUE`, which marks a hero code (not a decision)
     BORDER = 3      # the border of the crest
 
 
@@ -501,7 +557,12 @@ def make_badge_code(*, hero: int, kind: BadgeKind, value: int, number: int,
                     discipline_id: "str | None" = None, level: str = LEVELS[0],
                     phrase: str = "") -> str:
     """Mint a ``BRASAO-`` code for one student. ``discipline_id`` stays ``None`` for a badge of no
-    single discipline. Raises :class:`ValueError` on a zero hero or a field that does not fit."""
+    single discipline. Raises :class:`ValueError` on a zero hero or a field that does not fit.
+
+    ``kind=BadgeKind.DECISION`` with ``value=``:data:`HERO_DECISION_VALUE` and no discipline is
+    reserved for the HERO code — this call still mints it (it is the very same code
+    :func:`make_hero_code` produces), but a caller that counts decision badges must leave it out
+    (:func:`is_hero_code`)."""
     if hero == _CLASS_EMAIL_TOKEN:
         raise ValueError("a badge always belongs to a student")
     return _encode_fixed("BRASAO", _BADGE_FIELDS, {
@@ -537,6 +598,76 @@ def read_badge_code(text: str) -> BadgeCode:
     )
 
 
+def make_hero_code(*, hero: int, number: int, phrase: str = "") -> str:
+    """Mint the HERO code for a student who earned the title: a ``BRASAO-`` of kind
+    :attr:`BadgeKind.DECISION`, with no discipline and the reserved value
+    :data:`HERO_DECISION_VALUE`.
+
+    It is a thin wrapper over :func:`make_badge_code` and changes NO wire format — the bytes are
+    exactly those of ``make_badge_code(hero=hero, kind=BadgeKind.DECISION,
+    value=HERO_DECISION_VALUE, number=number, phrase=phrase)``. ``number`` is the caller's; its
+    uniqueness is a database's job, later. Raises :class:`ValueError` on a zero hero."""
+    return make_badge_code(hero=hero, kind=BadgeKind.DECISION, value=HERO_DECISION_VALUE,
+                           number=number, phrase=phrase)
+
+
+def is_hero_code(code: BadgeCode) -> bool:
+    """Whether a decoded ``BRASAO-`` is a HERO code rather than an ordinary decision badge.
+
+    True iff it is kind :attr:`BadgeKind.DECISION`, belongs to no single discipline, and carries
+    the reserved :data:`HERO_DECISION_VALUE`. A caller that counts, sums or classifies decision
+    badges leaves these out — a hero code is not a decision someone made, it is the mark that a
+    member became a Hero."""
+    return (code.kind is BadgeKind.DECISION
+            and code.discipline_token == _BADGE_NO_DISCIPLINE
+            and code.value == HERO_DECISION_VALUE)
+
+
+def make_title_code(*, hero: int, title: int, number: int, phrase: str = "") -> str:
+    """Mint a league TITLE code for a member who rose to ``title`` (``1..6``): a ``BRASAO-`` of
+    kind :attr:`BadgeKind.DECISION`, with no discipline and the reserved value
+    ``TITLE_DECISION_BASE + title``.
+
+    Like :func:`make_hero_code` it is a thin wrapper over :func:`make_badge_code` and changes NO
+    wire format. ``title`` must be 1..6 — title 0 is the entry rank (reserved, never minted) and
+    7 and above are refused — so a ``bool`` is refused too. ``number`` is the caller's; its
+    uniqueness is a database's job, later. Raises :class:`ValueError` on a zero hero or a title
+    out of range."""
+    if isinstance(title, bool) or not isinstance(title, int) or not 1 <= title <= _MAX_TITLE:
+        raise ValueError(f"title must be an int in 1..{_MAX_TITLE}")
+    return make_badge_code(hero=hero, kind=BadgeKind.DECISION, value=TITLE_DECISION_BASE + title,
+                           number=number, phrase=phrase)
+
+
+def title_of_code(code: BadgeCode) -> "int | None":
+    """The title (``1..6``) a decoded ``BRASAO-`` carries, or ``None`` when it is not a title code.
+
+    A title code is kind :attr:`BadgeKind.DECISION`, belongs to no single discipline, and carries
+    a value ``TITLE_DECISION_BASE + t`` for ``t`` in 1..6 (values 16377..16382). The reserved
+    title 0 (16376) and the hero mark (16383) are not titles and read back as ``None``, as does any
+    ordinary decision badge."""
+    if (code.kind is BadgeKind.DECISION
+            and code.discipline_token == _BADGE_NO_DISCIPLINE
+            and TITLE_DECISION_BASE < code.value <= TITLE_DECISION_BASE + _MAX_TITLE):
+        return code.value - TITLE_DECISION_BASE
+    return None
+
+
+def is_reserved_decision(code: BadgeCode) -> bool:
+    """Whether a decoded ``BRASAO-`` falls in the reserved DECISION band and so is NOT an ordinary
+    decision badge — a title (16377..16382), the reserved title 0 (16376) or the hero mark (16383).
+
+    True iff it is kind :attr:`BadgeKind.DECISION`, belongs to no single discipline, and carries a
+    value at or above :data:`TITLE_DECISION_BASE`. A caller that counts, sums, borders or weighs a
+    requirement against decision badges leaves these out: the reserved band marks a rank or a
+    title, not a decision someone made. :func:`is_hero_code` is the single reserved value 16383;
+    this is the whole band. An ordinary decision (value 0..16375) and any non-DECISION badge are
+    ``False``."""
+    return (code.kind is BadgeKind.DECISION
+            and code.discipline_token == _BADGE_NO_DISCIPLINE
+            and code.value >= TITLE_DECISION_BASE)
+
+
 # --------------------------------------------------------------------- certificate token
 @dataclass(frozen=True)
 class Certificate:
@@ -562,6 +693,37 @@ def hero_code(hero: int) -> str:
     if not 0 < hero < (1 << 30):
         raise ValueError(f"hero out of range: {hero!r}")
     return "LIGA-" + _b32_encode(hero, 30)
+
+
+_HERO_CHARS = 6  # 30 bits of hero token, base32, is exactly six characters
+
+
+def read_hero_code(text: Any) -> int:
+    """Read a ``LIGA-XXXXXX`` hero token the way a member types it — the inverse of
+    :func:`hero_code`.
+
+    Tolerates lowercase, hyphens, spaces and the O/I/L look-alikes (``O`` reads as 0, ``I`` and
+    ``L`` as 1), exactly as the other readers do. The body is exactly six base32 characters:
+    five or seven is :data:`Reason.BAD_SIZE`. Hero zero — which is the class-wide token, never a
+    member — is refused with :data:`Reason.ZERO_HERO`. Every refusal is a :class:`LeagueKeyError`
+    with a :class:`Reason`; no input raises a bare exception."""
+    if not isinstance(text, str):
+        raise LeagueKeyError(Reason.NOT_A_CODE)
+    if len(text) > _MAX_TOKEN_CHARS:
+        raise LeagueKeyError(Reason.BAD_SIZE)
+    cleaned = re.sub(r"[\s\-_.]", "", text.translate(_UNICODE_FOLD)).upper()
+    if not cleaned.startswith("LIGA"):
+        raise LeagueKeyError(Reason.NOT_A_CODE)
+    body = cleaned[4:].translate(_LOOKALIKES)
+    if len(body) != _HERO_CHARS:
+        raise LeagueKeyError(Reason.BAD_SIZE)
+    try:
+        hero = _b32_decode(body, 30)
+    except ValueError as exc:
+        raise LeagueKeyError(Reason.CORRUPT) from exc
+    if hero == _CLASS_EMAIL_TOKEN:
+        raise LeagueKeyError(Reason.ZERO_HERO)
+    return hero
 
 
 def read_certificate(text: str) -> Certificate:

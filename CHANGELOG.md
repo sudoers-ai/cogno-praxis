@@ -1,5 +1,99 @@
 # Changelog
 
+## 0.1.13 — `league`: the title-promotion rules, title codes and exit states
+
+### Added
+
+- **`cogno_praxis/league/keys.py`**: the TITLE code and the reserved decision band, which change
+  NO wire format. `TITLE_DECISION_BASE` (16376) is eight below the top of the 14-bit value field;
+  a `BRASAO-` of kind `DECISION` with no discipline whose `value` is at or above it is never an
+  ordinary decision badge. `make_title_code(*, hero, title, number, phrase="")` mints a title
+  `1..6` as the reserved value `TITLE_DECISION_BASE + title` (a thin wrapper over `make_badge_code`,
+  byte for byte); title 0 and 7+ are refused, as is a `bool`. `title_of_code(code)` reads a decoded
+  `BadgeCode` back to its title `1..6` or `None` (the reserved title 0 at 16376 and the hero mark
+  at 16383 are not titles). `is_reserved_decision(code)` recognises the whole reserved band
+  16376..16383 so a caller that counts, borders or weighs a requirement against decision badges
+  leaves them out; `is_hero_code` (the single value 16383) is unchanged. `make_league_credit_code(*,
+  hero, value, number)` mints a league reward — a `CREDITO-` of kind `EXTRA` with a discipline
+  field of zero — which reads back with `discipline_token == 0` and `kind is CreditKind.EXTRA`.
+- **`cogno_praxis/league/promotion.py`** (new): pure title-promotion rules with no infra.
+  `TitleRule(courses, badges)` is a title's requirement (counts clamped to `>= 0`);
+  `rules_from_mapping(config)` builds `title -> TitleRule` for titles 1..6 from a configuration
+  mapping, leaving out a title with no readable rule (which never passes on its own). `Progress`
+  carries the distinct disciplines done at a title's level and the badge codes the Cogno emitted;
+  `requirements_missing(rule, progress)` returns a `Missing(courses, badges)` of what is still
+  needed, ignoring the reserved decision band. `within_sponsor_cap(title, sponsor_title)` is the
+  one definition of the sponsor ceiling — a protégé may tie the sponsor's title but never pass it,
+  and the root is read as `MAX_TITLE`;
+  a title that is not a real `int` is never within the cap. `promotion_verdict(...)` decides a
+  promotion in a fixed order and returns a `PromotionVerdict`: `OK`, `NOT_NEXT`, `TEAM_ONLY`,
+  `NO_CHAIN`, `INACTIVE`, `CAPPED`, `MISSING` or `NO_RULE`. Titles at or above `TEAM_OPENS_FROM`
+  (default 5) are team-only; a team request vouches for the work and skips the rule; one title at a
+  time; a `bool` title never promotes.
+- **`cogno_praxis/league/registry.py`**: `MINOR_BANDS` (the fixed `frozenset({1, 2})`, the mirror
+  of `ADULT_BANDS`) and `is_minor_band(age_band)`; `EXIT_STATES` (`retired`, `missing`, `memorial`)
+  and `exit_state(value)`, which normalises a value to one of them or `None`. `HeroRecord` and
+  `RegistryEntry` gain `exit_state`: a listed member who has left carries a REDUCED entry — the hero
+  number, the public name, the status and the exit state, with `sponsor`, `title`, `day`, `seal`
+  and `github` all `None` — while still appearing as the sponsor of their protégés. A member with
+  no exit state lists exactly as before.
+
+## 0.1.12 — `narrator`: a storyteller-and-mentor persona for a community's journey
+
+### Added
+
+- **`cogno_praxis/narrator/`** (new, prompts only): the `{system,scope,limits,voice}.txt` slots of
+  a narrator-and-mentor persona for a community with a story, a journey of study, titles,
+  challenges and riddles. It is an EXECUTOR persona (a separate voice stage writes the final
+  reply) that grounds every fact in the documents the company published for it this turn: it
+  invents no rule, number, date or promise, never reveals an answer, solution or a secret a
+  document marks as such, and never verifies a code, computes a value or grants a title or prize
+  — those are the system's, by fixed rule. The base is generic and pt-BR: it names no company and
+  no persona, formatting `{tenant_name}` and `{identity_label}` instead, so it serves any
+  community. Declared as package data; its `scope.txt` carries the shared abuse/offence definition
+  byte for byte, like the other scopes that block abuse.
+
+## 0.1.11 — `league`: reading a hero code, and the sponsor-chain and public-registry rules
+
+### Added
+
+- **`cogno_praxis/league/keys.py`**: `read_hero_code` reads a `LIGA-XXXXXX` hero token the way a
+  member types it — the inverse of `hero_code`. It tolerates lowercase, hyphens, spaces and the
+  O/I/L look-alikes; the body is exactly six base32 characters, so five or seven is `BAD_SIZE`.
+  Hero zero, which is the class-wide token and never a member, is refused with `ZERO_HERO`. Every
+  refusal is a `LeagueKeyError`; no input raises a bare exception.
+- **`cogno_praxis/league/sponsor.py`** (new): pure sponsor-chain rules with no infra.
+  `chain_verdict(hero, links, root, *, require_confirmed=True, max_hops=MAX_SPONSOR_HOPS)` walks a
+  read-only map of `SponsorLink(sponsor, active, confirmed)` from a hero toward the root and
+  returns a `ChainVerdict`: only `VALID` opens a gate, and the closed paths are named (`NO_ROOT`,
+  `NOT_REGISTERED`, `UNKNOWN_SPONSOR`, `INACTIVE`, `CYCLE`, `NO_SPONSOR`, `UNCONFIRMED`,
+  `TOO_DEEP`). `sponsor_write(declared, hero, already_set, links)` decides whether a declared
+  sponsor may be recorded (`KEEP` once set, `SELF`, `CYCLE`, `WRITE`, `WRITE_NONE`); a sponsor
+  already set is immutable, and an unregistered declared sponsor is still written.
+  `second_level_allowed(verdict, age_band, policy)` is the one place a valid chain and an allowed
+  age band meet. `hero_allowed(verdict, title, *, min_title=1)` is the one place the two facts that
+  make a member a Hero meet: the chain is `VALID` (confirmed, when the verdict was computed with
+  confirmation required) AND the title is at or above `min_title`; anything else is `False`, and a
+  title that is not a real `int` (`bool` included) never promotes.
+- **`cogno_praxis/league/registry.py`** (new): pure public-registry rules with no infra.
+  `ADULT_BANDS` is the fixed `frozenset(range(3, 8))`, which no configuration widens;
+  `listing_allowed(active, public, age_band)` lists only an active, opted-in adult. `hero_seal(key,
+  hero, day)` is the eight-character Crockford base32 seal over a hero and a day, keyed by a
+  caller-supplied secret that never lives in this library; an empty key is refused. A listed member
+  carries a `status` of `STATUS_HERO` or `STATUS_STUDENT`: the host sets `HeroRecord.is_hero` (from
+  `sponsor.hero_allowed`, say), which the library never guesses. `registry_entries(records, key)`
+  filters the records to those allowed, then lists a hero with the full card (`title`, `github`,
+  `day`, `seal`) and a student — an active, opted-in adult who is not a hero — with the hero number,
+  the public name, the sponsor, the status, its `title` (a student may hold a title) and its
+  `github` (so it can be told from an impostor); only `day` and `seal` are `None` for a student. It
+  hides a sponsor who is not themselves listed or whose link is unconfirmed, and orders by hero.
+- **`cogno_praxis/league/keys.py`**: the HERO code, which changes NO wire format. It is an ordinary
+  `BRASAO-` of kind `DECISION` with no discipline and the reserved value `HERO_DECISION_VALUE`
+  (16383, the top of the 14-bit value field). `make_hero_code(*, hero, number, phrase="")` is a thin
+  wrapper over `make_badge_code` that mints it byte for byte; `is_hero_code(code)` recognises a
+  decoded `BadgeCode` as a hero code so a caller that counts or classifies decision badges leaves it
+  out. The four existing badge kinds are unchanged, byte for byte.
+
 ## 0.1.10 — `league`: version 2 of the certificate, and a personal opening code from the hero code
 
 ### Added

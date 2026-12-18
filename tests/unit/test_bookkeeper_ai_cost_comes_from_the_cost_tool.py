@@ -213,6 +213,11 @@ NEIGHBOURS_AT_MAIN = {
     "aftersales/limits.txt": "2378efcf0799ab9cba0f5f61ed68d3f110a5f1477a4cec705f8096c761802e6c",
     "aftersales/voice.txt": "399b01a96fce3966c10b28f9d1421d3f051a3472c738b8ad63ae81b4e5b55403",
     "aftersales/scope.txt": "dd79da1fd8cd14d32c234f8ed930433d96af8dc073be4d01118bf43bc6e1833d",
+    # the narrator persona, born prompts-only — a neighbour of the bookkeeper change, byte-for-byte
+    "narrator/system.txt": "102f5235e91de11af61532cf6a5d2dccd2bed6168335899091651dc251622c6e",
+    "narrator/scope.txt": "80e5e137ba0e5b03bdc168b41073ae80e22aadaf16e33f60c3323b023723ae23",
+    "narrator/limits.txt": "010a5baff9c103faab2c3e63d5ea20591dbf2d23e9a7e3fa5aadf681c40082e4",
+    "narrator/voice.txt": "f379f20d67f1b522f72f6170be3931cdb0e10414c6d9ea93272a9f7221007203",
 }
 
 

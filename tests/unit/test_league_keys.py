@@ -413,3 +413,59 @@ def test_a_hero_that_is_not_a_student_is_refused(hero):
 def test_email_and_hero_together_are_refused():
     with pytest.raises(ValueError):
         _opening(email="ana@example.com", hero=7)
+
+
+# ── reading a hero code: the inverse of hero_code ────────────────────────────────────────────
+@pytest.mark.parametrize("hero", [1, 2, 42, 1000, (1 << 30) - 1, 777777])
+def test_hero_code_round_trips(hero):
+    assert K.read_hero_code(K.hero_code(hero)) == hero
+
+
+def test_read_hero_code_tolerates_lowercase_separators_and_lookalikes():
+    hero = 777777
+    code = K.hero_code(hero)  # "LIGA-XXXXXX", upper, no I/L/O by construction
+    assert K.read_hero_code(code.lower()) == hero
+    assert K.read_hero_code("  " + code.replace("-", " - ") + "  ") == hero
+    # O reads as 0, I and L read as 1 — a reader's eye confuses them.
+    disguised = code.replace("0", "O").replace("1", "I")
+    assert K.read_hero_code(disguised) == hero
+    assert K.read_hero_code(code.replace("1", "L")) == hero
+
+
+def test_hero_code_rejects_hero_zero_on_the_write_side():
+    with pytest.raises(ValueError):
+        K.hero_code(0)
+
+
+def test_read_hero_code_refuses_hero_zero():
+    # Six zero characters decode to hero 0.
+    with pytest.raises(LeagueKeyError) as exc:
+        K.read_hero_code("LIGA-000000")
+    assert exc.value.reason is Reason.ZERO_HERO
+
+
+def test_read_hero_code_refuses_the_class_hero():
+    # The class-wide token IS hero 0; its code is never a member's and is refused the same way.
+    class_code = "LIGA-" + "0" * 6
+    with pytest.raises(LeagueKeyError) as exc:
+        K.read_hero_code(class_code)
+    assert exc.value.reason is Reason.ZERO_HERO
+
+
+@pytest.mark.parametrize("body", ["ABCDE", "ABCDEFG"])  # five and seven characters
+def test_read_hero_code_refuses_a_wrong_length(body):
+    with pytest.raises(LeagueKeyError) as exc:
+        K.read_hero_code("LIGA-" + body)
+    assert exc.value.reason is Reason.BAD_SIZE
+
+
+def test_read_hero_code_refuses_a_non_hero_string():
+    with pytest.raises(LeagueKeyError) as exc:
+        K.read_hero_code("hello there")
+    assert exc.value.reason is Reason.NOT_A_CODE
+
+
+def test_read_hero_code_refuses_a_non_string():
+    with pytest.raises(LeagueKeyError) as exc:
+        K.read_hero_code(12345)  # type: ignore[arg-type]
+    assert exc.value.reason is Reason.NOT_A_CODE
