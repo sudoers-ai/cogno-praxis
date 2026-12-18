@@ -121,7 +121,9 @@ NEIGHBOURS_AT_MAIN = {
     "aftersales": "dd79da1fd8cd14d32c234f8ed930433d96af8dc073be4d01118bf43bc6e1833d",
     # the narrator is prompts-only with no ``notify_user`` on the table, so the line stays
     # absent; its digest pins the file as shipped, there is no prior tree to compare against.
-    "narrator": "80e5e137ba0e5b03bdc168b41073ae80e22aadaf16e33f60c3323b023723ae23",
+    # regenerated deliberately: the scope now says that asking for a secret, an answer or a hint
+    # is in scope (tests/unit/test_narrator_prompts.py holds the control that renders the old bytes)
+    "narrator": "28901b15527d4303cdf00bcae8f85cc156c5eacd4f86c076041363a2dd42123d",
 }
 
 

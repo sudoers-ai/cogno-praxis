@@ -215,7 +215,9 @@ NEIGHBOURS_AT_MAIN = {
     "aftersales/scope.txt": "dd79da1fd8cd14d32c234f8ed930433d96af8dc073be4d01118bf43bc6e1833d",
     # the narrator persona, born prompts-only — a neighbour of the bookkeeper change, byte-for-byte
     "narrator/system.txt": "102f5235e91de11af61532cf6a5d2dccd2bed6168335899091651dc251622c6e",
-    "narrator/scope.txt": "80e5e137ba0e5b03bdc168b41073ae80e22aadaf16e33f60c3323b023723ae23",
+    # regenerated deliberately: the scope now says that asking for a secret, an answer or a hint
+    # is in scope (tests/unit/test_narrator_prompts.py holds the control that renders the old bytes)
+    "narrator/scope.txt": "28901b15527d4303cdf00bcae8f85cc156c5eacd4f86c076041363a2dd42123d",
     "narrator/limits.txt": "010a5baff9c103faab2c3e63d5ea20591dbf2d23e9a7e3fa5aadf681c40082e4",
     "narrator/voice.txt": "f379f20d67f1b522f72f6170be3931cdb0e10414c6d9ea93272a9f7221007203",
 }

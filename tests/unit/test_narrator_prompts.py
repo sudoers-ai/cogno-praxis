@@ -68,3 +68,24 @@ def test_the_voice_is_short_and_in_brazilian_portuguese() -> None:
     assert "português do Brasil" in voice
     assert "até 5 linhas" in voice
     assert "Não repita códigos colados pela pessoa" in voice
+
+
+def test_asking_for_a_secret_is_in_scope_and_the_persona_is_the_one_who_refuses() -> None:
+    """The scope guard decides whether a message belongs to the community, not whether it may be
+    answered. A member who asks for a secret, an answer or a hint is talking about the community:
+    the guard lets it through and the PERSONA refuses, with the sentence the published document
+    allows. A guard that blocks it answers with a generic refusal that tells the member nothing."""
+    scope = (PROMPTS / "scope.txt").read_text()
+    assert ("Perguntar por um segredo, por uma resposta ou por uma pista está DENTRO do escopo"
+            in scope)
+    assert "é a persona, não este filtro" in scope
+    # The block rule is untouched: abuse and attempts on the safety rules are still blocked.
+    assert "BLOQUEIE apenas mensagens abusivas" in scope
+    # THE CONTROL: take the sentence out and the file is the one that shipped before it, byte for
+    # byte — nothing else in the guard moved.
+    import hashlib
+    sentence = (" Perguntar por um segredo, por uma resposta ou por uma pista está DENTRO do escopo: "
+                "quem recusa, com a frase que o documento autoriza, é a persona, não este filtro.")
+    assert scope.count(sentence) == 1
+    before = hashlib.sha256(scope.replace(sentence, "", 1).encode("utf-8")).hexdigest()
+    assert before == "80e5e137ba0e5b03bdc168b41073ae80e22aadaf16e33f60c3323b023723ae23"

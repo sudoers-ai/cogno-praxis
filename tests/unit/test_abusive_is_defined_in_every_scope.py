@@ -131,7 +131,9 @@ AT_MAIN = {
     "sdr": "5e78f252b28f384bb055b63541843e299a0b536cf87b1f8cb514bec123a5c234",
     "seller": "6ca1837823944bf4cfe5952e666fe3f12b8a47df447065ad0ff5e5da84de555d",
     "aftersales": "f616d1550a9a43346fab26c3b37e17fcb0764330275668e8d6e550266199319d",
-    "narrator": "a4c385e6407b0fc71c9f6eddec222053393cb6b5b4698c7d07375bf5a5c61137",
+    # regenerated deliberately: the scope now says that asking for a secret, an answer or a hint
+    # is in scope (tests/unit/test_narrator_prompts.py holds the control that renders the old bytes)
+    "narrator": "35eced0f35b24fe0b39c45f0f5615196e631375ed7b9d99de40a49f39b7b28f8",
 }
 
 #: ``sha256`` of each file WITH the sentence. Implied by the twin plus the control's first half;
@@ -145,7 +147,9 @@ NOW = {
     "sdr": "59606ef1b8665f94a40663f0dca7b7abec96e0ffe0b35696e3996d0a8551a495",
     "seller": "4f46f8016911d07af608eaa4be23c315474525443aa44abf977d8c9b7f4713bf",
     "aftersales": "dd79da1fd8cd14d32c234f8ed930433d96af8dc073be4d01118bf43bc6e1833d",
-    "narrator": "80e5e137ba0e5b03bdc168b41073ae80e22aadaf16e33f60c3323b023723ae23",
+    # regenerated deliberately: the scope now says that asking for a secret, an answer or a hint
+    # is in scope (tests/unit/test_narrator_prompts.py holds the control that renders the old bytes)
+    "narrator": "28901b15527d4303cdf00bcae8f85cc156c5eacd4f86c076041363a2dd42123d",
 }
 
 #: The scope that never says "abusive", at ``origin/main`` 5f1ae0e. It is not given the sentence:
