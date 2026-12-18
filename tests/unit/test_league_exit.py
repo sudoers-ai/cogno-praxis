@@ -58,7 +58,11 @@ def test_a_known_state_normalises_to_itself(state):
     assert exit_state(state) == state
 
 
-@pytest.mark.parametrize("value", [None, "", "gone", "RETIRED", 1, True, object()])
+@pytest.mark.parametrize(
+    "value",
+    [None, "", "gone", "RETIRED", 1, True, object()],
+    ids=["none", "empty", "unknown-word", "wrong-case", "int", "bool", "bare-object"],
+)
 def test_an_unknown_value_is_none(value):
     assert exit_state(value) is None
 
