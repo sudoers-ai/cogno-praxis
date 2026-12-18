@@ -16,8 +16,13 @@ import re
 from dataclasses import dataclass
 
 from cogno_praxis.league.keys import (
+    _ALPHABET,
     _CERT_CHARS,
     _CERT_HERO_CHARS,
+    _CERT_V2_MAX_TITLE,
+    _CERT_V2_TITLE_BITS,
+    _CERT_VERSION,
+    _CERT_VERSION_V2,
     _CREDIT_FIELDS,
     _INDEX,
     _LOOKALIKES,
@@ -53,8 +58,21 @@ _LOOSE = frozenset(" \t\r\n\v\f-")
 # right after another token) is applied in code, which also lets a second glued token through.
 _PREFIX_RE = re.compile(r"(OS|LIGA2|CREDITO|CERT)-", re.IGNORECASE)
 _KIND = {"OS": "opening", "LIGA2": "delivery", "CREDITO": "credit", "CERT": "certificate"}
-# A certificate starts with the hero, so its 3-bit version (1) is in the character AFTER it.
-_CERT_VERSION_HEAD = frozenset("4567")
+# A certificate starts with the hero, so its 3-bit version is in the first character AFTER it —
+# together with the top two bits of the 20-bit field that follows. The set is derived from the
+# reader's own version and title constants, so it tracks them. Version 1's field is a free
+# discipline token, so any of its top two bits occur: "4567". Version 2 leads that field with the
+# title, and a valid title (<= the ceiling, which is <= 7) never reaches those top two bits, so a
+# version-2 certificate this reader accepts begins with "8" alone. The "9", "A", "B" a title past
+# the ceiling would land on are left out: such a token is refused anyway, and keeping them only
+# widened the false positives in prose and links.
+_CERT_VERSION_HEAD = frozenset(
+    {_ALPHABET[(_CERT_VERSION << 2) | top2] for top2 in range(4)}
+    | {
+        _ALPHABET[(_CERT_VERSION_V2 << 2) | (title >> (_CERT_V2_TITLE_BITS - 2))]
+        for title in range(_CERT_V2_MAX_TITLE + 1)
+    }
+)
 _FIXED = {"opening": (_OPENING_FIELDS, _OS_CHARS), "credit": (_CREDIT_FIELDS, _CREDIT_CHARS)}
 # A ceiling on how much text is scanned; the scan is already linear, this only caps a pathological input.
 _MAX_INPUT = 65_536
