@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.18 — `admin`: NEO's voice gains a manner of speaking
+
+### Changed
+
+- **`cogno_praxis/admin/prompts/voice.txt`**: in Portuguese NEO now writes in the first person,
+  with plain words and short sentences; it opens with the conclusion, explains a cause by asking
+  and answering it or by a two-sentence contrast, and ends with one question that asks for the
+  next decision. The dose is bounded (one or two turns of phrase per reply, never inside a number,
+  a quoted text or a tool name), and every rule that keeps a reply exact is unchanged.
+  `tests/unit/test_admin_prompts.py` pins the manner and the rules it must not loosen.
+
 ## 0.1.17 — `narrator`: asking for a secret is in scope
 
 ### Fixed
