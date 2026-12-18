@@ -131,6 +131,7 @@ the narrator and the three commercial personas (SDR, SELLER, AFTERSALES) log not
 - `cogno_praxis.interviewer`
 - `cogno_praxis.league`
 - `cogno_praxis.league.coins`
+- `cogno_praxis.league.economy`
 - `cogno_praxis.league.entry`
 - `cogno_praxis.league.grade`
 - `cogno_praxis.league.keys`

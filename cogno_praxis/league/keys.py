@@ -56,6 +56,10 @@ __all__ = [
     "make_title_code",
     "title_of_code",
     "is_reserved_decision",
+    "StatementState",
+    "StatementCode",
+    "make_statement_code",
+    "read_statement_code",
     "read_delivery",
     "DeliveryKey",
     "StepRecord",
@@ -774,6 +778,134 @@ def read_certificate(text: str) -> Certificate:
         return Certificate(version=version, hero=hero, discipline_token=None, closed_on=closed_on,
                            title=title, age_band=age_band)
     raise LeagueKeyError(Reason.UNKNOWN_VERSION)
+
+
+# --------------------------------------------------------------------- statement code
+class StatementState(enum.IntEnum):
+    """What a member's loan looks like, in the statement code's 2-bit state field. The number is
+    a wire contract the companion app agrees on."""
+
+    NO_LOAN = 0    # the member has no loan
+    ON_TRACK = 1   # a loan is open and being repaid, not yet due
+    IN_DEBT = 2    # the due date passed with an amount still owed — a standing debt
+    PAID = 3       # a loan that has been fully repaid
+
+
+# Fixed-width field layout of the statement code, in bits, in order. The CRC-16 trailer follows.
+# It is the one code the Cogno hands a member to paste into the app/site, so the app can show the
+# balance the Cogno keeps (the app only sums credits). It carries no name and no secret: it only
+# fools whoever forges their OWN numbers.
+_STATEMENT_FIELDS = (
+    ("version", 4),
+    ("hero", 30),
+    ("day", 15),           # the day the Cogno cut the statement
+    ("balance", 20),       # the member's whole balance
+    ("free", 20),          # the part free to spend (balance minus what is owed)
+    ("open", 20),          # the amount still owed on the loan
+    ("due", 15),           # the loan's due day, 0 when there is no loan
+    ("state", 2),          # a StatementState
+    ("next_course", 20),   # the discipline token of the next course to buy, 0 for none
+    ("price", 20),         # that course's price, 0 for none
+    ("debtors", 8),        # how many protégés still owe this member an open loan
+    ("incoming", 20),      # tokens this member is due to receive from protégés
+    ("capacity", 8),       # how many more newcomers this member can carry
+)
+_STATEMENT_VERSION = 1
+
+
+@dataclass(frozen=True)
+class StatementCode:
+    """A decoded ``EXTRATO-`` statement. ``hero`` is the member (never zero); ``day`` is when the
+    Cogno cut it; ``due`` is the loan's due date or ``None`` when there is no loan; ``next_course``
+    is the discipline token of the next course to buy or ``None`` for none. The rest are token
+    amounts and counts. The checksum only proves the code was not mistyped — anyone can compute
+    it — so the number it carries is trustworthy only to whoever already keeps it."""
+
+    version: int
+    hero: int
+    day: dt.date
+    balance: int
+    free: int
+    open_amount: int
+    due: dt.date | None
+    state: StatementState
+    next_course: int | None
+    price: int
+    debtors: int
+    incoming: int
+    capacity: int
+
+
+def make_statement_code(
+    *,
+    hero: int,
+    day: dt.date,
+    balance: int,
+    free: int,
+    open_amount: int,
+    due: "dt.date | None",
+    state: StatementState,
+    next_course: "int | None",
+    price: int,
+    debtors: int,
+    incoming: int,
+    capacity: int,
+) -> str:
+    """Mint an ``EXTRATO-`` statement code, byte-for-byte as the app reads it.
+
+    ``hero`` is the member's hero code (``1..2**30-1``); zero, a negative or a ``bool`` is refused
+    — a statement always belongs to a member. ``due=None`` packs a zero due day (no loan) and
+    ``next_course=None`` a zero course token (none). Every other value must fit its field;
+    anything that does not raises :class:`ValueError` (a programming error on the minting side,
+    not stranger input)."""
+    if isinstance(hero, bool) or not isinstance(hero, int):
+        raise ValueError("hero must be an int")
+    if not 1 <= hero <= (1 << 30) - 1:
+        raise ValueError("hero must be 1..2**30-1")
+    if not isinstance(state, StatementState):
+        raise ValueError("state must be a StatementState")
+    return _encode_fixed("EXTRATO", _STATEMENT_FIELDS, {
+        "version": _STATEMENT_VERSION,
+        "hero": hero,
+        "day": (day - EPOCH).days,
+        "balance": int(balance),
+        "free": int(free),
+        "open": int(open_amount),
+        "due": 0 if due is None else (due - EPOCH).days,
+        "state": int(state),
+        "next_course": 0 if next_course is None else int(next_course),
+        "price": int(price),
+        "debtors": int(debtors),
+        "incoming": int(incoming),
+        "capacity": int(capacity),
+    })
+
+
+def read_statement_code(text: str) -> StatementCode:
+    """Decode an ``EXTRATO-`` statement code, verifying the checksum and the version. A due day of
+    zero reads as ``None`` (no loan) and a course token of zero as ``None`` (none). A zero hero is
+    refused — a statement always belongs to a member. Raises :class:`LeagueKeyError`; no input
+    raises a bare exception."""
+    fields = _decode_fixed("EXTRATO", _STATEMENT_FIELDS, text)
+    if fields["version"] != _STATEMENT_VERSION:
+        raise LeagueKeyError(Reason.UNKNOWN_VERSION)
+    if fields["hero"] == _CLASS_EMAIL_TOKEN:
+        raise LeagueKeyError(Reason.CORRUPT)
+    return StatementCode(
+        version=fields["version"],
+        hero=fields["hero"],
+        day=_day(fields["day"]),
+        balance=fields["balance"],
+        free=fields["free"],
+        open_amount=fields["open"],
+        due=None if fields["due"] == 0 else _day(fields["due"]),
+        state=StatementState(fields["state"]),
+        next_course=None if fields["next_course"] == 0 else fields["next_course"],
+        price=fields["price"],
+        debtors=fields["debtors"],
+        incoming=fields["incoming"],
+        capacity=fields["capacity"],
+    )
 
 
 # --------------------------------------------------------------------- delivery token

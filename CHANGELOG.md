@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.1.15 — `league`: the token economy's pure rules and the statement code
+
+### Added
+
+- **`cogno_praxis/league/economy.py`** (new): the token economy's pure integer rules, no infra
+  and no logging. Every number is a keyword parameter with a league default
+  (`DEFAULT_LOAN = 1000`, `DEFAULT_RETURN_PCT = 20`, `DEFAULT_REPAY_PCT = 70`,
+  `DEFAULT_DUE_DAYS = 60`, `DEFAULT_PRICE_PCT = 60`, `DEFAULT_MIN_TITLE = 1`), never a hidden
+  constant. `YieldTable` holds the per-item worth of a level, received by parameter;
+  `course_work_yield(steps, *, table)` is a course's work tokens (no questions),
+  `course_question_yield(*, table)` its questions, and `master_balance(step_counts, *, table)`
+  the catalogue's ceiling — the design's nine-course, sixty-step catalogue yields 16 905.
+  `price(work_yield, *, pct=60)` floors a paid course to 60 % of its work (1 720 → 1 032), paid
+  into the root. `amount_owed(loan, *, return_pct)` and `loan_open(opened_on, …)` freeze a loan's
+  terms (`LoanTerms`); `repayment(credit, outstanding, *, overdue, repay_pct)` takes 70 % of a
+  credit (rounded up) before the due date and the whole credit after, never past what is owed.
+  `free_balance(balance, outstanding)` and `capacity(free, loan)` are the spendable balance and
+  how many newcomers it carries. `loan_verdict(…)` → `OFF`, `HAS_LOAN`, `IN_DEBT`, `NO_RIGHT`,
+  `NO_ROOM`, `OK` decides whether a sponsor may lend (R10), and `purchase_verdict(…)` → `FREE`,
+  `REFUSED_COURSE`, `BOUGHT`, `IN_DEBT`, `SHORT`, `OK` whether a member may buy a course.
+- **`cogno_praxis/league/keys.py`**: `make_statement_code` / `read_statement_code` mint and read
+  an `EXTRATO-` statement code — the one code the Cogno hands a member to paste back so the app
+  can show the balance the Cogno keeps. It is a Crockford base32 bit-pack with a CRC-16 trailer,
+  in the mould of the other codes: a 4-bit version, the 30-bit hero, the cut day, the balance,
+  the free balance, the amount owed, the due day (0 for no loan), a 2-bit `StatementState`
+  (`NO_LOAN`/`ON_TRACK`/`IN_DEBT`/`PAID`), the next course's discipline token (0 for none), its
+  price, the count of protégés with an open loan, the tokens due to be received, and the lending
+  capacity. A zero hero is refused; a value that does not fit its field raises `ValueError`. No
+  existing code's bytes change.
+
 ## 0.1.14 — `bookkeeper`: a generic double-entry ledger
 
 ### Added
