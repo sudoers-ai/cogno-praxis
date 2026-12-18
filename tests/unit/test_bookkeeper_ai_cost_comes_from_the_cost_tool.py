@@ -141,7 +141,9 @@ NEIGHBOURS_AT_MAIN = {
     "admin/limits.txt": "344a8403a2a81ed43b8eee1ea5abcafd7c04e1e945e58d183b002edb90c7e2bf",
     "admin/scope.txt": "52cbd68e35ebabe35c72161bf15ee472ad55fc38013c4b91e82649f526c8ac12",
     "admin/system.txt": "f6489a99a54039616830c01769d69b061b67d49609f849e8704d46afff21409c",
-    "admin/voice.txt": "200bd3ecec05c057d23dbb3cd9172b70cb3c4f54e42b685567f6d21e69feee1c",
+    # regenerated deliberately: NEO's voice gains its manner of speaking (0.1.18); the other
+    # three admin slots are untouched.
+    "admin/voice.txt": "2d6de80b705fa27dfac0c388c172a0a63e3cb8bd07fc04f8e1b80a674033f01d",
     "bookkeeper/scope.txt": "ed4a8c112f11d2c2bf480c4e8be806f9d1f707e12c1bf638e541e5f17f3ee342",
     # bookkeeper voice regenerated 2026-11-04: pt-BR marks in a Portuguese reply, never rounded
     "bookkeeper/voice.txt": "4360356043abd08b2edc375cf5d288aa0485009fe33c01c71e625e8b7be77f40",

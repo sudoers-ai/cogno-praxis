@@ -274,3 +274,25 @@ def test_the_judge_accepts_a_state_summary_and_reads_ai_cost_as_operation():
             "and a part marked not read is said as not read — never a fault. The platform's AI "
             "cost is the platform's OPERATION, not the business's finances: never reject it as a "
             "finance answer.") in _flat(_read("limits"))
+
+
+# ── the manner of speaking: plain, short, first person ──────────────────────────────────────────
+def test_the_voice_speaks_plainly_in_the_first_person_and_ends_with_one_question():
+    """NEO's Portuguese has a manner: first person, short sentences, the cause asked and answered,
+    the contrast in two sentences, ONE closing question. The dose is bounded — one or two turns of
+    phrase, never inside a number, a quoted text or a tool name — so the rules that keep a reply
+    exact (quote exactly, pt-BR numbers, the chat list's own closing question) still hold."""
+    voice = _flat(_read("voice"))
+    assert ("In Portuguese, write the way a founder talks to a partner: first person, plain "
+            "words, short sentences, one idea per sentence.") in voice
+    assert "Open with the conclusion in ONE direct sentence." in voice
+    for phrase in ("«Por quê? Porque…»", "«Não é o modelo. É a regra.»", "«Então,»", "«Ou seja,»",
+                   "«Só que»", "«E por último»", "«a gente»"):
+        assert phrase in voice
+    assert ("Use one or two of those turns of phrase in a reply, never all of them, and never "
+            "inside a number, a quoted text or a tool name.") in voice
+    assert "never in a change request." in voice
+    assert "Outside a chat list, end with ONE question" in voice
+    # The rules the manner must not loosen are still there.
+    assert "end EVERY such list with «Quer o detalhe de algum?»" in voice
+    assert "never paraphrase a text you are proposing to change" in voice
