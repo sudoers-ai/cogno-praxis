@@ -1,5 +1,7 @@
 # cogno-praxis
 
+> 📖 *The story behind it* (in Portuguese): A História do Bit — [Chapter 09 · when intelligence learned to act](https://medium.com/@aquino.vale/cap%C3%ADtulo-09-a-era-dos-agentes-quando-a-intelig%C3%AAncia-aprendeu-a-agir-57b36771e457): specialization and working toward goals. Full playlist: [A História do Bit](https://www.youtube.com/playlist?list=PLN6BLxkzCZuM).
+
 **The Cogno business verticals, as standalone MCP servers.**
 
 πρᾶξις = *action / practice* — the **applied layer**: ready-made, open-source
