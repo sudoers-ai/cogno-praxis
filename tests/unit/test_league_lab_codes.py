@@ -24,7 +24,13 @@ from cogno_praxis.league import (
     read_hero_code,
     read_pair_seal,
 )
-from cogno_praxis.league.keys import EPOCH, _ALPHABET, _crc16
+from cogno_praxis.league.keys import (
+    EPOCH,
+    _ALPHABET,
+    _crc16,
+    _encode_fixed,
+    _PAIR_FIELDS,
+)
 
 # ── the invented people, by their public hero codes ──────────────────────────────────────────
 STUDENT = read_hero_code("LIGA-ESYJ7T")
@@ -141,6 +147,34 @@ def test_a_pair_seal_with_an_unknown_student_version_is_refused(code):
     with pytest.raises(LeagueKeyError) as e:
         read_pair_seal(code)
     assert e.value.reason is Reason.UNKNOWN_VERSION
+
+
+def _pair(version: int, student: int, machine: int, student_cert_version: int) -> str:
+    """Pack a ``DUPLA-`` seal with the app's own fixed-width mint, so a seal this reader must
+    refuse — a seal version it does not know, or a zero member — can be built here with a valid
+    checksum (the refusal must come from the rule, not from a mistyped code)."""
+    return _encode_fixed("DUPLA", _PAIR_FIELDS, {
+        "version": version, "student": student, "machine": machine,
+        "discipline_token": DISC, "student_cert_version": student_cert_version,
+        "day": (DAY - EPOCH).days})
+
+
+def test_a_pair_seal_of_an_unknown_seal_version_is_refused():
+    # The seal's OWN version (not the student half's) must be 1; a newer app's seal is refused even
+    # when its checksum is sound.
+    for bad_version in (0, 2, 7):
+        with pytest.raises(LeagueKeyError) as e:
+            read_pair_seal(_pair(bad_version, STUDENT, MACHINE, 4))
+        assert e.value.reason is Reason.UNKNOWN_VERSION
+
+
+def test_a_pair_seal_with_a_zero_member_is_refused():
+    # The class-wide token is hero zero and is never a member, so a zero student or machine is a
+    # corrupt seal, not a readable one.
+    for student, machine in ((0, MACHINE), (STUDENT, 0), (0, 0)):
+        with pytest.raises(LeagueKeyError) as e:
+            read_pair_seal(_pair(1, student, machine, 4))
+        assert e.value.reason is Reason.CORRUPT
 
 
 def test_the_pair_seal_reads_in_any_spelling():
