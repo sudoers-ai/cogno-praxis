@@ -389,6 +389,7 @@ code is a value the host can branch on.
 | **`league.entry`** | pure entry, batching and rate rules over plain integers and timestamps: what a certificate means for a sender, when a room announcement is due and how to compose it, and whether a system-initiated message fits the daily cap and spacing |
 | **`league.coins`** | reproduces the companion app's integer coin formula, so the app's preview and the Cogno's award agree coin for coin; the rate for a level comes from the opening code the Cogno emitted for it |
 | **`league.grade`** | the work grade and the final grade, exact until a single rounding rule, from a `Rubric` and a `GradeConfig` the caller supplies (the weights belong to the discipline, not to the library) |
+| **`league.sponsor`** | the sponsor-chain rules and the gates they open, and the short `AFIL-XXXX-XXXX` sponsor code a member hands a newcomer to name them as its sponsor — eight Crockford-base32 symbols, no check digit (existence and single use are the host's record), and deliberately NOT surfaced from free text by `league.scan` |
 
 See [`docs/HOST_INTEGRATION.md` §9](docs/HOST_INTEGRATION.md).
 

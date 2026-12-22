@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.1.20 — `league`: the `AFIL-` sponsor code
+
+### Added
+
+- **`make_sponsor_code(v40) -> str`** and **`read_sponsor_code(text) -> str`**
+  (`cogno_praxis/league/sponsor.py`): mint and read the short `AFIL-XXXX-XXXX` sponsor code a
+  member hands a newcomer to name them as its sponsor in the sign-up form. `make_sponsor_code`
+  packs a 40-bit number into eight Crockford-base32 symbols (no `I`/`L`/`O`/`U`), two groups of
+  four after the `AFIL-` prefix; there is NO check digit, because a sponsor code is a lookup key
+  and the host's record is what tells a real one from a forged one. `read_sponsor_code` reads
+  what a newcomer typed leniently — case is ignored, the spaces and the middle hyphen are
+  optional, and the `I`/`L`/`O` look-alikes fold to `1`/`1`/`0` — and returns the canonical form
+  or raises `LeagueKeyError`: `Reason.NOT_A_CODE` when the `AFIL` prefix is absent (an empty
+  input included), `Reason.BAD_SIZE` when the body is not eight symbols, `Reason.BAD_CHAR` on a
+  symbol outside the alphabet. The `AFIL` prefix is matched BEFORE the look-alikes are folded —
+  the prefix itself holds an `I` and an `L`, so folding first would turn `AFIL` into `AF11`. Both
+  are exported from `cogno_praxis.league`, with `SPONSOR_CODE_PREFIX`.
+- **`league.scan.find_tokens` is unchanged**: `AFIL-` is NOT surfaced from free text, so a
+  sponsor code is read only from the one field a newcomer pastes it into.
+
 ## 0.1.19 — `league`: the machine and student-file certificates, and the pair seal
 
 ### Added

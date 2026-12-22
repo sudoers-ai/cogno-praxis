@@ -13,7 +13,8 @@ parsing — no database, no network, no model, no registered tool, no stored sta
   rules, and the catalogue's yield.
 * :mod:`cogno_praxis.league.grade` — the work grade and the final grade, with a weight config.
 * :mod:`cogno_praxis.league.scan` — finding a token in a raw message and reading an A–D answer.
-* :mod:`cogno_praxis.league.sponsor` — the sponsor-chain rules and the gates they open.
+* :mod:`cogno_praxis.league.sponsor` — the sponsor-chain rules and the gates they open, and the
+  short ``AFIL-`` sponsor code a member hands a newcomer.
 * :mod:`cogno_praxis.league.registry` — the public-registry rules, the minor bands and exit states.
 * :mod:`cogno_praxis.league.promotion` — the title-promotion rules: the per-title requirement, the
   sponsor ceiling and the one verdict that grants a title.
@@ -147,11 +148,14 @@ from cogno_praxis.league.promotion import (
 )
 from cogno_praxis.league.sponsor import (
     MAX_SPONSOR_HOPS,
+    SPONSOR_CODE_PREFIX,
     ChainVerdict,
     SponsorLink,
     SponsorWrite,
     chain_verdict,
     hero_allowed,
+    make_sponsor_code,
+    read_sponsor_code,
     second_level_allowed,
     sponsor_write,
 )
@@ -204,8 +208,9 @@ __all__ = [
     "MAX_TITLE", "TEAM_OPENS_FROM", "ORIGIN_MEMBER", "ORIGIN_TEAM", "TitleRule",
     "rules_from_mapping", "Progress", "Missing", "requirements_missing", "within_sponsor_cap",
     "PromotionVerdict", "promotion_verdict",
-    "MAX_SPONSOR_HOPS", "ChainVerdict", "SponsorLink", "SponsorWrite", "chain_verdict",
-    "hero_allowed", "second_level_allowed", "sponsor_write",
+    "MAX_SPONSOR_HOPS", "SPONSOR_CODE_PREFIX", "ChainVerdict", "SponsorLink", "SponsorWrite",
+    "chain_verdict", "hero_allowed", "make_sponsor_code", "read_sponsor_code",
+    "second_level_allowed", "sponsor_write",
     "ADULT_BANDS", "MINOR_BANDS", "STATUS_HERO", "STATUS_STUDENT", "EXIT_RETIRED", "EXIT_MISSING",
     "EXIT_MEMORIAL", "EXIT_STATES", "HeroRecord", "RegistryEntry", "hero_seal", "listing_allowed",
     "is_minor_band", "exit_state", "registry_entries",

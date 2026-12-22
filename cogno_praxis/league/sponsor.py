@@ -14,6 +14,9 @@ holds, and the root, and gets back a verdict from a closed list.
   band that is allowed a room — are combined.
 * :func:`hero_allowed` is the one place the two facts that turn a member into a Hero — a valid,
   confirmed chain and a title at or above a floor — are combined.
+* :func:`make_sponsor_code` and :func:`read_sponsor_code` mint and read the short ``AFIL-``
+  sponsor code a member hands a newcomer to name them as its sponsor in the sign-up form; the
+  code names no one and carries no check digit — existence and single use are the host's record.
 
 A hero is this library's one-way token for an e-mail (:func:`cogno_praxis.league.keys.hero_code`
 writes it, :func:`cogno_praxis.league.keys.read_hero_code` reads it); it is a plain integer here,
@@ -23,11 +26,15 @@ never a name or an address. The map is the caller's, read-only; this module stor
 from __future__ import annotations
 
 import enum
+import re
 from dataclasses import dataclass
 from typing import Mapping, Protocol
 
+from cogno_praxis.league.keys import _ALPHABET, LeagueKeyError, Reason
+
 __all__ = [
     "MAX_SPONSOR_HOPS",
+    "SPONSOR_CODE_PREFIX",
     "SponsorLink",
     "ChainVerdict",
     "SponsorWrite",
@@ -35,6 +42,8 @@ __all__ = [
     "sponsor_write",
     "second_level_allowed",
     "hero_allowed",
+    "make_sponsor_code",
+    "read_sponsor_code",
 ]
 
 # The ceiling on how many sponsor edges a chain may cross before it is refused as too deep. It
@@ -195,3 +204,73 @@ def hero_allowed(verdict: ChainVerdict, title: int, *, min_title: int = 1) -> bo
     if isinstance(title, bool) or not isinstance(title, int):
         return False
     return title >= min_title
+
+
+# --------------------------------------------------------------------- sponsor code
+# A member who already belongs invites one other person by handing them a short code the newcomer
+# types into the sign-up form's sponsor field. The code names no one: it is a 40-bit number the
+# host minted and keeps a record of — whether a code exists, is still open, and is spent once, is
+# the host's table, never this module's. Here it is only packed to text and read back.
+#
+# The written form is ``AFIL-XXXX-XXXX``: the ``AFIL-`` prefix, then eight Crockford-base32
+# symbols (:data:`cogno_praxis.league.keys._ALPHABET`, no I/L/O/U) in two groups of four. Eight
+# symbols carry exactly 40 bits, so the number round-trips with no padding and there is NO check
+# digit — the code is a lookup key, and the host's record is what tells a real code from a forged
+# one. ``cogno_praxis.league.scan.find_tokens`` deliberately does NOT surface ``AFIL-`` from free
+# text: a sponsor code is read only from the one field a newcomer pastes it into.
+SPONSOR_CODE_PREFIX = "AFIL"
+_SPONSOR_BITS = 40
+_SPONSOR_SYMBOLS = _SPONSOR_BITS // 5  # 8 base32 symbols cover 40 bits exactly
+_SPONSOR_MAX = 1 << _SPONSOR_BITS
+
+# A reader's eye and some keyboards confuse I/L with 1 and O with 0; Crockford base32 omits
+# I/L/O/U, so those look-alikes are folded to the digit they resemble when a code is READ. U has
+# no digit to fold to and stays U, which the canonical form then refuses.
+_SPONSOR_LOOKALIKES = str.maketrans("ILO", "110")
+# The one authority on a valid written code. The character class is the alphabet minus I/L/O/U.
+_SPONSOR_CANON_RE = re.compile(r"^AFIL-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}$")
+
+
+def make_sponsor_code(v40: int) -> str:
+    """Pack a 40-bit number into the written sponsor code ``AFIL-XXXX-XXXX``.
+
+    ``v40`` is the host's minted number, ``0 <= v40 < 2**40``; a value outside that range (or a
+    ``bool``, or a non-integer) is a caller bug and raises :class:`ValueError`, not a league
+    refusal. The result is always in canonical form and always readable by
+    :func:`read_sponsor_code`."""
+    if isinstance(v40, bool) or not isinstance(v40, int):
+        raise ValueError("sponsor code value must be an int")
+    if not 0 <= v40 < _SPONSOR_MAX:
+        raise ValueError("sponsor code value out of 40-bit range")
+    symbols = "".join(
+        _ALPHABET[(v40 >> shift) & 0x1F]
+        for shift in range(_SPONSOR_BITS - 5, -1, -5)
+    )
+    return f"{SPONSOR_CODE_PREFIX}-{symbols[:4]}-{symbols[4:]}"
+
+
+def read_sponsor_code(text: str) -> str:
+    """Read a sponsor code from what a newcomer typed and return its canonical ``AFIL-XXXX-XXXX``
+    form, or raise :class:`LeagueKeyError`.
+
+    The input is treated as text from a stranger and read leniently: letter case is ignored, the
+    spaces and the middle hyphen are optional, and the I/L/O look-alikes are folded to 1/1/0. The
+    ``AFIL`` prefix is matched BEFORE the look-alikes are folded — the prefix itself holds an I
+    and an L, so folding first would turn ``AFIL`` into ``AF11`` and a genuine prefix could no
+    longer be told from a typo. A text with no ``AFIL`` prefix (an empty one included) is
+    :data:`Reason.NOT_A_CODE`; a body that is not eight symbols is :data:`Reason.BAD_SIZE`; a
+    symbol outside the alphabet (``U``, say) is :data:`Reason.BAD_CHAR`. The returned string names
+    no one and carries no check digit: whether that code exists, is unspent and is this reader's
+    to use is the host's record, never this module's."""
+    if not isinstance(text, str):
+        raise LeagueKeyError(Reason.NOT_A_CODE)
+    compact = re.sub(r"[\s-]+", "", text).upper()
+    if not compact.startswith(SPONSOR_CODE_PREFIX):
+        raise LeagueKeyError(Reason.NOT_A_CODE)
+    body = compact[len(SPONSOR_CODE_PREFIX):].translate(_SPONSOR_LOOKALIKES)
+    if len(body) != _SPONSOR_SYMBOLS:
+        raise LeagueKeyError(Reason.BAD_SIZE)
+    canonical = f"{SPONSOR_CODE_PREFIX}-{body[:4]}-{body[4:]}"
+    if _SPONSOR_CANON_RE.fullmatch(canonical) is None:
+        raise LeagueKeyError(Reason.BAD_CHAR)
+    return canonical
