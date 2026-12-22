@@ -68,8 +68,7 @@ Three things about it are worth knowing before you wire it:
   calendar tool call**, which is what a process serving more than one tenant needs.
   `coordinator/mailer.py` is the SMTP adapter over
   [`cogno-herald`](https://github.com/sudoers-ai/cogno-herald) — an **optional** dependency
-  (not declared as an extra: install it from git, as CI does; PyPI has herald 0.1.0, which
-  predates the CRLF line ends a strict SMTP server needs for a message over about 1 KB). The mailbox
+  (not declared as an extra; install it alongside from PyPI: `pip install cogno-herald`). The mailbox
   is **only ever what THIS tenant declared** (`COGNO_COORDINATOR_SMTP`, or whatever `sender_for`
   answers): nothing declared → **no sender**, and the tool refuses honestly and sends
   **nothing**. It deliberately does **not** fall back to the deployment's `SMTP_*` — a booking
@@ -403,12 +402,8 @@ the bundled SECRETARY persona doing the talking:
 # 1. local models (the download dominates the 15 minutes)
 ollama pull qwen3:8b && ollama pull nomic-embed-text
 
-# 2. the Cogno chain (PyPI soon — from git for now, one command)
-pip install "git+https://github.com/sudoers-ai/cogno-homeo" \
-            "git+https://github.com/sudoers-ai/cogno-synapse" \
-            "git+https://github.com/sudoers-ai/cogno-anima" \
-            "git+https://github.com/sudoers-ai/cogno-soma" \
-            "cogno-mcp[mcp] @ git+https://github.com/sudoers-ai/cogno-mcp"
+# 2. the Cogno chain, from PyPI
+pip install cogno-homeo cogno-synapse cogno-anima cogno-soma "cogno-mcp[mcp]"
 
 # 3. this repo + the demo
 git clone https://github.com/sudoers-ai/cogno-praxis && cd cogno-praxis
