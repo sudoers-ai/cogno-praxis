@@ -13,7 +13,8 @@ parsing — no database, no network, no model, no registered tool, no stored sta
   rules, and the catalogue's yield.
 * :mod:`cogno_praxis.league.grade` — the work grade and the final grade, with a weight config.
 * :mod:`cogno_praxis.league.scan` — finding a token in a raw message and reading an A–D answer.
-* :mod:`cogno_praxis.league.sponsor` — the sponsor-chain rules and the gates they open.
+* :mod:`cogno_praxis.league.sponsor` — the sponsor-chain rules and the gates they open, and the
+  short ``AFIL-`` sponsor code a member hands a newcomer.
 * :mod:`cogno_praxis.league.registry` — the public-registry rules, the minor bands and exit states.
 * :mod:`cogno_praxis.league.promotion` — the title-promotion rules: the per-title requirement, the
   sponsor ceiling and the one verdict that grants a title.
@@ -100,6 +101,7 @@ from cogno_praxis.league.keys import (
     OpeningCode,
     OpeningRef,
     OwnerMatch,
+    PairSeal,
     Reason,
     StatementCode,
     StatementState,
@@ -122,6 +124,7 @@ from cogno_praxis.league.keys import (
     read_badge_code,
     read_certificate,
     read_credit_code,
+    read_pair_seal,
     read_delivery,
     read_hero_code,
     read_opening_code,
@@ -145,11 +148,14 @@ from cogno_praxis.league.promotion import (
 )
 from cogno_praxis.league.sponsor import (
     MAX_SPONSOR_HOPS,
+    SPONSOR_CODE_PREFIX,
     ChainVerdict,
     SponsorLink,
     SponsorWrite,
     chain_verdict,
     hero_allowed,
+    make_sponsor_code,
+    read_sponsor_code,
     second_level_allowed,
     sponsor_write,
 )
@@ -196,14 +202,15 @@ __all__ = [
     "read_statement_code", "steps_checksum",
     "BadgeCode", "BadgeKind", "Certificate", "HERO_DECISION_VALUE", "badge_phrase_checksum",
     "hero_code", "read_hero_code", "make_badge_code", "read_badge_code", "read_certificate",
-    "make_hero_code", "is_hero_code",
+    "make_hero_code", "is_hero_code", "PairSeal", "read_pair_seal",
     "TITLE_DECISION_BASE", "make_title_code", "title_of_code", "is_reserved_decision",
     "make_league_credit_code",
     "MAX_TITLE", "TEAM_OPENS_FROM", "ORIGIN_MEMBER", "ORIGIN_TEAM", "TitleRule",
     "rules_from_mapping", "Progress", "Missing", "requirements_missing", "within_sponsor_cap",
     "PromotionVerdict", "promotion_verdict",
-    "MAX_SPONSOR_HOPS", "ChainVerdict", "SponsorLink", "SponsorWrite", "chain_verdict",
-    "hero_allowed", "second_level_allowed", "sponsor_write",
+    "MAX_SPONSOR_HOPS", "SPONSOR_CODE_PREFIX", "ChainVerdict", "SponsorLink", "SponsorWrite",
+    "chain_verdict", "hero_allowed", "make_sponsor_code", "read_sponsor_code",
+    "second_level_allowed", "sponsor_write",
     "ADULT_BANDS", "MINOR_BANDS", "STATUS_HERO", "STATUS_STUDENT", "EXIT_RETIRED", "EXIT_MISSING",
     "EXIT_MEMORIAL", "EXIT_STATES", "HeroRecord", "RegistryEntry", "hero_seal", "listing_allowed",
     "is_minor_band", "exit_state", "registry_entries",

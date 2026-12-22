@@ -1,5 +1,48 @@
 # Changelog
 
+## 0.1.20 — `league`: the `AFIL-` sponsor code
+
+### Added
+
+- **`make_sponsor_code(v40) -> str`** and **`read_sponsor_code(text) -> str`**
+  (`cogno_praxis/league/sponsor.py`): mint and read the short `AFIL-XXXX-XXXX` sponsor code a
+  member hands a newcomer to name them as its sponsor in the sign-up form. `make_sponsor_code`
+  packs a 40-bit number into eight Crockford-base32 symbols (no `I`/`L`/`O`/`U`), two groups of
+  four after the `AFIL-` prefix; there is NO check digit, because a sponsor code is a lookup key
+  and the host's record is what tells a real one from a forged one. `read_sponsor_code` reads
+  what a newcomer typed leniently — case is ignored, the spaces and the middle hyphen are
+  optional, and the `I`/`L`/`O` look-alikes fold to `1`/`1`/`0` — and returns the canonical form
+  or raises `LeagueKeyError`: `Reason.NOT_A_CODE` when the `AFIL` prefix is absent (an empty
+  input included), `Reason.BAD_SIZE` when the body is not eight symbols, `Reason.BAD_CHAR` on a
+  symbol outside the alphabet. The `AFIL` prefix is matched BEFORE the look-alikes are folded —
+  the prefix itself holds an `I` and an `L`, so folding first would turn `AFIL` into `AF11`. Both
+  are exported from `cogno_praxis.league`, with `SPONSOR_CODE_PREFIX`.
+- **`league.scan.find_tokens` is unchanged**: `AFIL-` is NOT surfaced from free text, so a
+  sponsor code is read only from the one field a newcomer pastes it into.
+
+## 0.1.19 — `league`: the machine and student-file certificates, and the pair seal
+
+### Added
+
+- **`read_pair_seal(text) -> PairSeal`** (`cogno_praxis/league/keys.py`): reads a `DUPLA-` pair
+  seal, a single Crockford-base32 bit-pack that binds a student's certificate to a machine's. It
+  returns the student and the machine (each only as a one-way *hero* token), the discipline token
+  both certificates share, which `CERT-` version the student's half was (1 a finished discipline,
+  2 a title, 4 a student file) and the day the seal was made. A changed or dropped letter is
+  `Reason.CORRUPT`; a seal version this reader does not know, or a student-certificate version
+  outside that set (a newer app's seal), is `Reason.UNKNOWN_VERSION`; a zero student or machine
+  hero is `Reason.CORRUPT`. Like every reader here it treats its input as text from a stranger and
+  returns a refusal rather than raising.
+
+### Changed
+
+- **`read_certificate`** now reads certificate versions 3 and 4 as well as 1 and 2. Versions 1, 3
+  and 4 all carry a discipline in the 20-bit field and differ only in what the certificate
+  attests: version 1 a finished discipline, version 3 a machine, version 4 a student's exercise
+  file. Version 2 is still a title and an age band. Versions 5..7 remain an unknown version.
+- **`league.scan.find_tokens` is unchanged**: certificate versions 3 and 4 and the `DUPLA-` pair
+  seal are NOT surfaced from free text, so only the codes a member pastes on purpose are read.
+
 ## 0.1.18 — `admin`: NEO's voice gains a manner of speaking
 
 ### Changed
