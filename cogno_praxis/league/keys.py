@@ -188,14 +188,20 @@ _MAX_TITLE = 6  # titles run 1..6; title 0 (the entry rank) is reserved and neve
 
 # The certificate token: the hero in clear base32 (6 characters), then a 3-bit version, a 20-bit
 # field, a 14-bit day, the CRC-16 over all of them, and two zero bits that complete the last
-# character. In version 1 the 20-bit field is the discipline token. In version 2 it is a title
-# (5 bits, 0..6), an age band (3 bits, 0..7), and 12 reserved bits that MUST be zero; a non-zero
-# reserved span or a title above the ceiling is rejected like an unknown version. Both versions
-# share the same layout and the same CRC arithmetic.
+# character. In versions 1, 3 and 4 the 20-bit field is the discipline token — they differ only
+# in what the certificate attests: version 1 a finished discipline, version 3 a machine, version
+# 4 a student's exercise file. In version 2 the field is a title (5 bits, 0..6), an age band
+# (3 bits, 0..7), and 12 reserved bits that MUST be zero; a non-zero reserved span or a title
+# above the ceiling is rejected like an unknown version. Versions 5..7 are an unknown version.
+# All versions share the same layout and the same CRC arithmetic.
 _CERT_HERO_CHARS = 6
 _CERT_CHARS = 17
 _CERT_VERSION = 1
 _CERT_VERSION_V2 = 2
+_CERT_VERSION_V3 = 3
+_CERT_VERSION_V4 = 4
+# The versions whose 20-bit field is the discipline token (:func:`discipline_token`).
+_CERT_DISCIPLINE_VERSIONS = (_CERT_VERSION, _CERT_VERSION_V3, _CERT_VERSION_V4)
 _CERT_REST_BITS = 3 + 20 + 14
 _CERT_V2_TITLE_BITS = 5
 _CERT_V2_AGE_BITS = 3
@@ -676,12 +682,14 @@ def is_reserved_decision(code: BadgeCode) -> bool:
 @dataclass(frozen=True)
 class Certificate:
     """A decoded ``CERT-`` token: who, the day the app says the track was closed, and — by
-    version — either the discipline (version 1) or the title and age band (version 2). The
-    checksum only proves the token was not mistyped — anyone can compute it — so a caller must
-    look for its own record of the work before calling it genuine.
+    version — either the discipline (versions 1, 3 and 4) or the title and age band (version 2).
+    The checksum only proves the token was not mistyped — anyone can compute it — so a caller
+    must look for its own record of the work before calling it genuine.
 
-    ``discipline_token`` carries the discipline in version 1 and is ``None`` in version 2;
-    ``title`` and ``age_band`` carry the version-2 fields and are ``None`` in version 1. A caller
+    Versions 1, 3 and 4 all carry a discipline and differ only in what the certificate attests:
+    version 1 a finished discipline, version 3 a machine, version 4 a student's exercise file.
+    ``discipline_token`` carries the discipline in those versions and is ``None`` in version 2;
+    ``title`` and ``age_band`` carry the version-2 fields and are ``None`` in the others. A caller
     branches on ``version`` and reads only the fields that version fills."""
 
     version: int
@@ -734,11 +742,12 @@ def read_certificate(text: str) -> Certificate:
     """Decode a ``CERT-XXXXXX-XXXX-XXXX-XXX`` token. Tolerates lowercase, hyphens, spaces and the
     O/I/L look-alikes. Raises :class:`LeagueKeyError`; no input raises anything else.
 
-    Both versions share the layout and the CRC; they differ only in the 20-bit field. Version 1
-    reads it as the discipline token; version 2 reads it as a title (0..6), an age band (0..7)
-    and 12 reserved bits that must be zero — a non-zero reserved span or a title above the
-    ceiling is an :data:`Reason.UNKNOWN_VERSION`, like any other version this reader does not
-    know."""
+    All versions share the layout and the CRC; they differ only in the 20-bit field. Versions 1,
+    3 and 4 read it as the discipline token (a finished discipline, a machine, a student's
+    exercise file); version 2 reads it as a title (0..6), an age band (0..7) and 12 reserved bits
+    that must be zero — a non-zero reserved span or a title above the ceiling is an
+    :data:`Reason.UNKNOWN_VERSION`, like any other version this reader does not know. Versions
+    5..7 are an unknown version."""
     if not isinstance(text, str):
         raise LeagueKeyError(Reason.NOT_A_CODE)
     if len(text) > _MAX_TOKEN_CHARS:
@@ -763,7 +772,7 @@ def read_certificate(text: str) -> Certificate:
     version = rest >> 34
     field = (rest >> 14) & 0xFFFFF
     closed_on = _day(rest & 0x3FFF)
-    if version == _CERT_VERSION:
+    if version in _CERT_DISCIPLINE_VERSIONS:
         if hero == _CLASS_EMAIL_TOKEN:
             raise LeagueKeyError(Reason.CORRUPT)
         return Certificate(version=version, hero=hero, discipline_token=field, closed_on=closed_on)
@@ -778,6 +787,79 @@ def read_certificate(text: str) -> Certificate:
         return Certificate(version=version, hero=hero, discipline_token=None, closed_on=closed_on,
                            title=title, age_band=age_band)
     raise LeagueKeyError(Reason.UNKNOWN_VERSION)
+
+
+# --------------------------------------------------------------------- pair seal
+# The pair seal (``DUPLA-``) binds a student's certificate to a machine's, so the two together
+# attest a session neither proves alone. It is one fixed-width bit-pack of the kind the mint and
+# the other readers share: a 4-bit version (1), the student's 30-bit hero, the machine's 30-bit
+# hero, the 20-bit discipline token both certificates carry, a 3-bit field that records WHICH
+# ``CERT-`` version the student's half was, and a 14-bit day, then the CRC-16 trailer. The three
+# leftover bits that complete the last base32 character are zero. :func:`read_pair_seal` reads it
+# with the same :func:`_decode_fixed` the ``OS``/``CREDITO``/``EXTRATO`` codes use.
+_PAIR_FIELDS = (
+    ("version", 4),
+    ("student", 30),
+    ("machine", 30),
+    ("discipline_token", 20),
+    ("student_cert_version", 3),
+    ("day", 14),
+)
+_PAIR_VERSION = 1
+# The ``CERT-`` versions the student's half may be: 1 a finished discipline, 2 a title, 4 a
+# student's exercise file — the same numbers :func:`read_certificate` reads. Any other value is a
+# newer app's and is refused like an unknown version.
+_PAIR_STUDENT_CERT_VERSIONS = (_CERT_VERSION, _CERT_VERSION_V2, _CERT_VERSION_V4)
+
+
+@dataclass(frozen=True)
+class PairSeal:
+    """A decoded ``DUPLA-`` pair seal: the student and the machine (each only as a one-way hero
+    token), the discipline both certificates share, which ``CERT-`` version the student's half
+    was (:data:`_PAIR_STUDENT_CERT_VERSIONS`), and the day the app sealed the pair.
+
+    The checksum only proves the seal was not mistyped — anyone can compute it — so a caller must
+    look for its own record of the two members before calling it genuine. ``student`` and
+    ``machine`` are never zero (the class-wide token is not a member)."""
+
+    version: int
+    student: int
+    machine: int
+    discipline_token: int
+    student_cert_version: int
+    sealed_on: dt.date
+
+
+def read_pair_seal(text: str) -> PairSeal:
+    """Decode a ``DUPLA-`` pair seal, verifying the checksum, the version and the student's
+    certificate version. Tolerates lowercase, hyphens, spaces and the O/I/L look-alikes, exactly
+    as the other readers do. Every refusal is a :class:`LeagueKeyError` with a :class:`Reason`;
+    no input raises a bare exception.
+
+    A changed or dropped letter fails the checksum (:data:`Reason.CORRUPT`). A seal version this
+    reader does not know, or a student-certificate version outside
+    :data:`_PAIR_STUDENT_CERT_VERSIONS` (a newer app's seal), is :data:`Reason.UNKNOWN_VERSION`.
+    A zero student or machine hero — which the class-wide token is, never a member — is
+    :data:`Reason.CORRUPT`."""
+    if not isinstance(text, str):
+        raise LeagueKeyError(Reason.NOT_A_CODE)
+    if len(text) > _MAX_TOKEN_CHARS:
+        raise LeagueKeyError(Reason.BAD_SIZE)
+    fields = _decode_fixed("DUPLA", _PAIR_FIELDS, text)
+    if fields["version"] != _PAIR_VERSION:
+        raise LeagueKeyError(Reason.UNKNOWN_VERSION)
+    if fields["student_cert_version"] not in _PAIR_STUDENT_CERT_VERSIONS:
+        raise LeagueKeyError(Reason.UNKNOWN_VERSION)
+    if fields["student"] == _CLASS_EMAIL_TOKEN or fields["machine"] == _CLASS_EMAIL_TOKEN:
+        raise LeagueKeyError(Reason.CORRUPT)
+    return PairSeal(
+        version=fields["version"],
+        student=fields["student"],
+        machine=fields["machine"],
+        discipline_token=fields["discipline_token"],
+        student_cert_version=fields["student_cert_version"],
+        sealed_on=_day(fields["day"]),
+    )
 
 
 # --------------------------------------------------------------------- statement code

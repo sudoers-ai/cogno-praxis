@@ -384,7 +384,7 @@ code is a value the host can branch on.
 
 | Module | What it is |
 |---|---|
-| **`league.keys`** | reads a `LIGA2-` delivery token, a `CERT-` membership certificate and the `OS-`/`CREDITO-` codes the Cogno itself mints — each a short, self-describing Crockford-base32 bit-pack with a CRC-16 trailer, every refusal a `Reason` from a closed list. Ownership is checked by comparing one-way *hero* tokens against a contact's e-mails, so a token carries no name or address |
+| **`league.keys`** | reads a `LIGA2-` delivery token, a `CERT-` membership certificate (a finished discipline, a machine, a student file or a title, by version), a `DUPLA-` pair seal that binds a student's certificate to a machine's, and the `OS-`/`CREDITO-` codes the Cogno itself mints — each a short, self-describing Crockford-base32 bit-pack with a CRC-16 trailer, every refusal a `Reason` from a closed list. Ownership is checked by comparing one-way *hero* tokens against a contact's e-mails, so a token carries no name or address |
 | **`league.scan`** | finds the `OS-`/`LIGA2-`/`CREDITO-`/`CERT-` codes in the raw text of a message (before any model runs) and reads a single `A`/`B`/`C`/`D` answer, nothing looser |
 | **`league.entry`** | pure entry, batching and rate rules over plain integers and timestamps: what a certificate means for a sender, when a room announcement is due and how to compose it, and whether a system-initiated message fits the daily cap and spacing |
 | **`league.coins`** | reproduces the companion app's integer coin formula, so the app's preview and the Cogno's award agree coin for coin; the rate for a level comes from the opening code the Cogno emitted for it |
