@@ -10,6 +10,8 @@ from types import SimpleNamespace
 
 import pytest
 
+from cogno_praxis.league.keys import LeagueKeyError
+from cogno_praxis.league.scan import find_tokens
 from cogno_praxis.league.sponsor import (
     MAX_SPONSOR_HOPS,
     ChainVerdict,
@@ -17,6 +19,8 @@ from cogno_praxis.league.sponsor import (
     SponsorWrite,
     chain_verdict,
     hero_allowed,
+    make_sponsor_code,
+    read_sponsor_code,
     second_level_allowed,
     sponsor_write,
 )
@@ -173,3 +177,61 @@ def test_only_a_valid_chain_makes_a_hero(verdict):
 @pytest.mark.parametrize("title", [True, False, None, "1", 1.0])
 def test_a_title_that_is_not_a_real_int_never_promotes(title):
     assert hero_allowed(ChainVerdict.VALID, title) is False
+
+
+# --------------------------------------------------------------------- the AFIL- sponsor code
+
+class TestSponsorCode:
+    def test_read_folds_case_spaces_and_lookalikes(self):
+        # Lowercase, a stray space for the hyphen, and a trailing O look-alike for 0.
+        assert read_sponsor_code("afil 7k2m 9q1o") == "AFIL-7K2M-9Q10"
+
+    def test_the_middle_hyphen_is_optional(self):
+        assert read_sponsor_code("AFIL7K2M9Q10") == "AFIL-7K2M-9Q10"
+        assert read_sponsor_code("afil-7k2m-9q10") == "AFIL-7K2M-9Q10"
+
+    def test_canonical_form_reads_back_unchanged(self):
+        assert read_sponsor_code("AFIL-7K2M-9Q10") == "AFIL-7K2M-9Q10"
+
+    @pytest.mark.parametrize("v40", [0, 1, 2**40 - 1, 0x0123456789])
+    def test_make_then_read_round_trips_at_the_edges(self, v40):
+        written = make_sponsor_code(v40)
+        assert read_sponsor_code(written) == written
+
+    def test_make_writes_the_canonical_shape(self):
+        assert make_sponsor_code(0) == "AFIL-0000-0000"
+        made = make_sponsor_code(2**40 - 1)
+        assert made == "AFIL-ZZZZ-ZZZZ"
+        assert read_sponsor_code(made) == made
+
+    @pytest.mark.parametrize("v40", [-1, 2**40, 2**64, True, 1.0, "0"])
+    def test_make_refuses_a_value_that_is_not_a_40_bit_int(self, v40):
+        with pytest.raises(ValueError):
+            make_sponsor_code(v40)
+
+    def test_the_prefix_is_checked_before_folding_lookalikes(self):
+        # The trap: folding I/L -> 1 first would turn both "AFIL" and a typo'd "AF1L" into
+        # "AF11". The genuine prefix must pass and the typo must be refused.
+        assert read_sponsor_code("AFIL-7K2M-9Q10") == "AFIL-7K2M-9Q10"
+        with pytest.raises(LeagueKeyError):
+            read_sponsor_code("AF1L-7K2M-9Q10")
+
+    @pytest.mark.parametrize(
+        "text",
+        [
+            "",
+            "   ",
+            "AFIL-7K2M-9Q1U",   # U is not in the Crockford alphabet
+            "AFIL-7K2M-9Q1",    # seven body symbols
+            "AFIL-7K2M-9Q109",  # nine body symbols
+            "LIGA-7K2M-9Q10",   # a different prefix
+            "AF1L-7K2M-9Q10",   # a prefix that is not AFIL
+        ],
+    )
+    def test_a_malformed_code_is_refused(self, text):
+        with pytest.raises(LeagueKeyError):
+            read_sponsor_code(text)
+
+    def test_find_tokens_does_not_surface_an_afil_code(self):
+        # A sponsor code is read only from the sign-up field, never from free chat text.
+        assert find_tokens("here is my code AFIL-7K2M-9Q10 thanks") == ()
