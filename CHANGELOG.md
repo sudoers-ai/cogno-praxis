@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.1.19 — `league`: the machine and student-file certificates, and the pair seal
+
+### Added
+
+- **`read_pair_seal(text) -> PairSeal`** (`cogno_praxis/league/keys.py`): reads a `DUPLA-` pair
+  seal, a single Crockford-base32 bit-pack that binds a student's certificate to a machine's. It
+  returns the student and the machine (each only as a one-way *hero* token), the discipline token
+  both certificates share, which `CERT-` version the student's half was (1 a finished discipline,
+  2 a title, 4 a student file) and the day the seal was made. A changed or dropped letter is
+  `Reason.CORRUPT`; a seal version this reader does not know, or a student-certificate version
+  outside that set (a newer app's seal), is `Reason.UNKNOWN_VERSION`; a zero student or machine
+  hero is `Reason.CORRUPT`. Like every reader here it treats its input as text from a stranger and
+  returns a refusal rather than raising.
+
+### Changed
+
+- **`read_certificate`** now reads certificate versions 3 and 4 as well as 1 and 2. Versions 1, 3
+  and 4 all carry a discipline in the 20-bit field and differ only in what the certificate
+  attests: version 1 a finished discipline, version 3 a machine, version 4 a student's exercise
+  file. Version 2 is still a title and an age band. Versions 5..7 remain an unknown version.
+- **`league.scan.find_tokens` is unchanged**: certificate versions 3 and 4 and the `DUPLA-` pair
+  seal are NOT surfaced from free text, so only the codes a member pastes on purpose are read.
+
 ## 0.1.18 — `admin`: NEO's voice gains a manner of speaking
 
 ### Changed

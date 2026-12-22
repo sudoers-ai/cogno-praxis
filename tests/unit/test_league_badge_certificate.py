@@ -267,7 +267,8 @@ def test_the_scanner_finds_a_version_2_certificate_in_a_sentence():
 def test_hero_zero_with_an_unknown_version_is_unknown_version_not_corrupt():
     # the version is judged before the hero: an unknown version carrying hero zero is
     # UNKNOWN_VERSION, never reported as a corrupt hero of an otherwise unreadable shape.
-    token = _cert_from_field(0, 0, 349, version=3)
+    # Version 5 is still unknown (1, 3 and 4 carry a discipline; 2 a title; 5..7 are unknown).
+    token = _cert_from_field(0, 0, 349, version=5)
     with pytest.raises(LeagueKeyError) as e:
         read_certificate(token)
     assert e.value.reason is Reason.UNKNOWN_VERSION
