@@ -132,8 +132,8 @@ LIMITS_AT_MAIN = "d1e1abdbb376861fe42b923037bf3341927306836c4e181247887b48608b7c
 #: ``admin/*`` slots (NEO), which arrived after it and are pinned at the commit that last changed
 #: them on purpose: NEO's prompt v2 (change requests to the bridge).
 NEIGHBOURS_AT_MAIN = {
-    # The voice.txt of sdr, seller, closer, aftersales and scheduler regenerated deliberately: the
-    # emoji clause left (the host supplies one); no other rule and no contact sentence moved.
+    # The voice.txt of sdr, seller, closer, aftersales, scheduler and admin regenerated deliberately:
+    # the emoji clause left (the host supplies one); no other rule and no contact sentence moved.
     # all four admin slots regenerated deliberately: NEO answers a state summary with one
     # neo_system_summary read instead of the eight separate reads (neo_tenant_logs is named as the
     # audit trail, not an error log); the voice uses the summary's operation words with no internal
@@ -145,7 +145,7 @@ NEIGHBOURS_AT_MAIN = {
     "admin/system.txt": "f6489a99a54039616830c01769d69b061b67d49609f849e8704d46afff21409c",
     # regenerated deliberately: NEO's voice gains its manner of speaking (0.1.18); the other
     # three admin slots are untouched.
-    "admin/voice.txt": "2d6de80b705fa27dfac0c388c172a0a63e3cb8bd07fc04f8e1b80a674033f01d",
+    "admin/voice.txt": "08c9650aabc9a1912d10b8ff42bb26531fd6df3d2690595c777a32ad813f0bc3",
     "bookkeeper/scope.txt": "ed4a8c112f11d2c2bf480c4e8be806f9d1f707e12c1bf638e541e5f17f3ee342",
     # bookkeeper voice regenerated 2026-11-04: pt-BR marks in a Portuguese reply, never rounded
     "bookkeeper/voice.txt": "4360356043abd08b2edc375cf5d288aa0485009fe33c01c71e625e8b7be77f40",
