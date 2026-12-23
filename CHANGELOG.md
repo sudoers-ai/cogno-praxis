@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased — the voice prompts carry no emoji clause
+
+### Changed
+
+- **`prompts/voice.txt` of `sdr`, `seller`, `closer`, `aftersales` and `scheduler`**: the voice
+  prompts no longer carry their own emoji clause; a host that wants one supplies it. In the four
+  sales prompts the clause leaves the style bullet and the rest of the bullet stays; in
+  `scheduler` the bullet was only that clause, so the line is gone. No other rule moved.
+  `tests/unit/test_voice_prompts_leave_emoji_to_the_host.py` pins it.
+
 ## 0.1.20 — `league`: the `AFIL-` sponsor code
 
 ### Added

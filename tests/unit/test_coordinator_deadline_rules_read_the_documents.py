@@ -123,6 +123,8 @@ SYSTEM_NOW = "5085d29f398179ea208eb2b81f28b2a51489004b12e6c7f2f3527f02dcee1e89"
 #: coming from ``token_cost_analytics`` (``test_bookkeeper_ai_cost_comes_from_the_cost_tool``),
 #: which pins their old bytes against ``origin/main`` 45d2ed6.
 NEIGHBOURS_AT_MAIN = {
+    # The voice.txt of closer and scheduler regenerated deliberately: the
+    # emoji clause left (the host supplies one); no other rule and no contact sentence moved.
     # bookkeeper/limits.txt and system.txt: regenerated 2026-11-04, deliberately — AI cost by week
     # and by model, the split by model, the "Not available" answer (request 66a0acf2,
     # test_bookkeeper_ai_cost_by_week_and_model.py).
@@ -143,7 +145,7 @@ NEIGHBOURS_AT_MAIN = {
     "closer/limits.txt": "a77a03ebe45a686c7b6d4df93f1400fa8f7942a8cfd213912aab08505dab69c5",
     "closer/scope.txt": "92c91dc45dbf3e7538b20f697e38ff99e8b3c69ba4f17d3bcb5b1dce746f3714",
     "closer/system.txt": "421c9c52560b9122757b7172f4e7e272a1fe116e3ee08882c3f9b128ed672c98",
-    "closer/voice.txt": "59399234ad61341d54ffa76e4e86fefc3d037b96f67b735300aed9255c9c809d",
+    "closer/voice.txt": "0d3a7bcd2f79093d1446b889bd65101b4fbc0853ecb89167a9121df277d8103e",
     "companies/scope.txt": "c410e899125d712a7e5cbc9880627febca04e497a61059af9650ab236f00c805",
     "coordinator/limits.txt": "693599819f703f755d863a5298caaba2573685fed63091f80690ada60dc7c8d0",
     "coordinator/scope.txt": "7a03422e0991306317e48df84a8fcd796c9eb507e5c7b4e0291fa8c401d7264b",
@@ -160,7 +162,7 @@ NEIGHBOURS_AT_MAIN = {
     # scheduler/voice.txt: regenerated 2026-11-12, deliberately — the voice examples no longer
     # lend the reply a name, a title or a gender («a Dra. Tavorin» → «a profissional») and a rule
     # above them says to take the name only from the tools.
-    "scheduler/voice.txt": "b420762b7ac5f045503299c204ab63420033be450246f35e7a505541170b2d5e",
+    "scheduler/voice.txt": "f4c307a197f20ccacf1b877c2ac16c0d44c158471061dcc12a5e121586358ac9",
 }
 
 
