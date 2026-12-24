@@ -44,6 +44,8 @@ REF = "{contact_reference}"
 #: change must not move one of them. A later, deliberate edit of a template regenerates its
 #: line here AND its pair in ``contact_wording.WORDINGS`` — the sync tests say which.
 AT_MAIN = {
+    # The voice.txt of sdr, seller, closer, aftersales and scheduler regenerated deliberately: the
+    # emoji clause left (the host supplies one); no other rule and no contact sentence moved.
     # regenerated 2026-10-14, deliberately: the CALL convention rewrote its confirmation section
     # (test_the_bookkeeper_calls_the_write.py); the contact's sentence did not move.
     ("bookkeeper", "system"): "39dc42bfe6049b242c61fd8f32e5cc3b58d3a775ca512c5bfdbb3614ac3bdc9a",  # 66a0acf2: week, model, the split, "Not available" (deliberate)
@@ -56,7 +58,7 @@ AT_MAIN = {
     ("closer", "system"): "421c9c52560b9122757b7172f4e7e272a1fe116e3ee08882c3f9b128ed672c98",
     # closer/voice regenerated deliberately: the voicer now points at the company's documents,
     # not the fixed product block; the contact's sentence did not move.
-    ("closer", "voice"): "59399234ad61341d54ffa76e4e86fefc3d037b96f67b735300aed9255c9c809d",
+    ("closer", "voice"): "0d3a7bcd2f79093d1446b889bd65101b4fbc0853ecb89167a9121df277d8103e",
     ("coordinator", "system"): "5085d29f398179ea208eb2b81f28b2a51489004b12e6c7f2f3527f02dcee1e89",
     ("coordinator", "voice"): "21ca2bcf50fc42613687c6cb61f40ec6c0510b6384061a7c22bf8d45308b9ead",
     ("interviewer", "system"): "640c76109c62a142f6304af1b8592b79e1c9808735a3daf067c24f3abc42be27",
@@ -73,7 +75,7 @@ AT_MAIN = {
     # (the `{identity_label}` greetings) changed — they stop before the example's professional —
     # so `contact_wording.WORDINGS` stays in sync (`test_every_today…` is green) and the
     # by-reference proof still holds: reversing the swap reconstructs this file byte for byte.
-    ("scheduler", "voice"): "b420762b7ac5f045503299c204ab63420033be450246f35e7a505541170b2d5e",
+    ("scheduler", "voice"): "f4c307a197f20ccacf1b877c2ac16c0d44c158471061dcc12a5e121586358ac9",
     # the three commercial personas — system.txt and voice.txt regenerated deliberately: the
     # company's rules now govern the HOW (one line in «Seu papel»), the voice carries the closer's
     # onboarding-checklist clause, the handoff has a «when it cannot pass» fallback, and each
@@ -89,12 +91,12 @@ AT_MAIN = {
     # sentence did NOT move, so WORDINGS stays in sync and the by-reference reversal still
     # reconstructs this file byte for byte.
     ("sdr", "system"): "4514914c92e4188002a616b93264280ed3fd66323ad4b2929f26d5a0698aeb6f",
-    ("sdr", "voice"): "8b0ff211c5c7c583ee21939bfb47216048ab51d6b1a6bf4753e882abd62c1d71",
+    ("sdr", "voice"): "25003fa3930f86fb18d4ace4d7c6660f0300f133084fe95d5dbabf7ae5a1dc66",
     # seller/system regenerated again, deliberately: the same handoff fallback no longer promises
     # the team reaches out; it forbids promising an action with no tool that performs it. The
     # contact's greeting sentence did NOT move.
     ("seller", "system"): "1691973b8675480fbf40d44c7ce7cfd6062d3099135b6ed8d9b424df8f17c3fb",
-    ("seller", "voice"): "e1a9ff13f705c3af5c15d7143bb32d695b78fd5b7c870ebfda8c5566b5ce7394",
+    ("seller", "voice"): "bbb4c04ff7b1140d2d490bab6a78a6362d338d50df3c0edf938fae68c56b30b2",
     # aftersales/system regenerated again, deliberately: the same handoff fallback no longer
     # promises the team reaches out (it forbids promising an action with no tool), and the «new
     # opportunity» clause no longer does sale discovery — it offers the seller instead of asking
@@ -112,7 +114,7 @@ AT_MAIN = {
     # WORDINGS stays in sync and the by-reference reversal still reconstructs each file byte for
     # byte.
     ("aftersales", "system"): "16680a9052779e91f6e12a44b0ca8e9913ea7c2bb47968e1a73648e328041eaa",
-    ("aftersales", "voice"): "399b01a96fce3966c10b28f9d1421d3f051a3472c738b8ad63ae81b4e5b55403",
+    ("aftersales", "voice"): "8cb57fa964b5deb0440a89d48d99cf963d59e84e79aa456343afacc9f242b280",
     # the narrator, born in this change: names the contact once, in its opening (system.txt);
     # its voice speaks of «esta comunidade», not the contact. Digest pins the file as shipped.
     ("narrator", "system"): "102f5235e91de11af61532cf6a5d2dccd2bed6168335899091651dc251622c6e",

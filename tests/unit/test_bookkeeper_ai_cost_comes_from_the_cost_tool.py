@@ -132,6 +132,8 @@ LIMITS_AT_MAIN = "d1e1abdbb376861fe42b923037bf3341927306836c4e181247887b48608b7c
 #: ``admin/*`` slots (NEO), which arrived after it and are pinned at the commit that last changed
 #: them on purpose: NEO's prompt v2 (change requests to the bridge).
 NEIGHBOURS_AT_MAIN = {
+    # The voice.txt of sdr, seller, closer, aftersales, scheduler and admin regenerated deliberately:
+    # the emoji clause left (the host supplies one); no other rule and no contact sentence moved.
     # all four admin slots regenerated deliberately: NEO answers a state summary with one
     # neo_system_summary read instead of the eight separate reads (neo_tenant_logs is named as the
     # audit trail, not an error log); the voice uses the summary's operation words with no internal
@@ -143,7 +145,7 @@ NEIGHBOURS_AT_MAIN = {
     "admin/system.txt": "f6489a99a54039616830c01769d69b061b67d49609f849e8704d46afff21409c",
     # regenerated deliberately: NEO's voice gains its manner of speaking (0.1.18); the other
     # three admin slots are untouched.
-    "admin/voice.txt": "2d6de80b705fa27dfac0c388c172a0a63e3cb8bd07fc04f8e1b80a674033f01d",
+    "admin/voice.txt": "08c9650aabc9a1912d10b8ff42bb26531fd6df3d2690595c777a32ad813f0bc3",
     "bookkeeper/scope.txt": "ed4a8c112f11d2c2bf480c4e8be806f9d1f707e12c1bf638e541e5f17f3ee342",
     # bookkeeper voice regenerated 2026-11-04: pt-BR marks in a Portuguese reply, never rounded
     "bookkeeper/voice.txt": "4360356043abd08b2edc375cf5d288aa0485009fe33c01c71e625e8b7be77f40",
@@ -156,7 +158,7 @@ NEIGHBOURS_AT_MAIN = {
     "closer/limits.txt": "a77a03ebe45a686c7b6d4df93f1400fa8f7942a8cfd213912aab08505dab69c5",
     "closer/scope.txt": "92c91dc45dbf3e7538b20f697e38ff99e8b3c69ba4f17d3bcb5b1dce746f3714",
     "closer/system.txt": "421c9c52560b9122757b7172f4e7e272a1fe116e3ee08882c3f9b128ed672c98",
-    "closer/voice.txt": "59399234ad61341d54ffa76e4e86fefc3d037b96f67b735300aed9255c9c809d",
+    "closer/voice.txt": "0d3a7bcd2f79093d1446b889bd65101b4fbc0853ecb89167a9121df277d8103e",
     "companies/scope.txt": "c410e899125d712a7e5cbc9880627febca04e497a61059af9650ab236f00c805",
     "coordinator/limits.txt": "693599819f703f755d863a5298caaba2573685fed63091f80690ada60dc7c8d0",
     "coordinator/scope.txt": "7a03422e0991306317e48df84a8fcd796c9eb507e5c7b4e0291fa8c401d7264b",
@@ -173,7 +175,7 @@ NEIGHBOURS_AT_MAIN = {
     "scheduler/system.txt": "4e00df4ee46cade9c804e2132ba6c74263dc611f19928a5eaf186ed434a92372",
     # scheduler/voice.txt: regenerated 2026-11-12, deliberately — the voice examples no longer
     # lend the reply a name, a title or a gender («a Dra. Tavorin» → «a profissional»).
-    "scheduler/voice.txt": "b420762b7ac5f045503299c204ab63420033be450246f35e7a505541170b2d5e",
+    "scheduler/voice.txt": "f4c307a197f20ccacf1b877c2ac16c0d44c158471061dcc12a5e121586358ac9",
     # the three commercial personas — their slots are neighbours of the bookkeeper change (they
     # did not move it, it did not move them). system.txt and voice.txt of all three were
     # regenerated deliberately in the commercial-prompts change (capability-directed rewrite);
@@ -186,13 +188,13 @@ NEIGHBOURS_AT_MAIN = {
     # performs it (test_sdr_prompts.py).
     "sdr/system.txt": "4514914c92e4188002a616b93264280ed3fd66323ad4b2929f26d5a0698aeb6f",
     "sdr/limits.txt": "c90e7bef43fe80f7ced5a92e8d80eb1753ee79b7af7b6130fc55e10fffc55ebd",
-    "sdr/voice.txt": "8b0ff211c5c7c583ee21939bfb47216048ab51d6b1a6bf4753e882abd62c1d71",
+    "sdr/voice.txt": "25003fa3930f86fb18d4ace4d7c6660f0300f133084fe95d5dbabf7ae5a1dc66",
     "sdr/scope.txt": "59606ef1b8665f94a40663f0dca7b7abec96e0ffe0b35696e3996d0a8551a495",
     # seller/system.txt regenerated again, deliberately: the same handoff fallback no longer
     # promises the team reaches out — it forbids promising an action with no tool that performs it.
     "seller/system.txt": "1691973b8675480fbf40d44c7ce7cfd6062d3099135b6ed8d9b424df8f17c3fb",
     "seller/limits.txt": "80f50734e11c67214e816cde43cd0ad86f83ec78591b2c1d05d62becb59f69af",
-    "seller/voice.txt": "e1a9ff13f705c3af5c15d7143bb32d695b78fd5b7c870ebfda8c5566b5ce7394",
+    "seller/voice.txt": "bbb4c04ff7b1140d2d490bab6a78a6362d338d50df3c0edf938fae68c56b30b2",
     "seller/scope.txt": "4f46f8016911d07af608eaa4be23c315474525443aa44abf977d8c9b7f4713bf",
     # aftersales/system, /limits and /voice regenerated again, deliberately: the satisfaction
     # check's example answers no longer cite a busy-morning workload (the product's own pain); the
@@ -213,7 +215,7 @@ NEIGHBOURS_AT_MAIN = {
     # scope stays byte-for-byte.
     "aftersales/system.txt": "16680a9052779e91f6e12a44b0ca8e9913ea7c2bb47968e1a73648e328041eaa",
     "aftersales/limits.txt": "2378efcf0799ab9cba0f5f61ed68d3f110a5f1477a4cec705f8096c761802e6c",
-    "aftersales/voice.txt": "399b01a96fce3966c10b28f9d1421d3f051a3472c738b8ad63ae81b4e5b55403",
+    "aftersales/voice.txt": "8cb57fa964b5deb0440a89d48d99cf963d59e84e79aa456343afacc9f242b280",
     "aftersales/scope.txt": "dd79da1fd8cd14d32c234f8ed930433d96af8dc073be4d01118bf43bc6e1833d",
     # the narrator persona, born prompts-only — a neighbour of the bookkeeper change, byte-for-byte
     "narrator/system.txt": "102f5235e91de11af61532cf6a5d2dccd2bed6168335899091651dc251622c6e",
