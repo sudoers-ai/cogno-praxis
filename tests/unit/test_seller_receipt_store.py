@@ -88,6 +88,24 @@ async def test_erasing_a_contact_reaches_only_their_rows():
     assert await store.delete_for_identity("tenant-a", "contact-1") == 0
 
 
+@pytest.mark.parametrize("asked, gone", [
+    ("", set()), ("   ", set()), ("\t\n", set()), (None, set()),     # nobody sent no file
+    ("contact-1", {"mine", "spaced"}), (" contact-1 ", {"mine", "spaced"}),
+    ("contact-10", {"longer"}), ("CONTACT-1", set())],
+    ids=["empty", "spaces", "a tab and a line", "none", "the id", "blanks around it", "a longer id",
+         "another case"])
+async def test_erasing_a_contact_takes_their_rows_however_the_id_was_written_and_no_ownerless_one(
+        asked, gone):
+    store, senders = InMemoryOrderReceiptStore(), {"mine": "contact-1", "spaced": "contact-1 ",
+                                                   "longer": "contact-10", "unsigned": "", "blank": "  "}
+    for rid, who in senders.items():
+        await store.put(_receipt(rid, ref=rid, who=who))
+        await store.put(_receipt(rid, ref=rid, who=who, tenant="tenant-b"))
+    assert await store.delete_for_identity("tenant-a", asked) == len(gone)
+    assert {r for r in senders if await store.count_for_order("tenant-a", r)} == set(senders) - gone
+    assert {r for r in senders if await store.count_for_order("tenant-b", r)} == set(senders)
+
+
 async def test_the_sweep_takes_the_closed_and_old_and_leaves_every_open_order():
     store, orders = InMemoryOrderReceiptStore(), InMemoryOrderStore()
     for ref, status, days in [("OLDPAID", "paid", 100), ("OLDGONE", "cancelled", 100),

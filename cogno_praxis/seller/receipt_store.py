@@ -20,6 +20,7 @@ from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from typing import Any, List, Optional, Protocol, runtime_checkable
 
+from cogno_praxis.authorship import recorded_by
 from cogno_praxis.seller.receipts import MAX_RECEIPTS_PER_ORDER, receipt_expired
 
 __all__ = ["InMemoryOrderReceiptStore", "OrderReceipt", "OrderReceiptStore",
@@ -132,11 +133,13 @@ class InMemoryOrderReceiptStore:
         return removed
 
     async def delete_for_identity(self, tenant_id: str, identity_id: str) -> int:
-        """Erase one contact's receipts in one tenant; how many went."""
+        """Erase one contact's receipts in one tenant; how many went. A blank id is nobody's: it
+        erases nothing, never the receipts with no sender. The blanks around an id are not part of
+        it (:func:`cogno_praxis.authorship.recorded_by`)."""
         removed = 0
         for key in list(self._rows.keys()):
             kept = [r for r in self._rows[key]
-                    if not (r.tenant_id == tenant_id and r.identity_id == identity_id)]
+                    if not (r.tenant_id == tenant_id and recorded_by(r.identity_id, identity_id))]
             removed += len(self._rows[key]) - len(kept)
             if kept:
                 self._rows[key] = kept

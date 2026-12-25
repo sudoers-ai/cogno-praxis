@@ -245,6 +245,21 @@ async def test_a_listing_is_the_tenants_newest_first_and_filtered():
     assert await ids(limit=0) == [] and await ids(limit=-3) == []
 
 
+@pytest.mark.parametrize("asked, theirs", [
+    ("", []), ("   ", []), ("\t\n", []),              # nobody is the customer of no order
+    ("contact-1", ["o-2", "o-1"]), (" contact-1 ", ["o-2", "o-1"]), ("contact-10", ["o-3"]),
+    ("CONTACT-1", []), (None, ["o-4", "o-3", "o-2", "o-1", "o-0"])],
+    ids=["empty", "spaces", "a tab and a line", "the id", "blanks around it", "a longer id",
+         "another case", "no filter"])
+async def test_a_listing_by_contact_has_the_orders_of_that_contact_and_none_without_an_owner(
+        asked, theirs):
+    store = InMemoryOrderStore()
+    for i, who in enumerate(["", "contact-1", "contact-1 ", "contact-10", "  "]):
+        await store.create(_order(order_id=f"o-{i}", ref=f"R{i}", identity_id=who,
+                                  created_at=T0 + timedelta(hours=i)))
+    assert [o.order_id for o in await store.list("tenant-a", identity_id=asked)] == theirs
+
+
 async def test_a_listing_nobody_bounded_is_a_hundred():
     store = InMemoryOrderStore()
     for i in range(101):

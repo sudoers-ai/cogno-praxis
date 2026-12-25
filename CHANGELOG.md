@@ -162,6 +162,11 @@ by which a privileged change waits for the administrator's decision. No tool rea
   booking. A call with no role is not scoped by one, so send the role with every call that has it.
   Nothing changes for an oversight role or for a caller with an id. A guest's id follows the rule
   above: `book` records it without the blanks around it, and both stores compare without them.
+- **`seller`: a blank `identity_id` is the customer of no order and the sender of no receipt.**
+  `InMemoryOrderStore.list(identity_id="")` answered the orders with no customer, and
+  `InMemoryOrderReceiptStore.delete_for_identity` erased the receipts with no sender. Both answer
+  nothing now, and both leave the blanks around an id out of the comparison. `identity_id=None` is
+  still "no filter" for `list`. An adapter of your own compares the same way (`recorded_by`).
 - **`docs/HOST_INTEGRATION.md` lists every scheduler door a role scopes, in one table.**
   `cancel_appointment`, `reschedule_appointment`, `confirm_appointment` and `complete_appointment`
   check no owner when they are called with no `role`; the last two were not named. No behaviour

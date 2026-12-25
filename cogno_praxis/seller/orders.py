@@ -31,6 +31,8 @@ from datetime import datetime, timezone
 from decimal import Decimal
 from typing import Any, List, Optional, Protocol, runtime_checkable
 
+from cogno_praxis.authorship import recorded_by
+
 __all__ = [
     "EVENT_KINDS", "ORDER_METHODS", "ORDER_STATUSES", "TRANSITION_FORBIDDEN", "TRANSITION_OK",
     "TRANSITION_REASONS", "TRANSITION_UNKNOWN_KIND", "TRANSITION_UNKNOWN_ORDER",
@@ -184,7 +186,9 @@ class OrderStore(Protocol):
                    identity_id: Optional[str] = None, limit: int = 100) -> "List[Order]":
         """The tenant's orders, most recent first, optionally filtered by ``status`` and/or by
         ``identity_id`` (the contact), so a rule about ONE contact reads that contact's own
-        orders and never the whole tenant's."""
+        orders and never the whole tenant's. ``identity_id=None`` is "no filter"; a BLANK one is
+        nobody's, so it lists nothing, never the orders with no customer. The blanks around an id
+        are not part of it (:func:`cogno_praxis.authorship.recorded_by`)."""
         ...
 
     async def paid_by_customer(self, tenant_id: str, *, since: datetime,
@@ -244,7 +248,7 @@ class InMemoryOrderStore:
                    identity_id: Optional[str] = None, limit: int = 100) -> "List[Order]":
         rows = [o for (t, _oid), o in self._orders.items()
                 if t == tenant_id and (status is None or o.status == status)
-                and (identity_id is None or o.identity_id == identity_id)]
+                and (identity_id is None or recorded_by(o.identity_id, identity_id))]
         rows.sort(key=lambda o: (o.created_at or datetime.min, o.order_id), reverse=True)
         return rows[:max(0, int(limit))]
 

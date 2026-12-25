@@ -376,18 +376,23 @@ variables (`PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD`) — see the README, «Dev
 ### Whose rows a call may touch
 
 Send `identity_id` and `role` with every scheduler call that takes them. The library does not know who
-is calling: a call with no `role` is not scoped by one, and on four of these doors that means **the
-owner is not checked**.
+is calling: a call with no `role` is not scoped by one, and on the four that change an appointment that
+means **the owner is not checked**.
 
 | Door | Whose rows, with a `role` | A blank id | With no `role` |
 | --- | --- | --- | --- |
 | `list_appointments` | a `GUEST` reads the bookings whose `guest_id` is their id, an `EMPLOYEE` the agenda whose `host_id` is, an oversight role all of them | an empty list, unless the role is an oversight one | an id and no filter: the bookings of that guest. A filter (`host_id`, `guest_id`, `with_name`): what the filter names, whoever asks. Neither: the whole scope |
 | `cancel_appointment`, `reschedule_appointment`, `confirm_appointment`, `complete_appointment` | the same rows, and any other is refused | refused, unless the role is an oversight one | **the owner is not checked**: the id of the appointment is enough, whatever `identity_id` says |
 | `purge_identity`, on both scheduler stores | takes no role: the agenda, the bookings and the catalogue entry of that id | removes nothing | call it from your own deletion of a person, never for a visitor |
+| `OrderStore.list(identity_id=…)` | takes no role: the orders of that contact. `None` is no filter, the whole tenant | an empty list | the host decides who may ask |
+| `InMemoryOrderReceiptStore.delete_for_identity` | takes no role: the receipts that contact sent | removes nothing | call it from your own deletion of a person |
 
 A booking made for somebody with no id has no owner either, so only an oversight role and the
 professional read it afterwards. A call with no role is the standalone demo's, not a way to say «a
 visitor»: a visitor you have no id for is a `GUEST` with a blank one.
+
+A persistent store of your own answers a blank id the same way: `cogno_praxis.authorship` has the two
+functions the library compares with, `caller_id` and `recorded_by`.
 
 ## 9. A pure rule package has no server to connect (`league`)
 
