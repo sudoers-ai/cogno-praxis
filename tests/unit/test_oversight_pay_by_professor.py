@@ -456,7 +456,7 @@ def test_a_non_oversight_caller_asking_for_anybody_else_or_everyone_gets_TODAYS_
         assert str(exc.value) == REFUSAL_TODAY
 
 
-@pytest.mark.parametrize("role", ["", "GUEST", "EMPLOYEE", "SUPERVISOR", "ADMIN", "OWNER"])
+@pytest.mark.parametrize("role", ["GUEST", "EMPLOYEE", "SUPERVISOR", "ADMIN", "OWNER"])
 def test_an_EMPTY_professor_is_STILL_the_caller_for_every_role_and_never_everyone(role):
     """The 2026-09-09 defect stays dead: ``""`` is "me". The SUPERVISOR's ``""`` renders turn
     115's block — one person's 12 h — and not the faculty's 72 h. The mutation «"" is everyone

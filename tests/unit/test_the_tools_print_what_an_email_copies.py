@@ -115,7 +115,7 @@ def _call(svc: CoordinatorService, tool: str, args: dict) -> str:
 
 
 def _own_pay(svc: CoordinatorService, month: str = "2026-09") -> str:
-    return render_pay_block(svc.estimate_professor_pay(identity_label=PROF, period=month))
+    return render_pay_block(svc.estimate_professor_pay(role="EMPLOYEE", identity_label=PROF, period=month))
 
 
 # ── the corpus and its digests ─────────────────────────────────────────────────────────────
@@ -203,7 +203,7 @@ def test_a_sheet_with_no_hour_lists_exactly_what_it_always_listed():
 def test_removing_the_two_additions_gives_the_parent_block_byte_for_byte():
     parts, states = [], set()
     for _label, svc in _corpus():
-        est = svc.estimate_professor_pay(identity_label=PROF, period="2026-09")
+        est = svc.estimate_professor_pay(role="EMPLOYEE", identity_label=PROF, period="2026-09")
         states.add(est.bonus_state if est.tiers else "no_bands")
         parts += [_without_the_additions(b) for b in _blocks(svc)]
     # Control: the corpus reaches every bonus world and the one with no band at all.

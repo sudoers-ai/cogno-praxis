@@ -144,6 +144,12 @@ _NO_IDENTITY = ("This turn carries no identified professor, so there is nobody f
                 "to be about. This is an access rule working as intended, not a failure — say "
                 "that the caller could not be identified.")
 
+#: The refusal the estimate of one's own pay gives a call that carries no role. It used to be read as
+#: a professor's; a host that lost the role has not said whose limits apply.
+_NO_ROLE = ("This turn does not say what role the caller has, so there is no telling whose pay they may "
+            "see. This is an access rule working as intended, not a failure — say that the caller could "
+            "not be identified.")
+
 #: The refusal of a professor's OWN calendar when the professors tab holds more than one mailbox under
 #: their name: one of them may be a namesake's, so it shows none and says only that there are several.
 _OWN_MAILBOXES = ("The professors tab has more than one e-mail address under your name, so this cannot "
@@ -2604,7 +2610,8 @@ class CoordinatorService:
         like any other name and, for an oversight role, redirected — this method returns ONE
         person's estimate and a sum of several is a different type on purpose. Naming
         YOURSELF is the first door (same person, same block). An unauthenticated caller (no
-        ``identity_label``) raises, because with nobody named "their own" has no referent.
+        ``identity_label``) raises, because with nobody named "their own" has no referent; so does
+        a call with no ``role``.
 
         **Every estimate says WHOSE it is** (:attr:`PayEstimate.professor` → the block's
         second line, ``Professor: <name>``): the caller's own label on the first door, the
@@ -2652,9 +2659,10 @@ class CoordinatorService:
                                       professor=group.canonical, ibope_label=group.canonical,
                                       variants=group.variants, maybe_same=group.maybe_same,
                                       report=report, universe=universe)
+        if not role.strip():
+            raise CoordinatorAccessError(_NO_ROLE)
         rate, hours_per_class = self._pay_config()
-        rows, universe = self._own_pay_rows(me, role=role, period=period, turma=turma,
-                                            report=report)
+        rows, universe = self._own_pay_rows(me, period=period, turma=turma, report=report)
         # ``professor=me`` on the RESULT too — the ownership rule («um valor sem dono é tão perigoso como um valor sem
         # leitura»). Turns
         # 111/112 handed a SUPERVISOR his own block under a header that did not say whose it
@@ -2701,7 +2709,7 @@ class CoordinatorService:
                         maybe_same=(*group.maybe_same, *left))
         return rows, group, tuple(e.professor for e in everything)
 
-    def _own_pay_rows(self, me: str, *, role: str, period: str, turma: str,
+    def _own_pay_rows(self, me: str, *, period: str, turma: str,
                       report: Optional[ReadReport]
                       ) -> "tuple[list[ClassEntry], tuple[str, ...]]":
         """The rows the CALLER is paid for in ``period`` — the first door's read.
@@ -2722,19 +2730,21 @@ class CoordinatorService:
         # empty argument handed an oversight role in BULK what the guard above refused by NAME,
         # and labelled the sum as the caller's OWN pay. Measured on a seeded sheet before the
         # fix: EMPLOYEE 12 h/R$ 1.440,00 (hers), SUPERVISOR 16 h/R$ 1.920,00 — the extra 4 h
-        # being another professor's class. So the caller's own name is passed EXPLICITLY and the
-        # same filter does the rest: for a non-oversight role this is byte-for-byte the path
-        # that already ran (``_visible`` sets ``target = identity_label``, and ``me`` IS
-        # ``identity_label``), and for an oversight role it narrows instead of widening. The
-        # faculty-wide answer an oversight role may now ask for is a DIFFERENT door
-        # (:data:`ALL_PROFESSORS`), one block per professor, never this path widened.
+        # being another professor's class. So the caller's own name is passed EXPLICITLY.
+        #
+        # ``role=""``, whatever the caller's: the coordination's reach is over OTHER people, and
+        # ``_visible`` reads its ``professor`` as part of a name, so a coordinator registered as «Ana»
+        # was paid the classes of «Mariana». Whose own classes these are is one question for every
+        # role, and :func:`_own_spellings` answers it, whole words only. The faculty-wide answer an
+        # oversight role may ask for is a DIFFERENT door (:data:`ALL_PROFESSORS`), one block per
+        # professor, never this path widened. The role itself was checked by the caller of this one.
         #
         # Written out rather than delegated to ``get_professor_schedule`` — the same three calls
         # it makes, in the same order — for ONE reason: the survey lookup needs the schedule's
         # whole cast (``universe``, see :meth:`_ibope_result`), and the listing does not return
         # it. One read of the grid, as on the oversight door above.
         everything = self.aggregate(report=report)
-        entries, err = self._visible(everything, professor=me, role=role, identity_label=me,
+        entries, err = self._visible(everything, professor=me, role="", identity_label=me,
                                      report=report)
         if err:
             raise CoordinatorAccessError(err)

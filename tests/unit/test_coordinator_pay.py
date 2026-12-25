@@ -134,7 +134,7 @@ def _svc(rules: str = _BASE_RULES + _PAY_RULES, *, hours: bool = True,
 
 # ── twin 1: rules present + classes in the period → classes × HOURS_PER_CLASS × rate ─────
 def test_the_estimate_is_classes_times_HOURS_PER_CLASS_times_the_rate_grouped_by_turma_and_month():
-    est = _svc().estimate_professor_pay(identity_label=ME)
+    est = _svc().estimate_professor_pay(role="EMPLOYEE", identity_label=ME)
 
     # AA_01 September: 2 classes; AA_01 October: 1; BB_02 September: 1 — 4 h each, by the rules
     assert [(g.turma, g.month) for g in est.groups] == [
@@ -159,7 +159,7 @@ def test_the_owners_numbers_two_september_classes_at_four_hours_and_120_are_960(
     """The sentence the semantics were fixed by, 2026-09-22: "cada linha na planilha equivale a
     4 horas". Two September classes in one class group × 4 h × R$ 120,00 = R$ 960,00 — with no
     IBOPE result, that is the "Sem bônus" hypothesis and the base."""
-    est = _svc().estimate_professor_pay(identity_label=ME, period="2026-09", turma="AA_01")
+    est = _svc().estimate_professor_pay(role="EMPLOYEE", identity_label=ME, period="2026-09", turma="AA_01")
     assert [(g.turma, g.month) for g in est.groups] == [("Turma AA_01", "09/2026")]
     assert est.hours == pytest.approx(8)
     assert est.base == pytest.approx(960.0)
@@ -174,7 +174,7 @@ def test_the_owners_numbers_with_an_IBOPE_result_add_the_band_per_hour(pct, per_
     """85% → +R$ 30,00/h over 8 h → R$ 1.200,00; 92% → +R$ 40,00/h → R$ 1.280,00."""
     rules = _BASE_RULES + _PAY_RULES + 'TAB_IBOPE: "Resultados IBOPE"\nCOLUMN_IBOPE: "Resultado"\n'
     svc = _svc(rules, ibope=[["Professor", "Resultado"], [ME, pct]])
-    est = svc.estimate_professor_pay(identity_label=ME, period="2026-09", turma="AA_01")
+    est = svc.estimate_professor_pay(role="EMPLOYEE", identity_label=ME, period="2026-09", turma="AA_01")
     assert est.matched_tier is not None and est.matched_tier.per_hour == per_hour
     assert est.hypotheses == ()
     block = render_pay_block(est)
@@ -186,7 +186,7 @@ def test_the_workload_is_NEVER_multiplied_by_the_classes_and_the_old_3840_is_gon
     multiplied by the 2 September classes: 32 h · R$ 3.840,00, where the tenant's rule pays
     R$ 960,00. The workload survives as CONTEXT — under its own header, AFTER everything the
     period is about, pricing the whole discipline — and is a factor of nothing."""
-    est = _svc().estimate_professor_pay(identity_label=ME, period="2026-09", turma="AA_01")
+    est = _svc().estimate_professor_pay(role="EMPLOYEE", identity_label=ME, period="2026-09", turma="AA_01")
     line = est.groups[0].lines[0]
     assert (line.classes, line.workload, line.hours_total) == (2, 16.0, 8.0)
     block = render_pay_block(est)
@@ -202,7 +202,7 @@ def test_COLUMN_HOURS_is_optional_and_without_it_no_workload_is_said_or_sniffed(
     header is looked for on the sheet, because a column that "seems like" hours is the guess
     this config refuses to make."""
     rules = _BASE_RULES + "HOURS_PER_CLASS: 4\nPAY_RATE_PER_HOUR: 120,00\n"
-    est = _svc(rules).estimate_professor_pay(identity_label=ME, period="2026-09", turma="AA_01")
+    est = _svc(rules).estimate_professor_pay(role="EMPLOYEE", identity_label=ME, period="2026-09", turma="AA_01")
     assert est.base == pytest.approx(960.0)
     assert est.workload_read is False and est.workload_missing == ()
     assert all(ln.workload is None for g in est.groups for ln in g.lines)
@@ -224,16 +224,16 @@ def test_a_COLUMN_HOURS_declared_but_ABSENT_from_the_sheet_is_ignored_without_er
     present = _svc()                                          # "Total de Horas" IS on the sheet
     assert absent.cfg.column_hours == "Horas por aula" and not_declared.cfg.column_hours == ""
 
-    est = absent.estimate_professor_pay(identity_label=ME)
+    est = absent.estimate_professor_pay(role="EMPLOYEE", identity_label=ME)
     assert est.workload_read is False and est.workload_missing == ()
     assert est.hours == pytest.approx(16) and est.base == pytest.approx(1920.0)
     assert [h.per_hour for h in est.hypotheses] == [0.0, 30.0, 40.0]   # the bonus half intact
     assert render_pay_block(est) == render_pay_block(
-        not_declared.estimate_professor_pay(identity_label=ME))
+        not_declared.estimate_professor_pay(role="EMPLOYEE", identity_label=ME))
     assert WORKLOAD_HEADER not in render_pay_block(est)
-    assert WORKLOAD_HEADER in render_pay_block(present.estimate_professor_pay(identity_label=ME))
+    assert WORKLOAD_HEADER in render_pay_block(present.estimate_professor_pay(role="EMPLOYEE", identity_label=ME))
     # …and at the layer the model reads: a complete block, nothing refused, nothing partial
-    out = build_server(absent)._tool_manager._tools["estimate_professor_pay"].fn(identity_label=ME)
+    out = build_server(absent)._tool_manager._tools["estimate_professor_pay"].fn(role="EMPLOYEE", identity_label=ME)
     assert "R$ 960,00" in out and "*Base*" in out
     assert "NOT CONFIGURED" not in out and "PARTIAL RESULT" not in out and "ERROR" not in out
 
@@ -258,7 +258,7 @@ def test_the_estimate_reads_the_WHOLE_month_given_classes_included():
     as «1 aula» — the two classes already taught were cut as "past", because the estimate
     inherited the LISTING's from-today-onward default. Pay is the month, given and to give:
     2 past + 1 future = 3 × 4 h × R$ 120,00 = R$ 1.440,00."""
-    est = _svc_mid_month().estimate_professor_pay(identity_label=ME, period="2026-09")
+    est = _svc_mid_month().estimate_professor_pay(role="EMPLOYEE", identity_label=ME, period="2026-09")
     assert [(g.turma, g.month) for g in est.groups] == [("Turma AA_01", "09/2026")]
     assert [(ln.subject, ln.classes) for ln in est.groups[0].lines] == [("Bancos NoSQL", 3)]
     assert est.hours == pytest.approx(12) and est.base == pytest.approx(1440.0)
@@ -275,7 +275,7 @@ def test_an_EMPTY_period_is_the_current_month_in_full_plus_what_comes_and_no_ear
     drag in. August is the control: one class there, and it must stay out."""
     svc = _svc_mid_month()
     svc.store.put(BB, "Secretaria", [_SCHEDULE_BB[0], ["20/08/2026", "Qui", ME, "Bancos NoSQL", "Sala Azul"]])
-    est = svc.estimate_professor_pay(identity_label=ME, period="")
+    est = svc.estimate_professor_pay(role="EMPLOYEE", identity_label=ME, period="")
     assert [(g.turma, g.month) for g in est.groups] == [("Turma AA_01", "09/2026"), ("Turma AA_01", "10/2026")]
     assert est.groups[0].lines[0].classes == 3           # 03/09 and 08/09 are in, 20/08 is not
     assert est.hours == pytest.approx(12 + 4)
@@ -290,7 +290,7 @@ def test_the_LIST_read_keeps_hiding_past_classes_only_the_estimate_reads_the_mon
     listed = svc.get_professor_schedule(identity_label=ME, month="2026-09", report=report)
     assert [e.when.day for e in listed if e.when] == [24]
     assert report.hidden_past == 2
-    assert svc.estimate_professor_pay(identity_label=ME, period="2026-09").groups[0].lines[0].classes == 3
+    assert svc.estimate_professor_pay(role="EMPLOYEE", identity_label=ME, period="2026-09").groups[0].lines[0].classes == 3
 
 
 def test_HOURS_PER_CLASS_reads_the_same_grammar_as_every_other_numeric_key():
@@ -311,7 +311,7 @@ def test_the_same_discipline_may_carry_a_DIFFERENT_workload_in_different_class_g
     """The workload is read per SPREADSHEET, and the tenant's own course lists prove why: the
     same discipline is 16h in one MBA and 8h in another. Keying the map globally would let
     whichever group was read first describe the other one."""
-    est = _svc().estimate_professor_pay(identity_label=ME)
+    est = _svc().estimate_professor_pay(role="EMPLOYEE", identity_label=ME)
     by_key = {(g.turma, g.month): g for g in est.groups}
     assert by_key[("Turma AA_01", "09/2026")].lines[0].workload == 16
     assert by_key[("Turma BB_02", "09/2026")].lines[0].workload == 8
@@ -327,7 +327,7 @@ def test_the_estimate_is_not_cut_by_the_listing_horizon():
     calendar export's own "quietly exported 3 of 6" defect said about money, where the reader
     has no way to notice the shortfall. The export opts out for that reason; so does this."""
     from cogno_praxis.coordinator.service import DEFAULT_HORIZON_DAYS
-    est = _svc().estimate_professor_pay(identity_label=ME)      # today = 01/09/2026
+    est = _svc().estimate_professor_pay(role="EMPLOYEE", identity_label=ME)      # today = 01/09/2026
     months = {g.month for g in est.groups}
     assert "10/2026" in months, (
         f"October is {DEFAULT_HORIZON_DAYS}+ days out and belongs in the estimate")
@@ -336,7 +336,7 @@ def test_the_estimate_is_not_cut_by_the_listing_horizon():
 
 def test_a_NAMED_period_still_narrows_the_estimate():
     """The twin: opting out of the default window is not opting out of filtering."""
-    est = _svc().estimate_professor_pay(identity_label=ME, period="2026-10")
+    est = _svc().estimate_professor_pay(role="EMPLOYEE", identity_label=ME, period="2026-10")
     assert [(g.turma, g.month) for g in est.groups] == [("Turma AA_01", "10/2026")]
     assert est.hours == pytest.approx(4)
 
@@ -348,7 +348,7 @@ def test_a_discipline_whose_workload_the_sheet_does_not_carry_is_NAMED_never_zer
     svc = _svc()
     svc.store.put(AA, "Informacoes Adicionais",
                   [_HOURS_AA[0], _HOURS_AA[1]])       # Estatistica Aplicada dropped
-    est = svc.estimate_professor_pay(identity_label=ME)
+    est = svc.estimate_professor_pay(role="EMPLOYEE", identity_label=ME)
     assert est.workload_missing == ("Estatistica Aplicada",)
     assert est.hours == pytest.approx(16)             # its October class is still 4 h, not 0
     block = render_pay_block(est)
@@ -360,7 +360,7 @@ def test_a_discipline_whose_workload_the_sheet_does_not_carry_is_NAMED_never_zer
 
 # ── twin 2: IBOPE absent → the hypotheses AND the sentence ───────────────────────────
 def test_an_absent_IBOPE_result_yields_every_declared_hypothesis_and_chooses_none():
-    est = _svc().estimate_professor_pay(identity_label=ME)
+    est = _svc().estimate_professor_pay(role="EMPLOYEE", identity_label=ME)
     assert est.ibope_found is False
     assert est.ibope_pct is None
 
@@ -386,7 +386,7 @@ def test_the_rendered_block_carries_EVERY_hypothesis_the_estimate_holds():
     block with a plausible number in it, and nobody reading the reply could tell. This walks the
     estimate's own list and demands each one, so removing an entry from the rendering is red.
     """
-    est = _svc().estimate_professor_pay(identity_label=ME)
+    est = _svc().estimate_professor_pay(role="EMPLOYEE", identity_label=ME)
     block = render_pay_block(est)
     assert est.hypotheses, "the fixture declares two bands; with none there is nothing to pin"
     for h in est.hypotheses:
@@ -397,7 +397,7 @@ def test_two_IBOPE_rows_that_DISAGREE_are_read_as_not_found_rather_than_arbitrat
     """Picking one of two results is an invented bonus wearing a real number."""
     rules = _BASE_RULES + _PAY_RULES + 'TAB_IBOPE: "Resultados IBOPE"\nCOLUMN_IBOPE: "Resultado"\n'
     svc = _svc(rules, ibope=[["Professor", "Resultado"], [ME, "85"], [ME, "92"]])
-    est = svc.estimate_professor_pay(identity_label=ME)
+    est = svc.estimate_professor_pay(role="EMPLOYEE", identity_label=ME)
     assert est.ibope_found is False
     assert len(est.hypotheses) == 3
 
@@ -405,7 +405,7 @@ def test_two_IBOPE_rows_that_DISAGREE_are_read_as_not_found_rather_than_arbitrat
 def test_an_IBOPE_result_that_WAS_found_applies_its_band_and_offers_no_hypothesis():
     rules = _BASE_RULES + _PAY_RULES + 'TAB_IBOPE: "Resultados IBOPE"\nCOLUMN_IBOPE: "Resultado"\n'
     svc = _svc(rules, ibope=[["Professor", "Resultado"], [ME, "92%"], [OTHER, "10"]])
-    est = svc.estimate_professor_pay(identity_label=ME)
+    est = svc.estimate_professor_pay(role="EMPLOYEE", identity_label=ME)
     assert est.ibope_found is True and est.ibope_pct == 92.0
     assert est.matched_tier is not None and est.matched_tier.per_hour == 40.0
     assert est.hypotheses == ()
@@ -422,7 +422,7 @@ def test_a_result_BELOW_every_declared_band_is_ZERO_and_the_zero_is_SAID():
     it is. It offers no hypothesis, because nothing here is open."""
     rules = _BASE_RULES + _PAY_RULES + 'TAB_IBOPE: "Resultados IBOPE"\nCOLUMN_IBOPE: "Resultado"\n'
     svc = _svc(rules, ibope=[["Professor", "Resultado"], [ME, "70"]])
-    est = svc.estimate_professor_pay(identity_label=ME)
+    est = svc.estimate_professor_pay(role="EMPLOYEE", identity_label=ME)
     assert est.ibope_found is True and est.matched_tier is None
     assert est.bonus_state == "below"
     assert est.hypotheses == ()
@@ -442,7 +442,7 @@ def test_a_result_IN_A_GAP_between_declared_bands_is_UNDETERMINED_and_never_zero
     two neighbours — choosing neither."""
     rules = _BASE_RULES + _PAY_RULES + 'TAB_IBOPE: "Resultados IBOPE"\nCOLUMN_IBOPE: "Resultado"\n'
     svc = _svc(rules, ibope=[["Professor", "Resultado"], [ME, "89,5"]])
-    est = svc.estimate_professor_pay(identity_label=ME)
+    est = svc.estimate_professor_pay(role="EMPLOYEE", identity_label=ME)
     assert est.ibope_found is True and est.matched_tier is None
     assert est.bonus_state == "gap", "a gap must not be read as 'below the lowest band'"
 
@@ -464,9 +464,9 @@ def test_the_two_worlds_that_look_alike_from_inside_matched_tier_are_told_APART(
     the rules are perfectly clear. The state is what separates them."""
     rules = _BASE_RULES + _PAY_RULES + 'TAB_IBOPE: "Resultados IBOPE"\nCOLUMN_IBOPE: "Resultado"\n'
     below = _svc(rules, ibope=[["Professor", "Resultado"], [ME, "70"]]) \
-        .estimate_professor_pay(identity_label=ME)
+        .estimate_professor_pay(role="EMPLOYEE", identity_label=ME)
     gap = _svc(rules, ibope=[["Professor", "Resultado"], [ME, "89,5"]]) \
-        .estimate_professor_pay(identity_label=ME)
+        .estimate_professor_pay(role="EMPLOYEE", identity_label=ME)
     assert below.matched_tier is gap.matched_tier is None
     assert (below.bonus_state, gap.bonus_state) == ("below", "gap")
     assert below.hypotheses == () and gap.hypotheses != ()
@@ -480,13 +480,13 @@ def test_the_response_rate_CONDITION_is_stated_and_never_assumed_met():
     rules = (_BASE_RULES + _PAY_RULES + 'TAB_IBOPE: "Resultados IBOPE"\n'
              'COLUMN_IBOPE: "Resultado"\nIBOPE_MIN_RESPONSE_PCT: 30\n')
     svc = _svc(rules, ibope=[["Professor", "Resultado"], [ME, "92"]])
-    est = svc.estimate_professor_pay(identity_label=ME)
+    est = svc.estimate_professor_pay(role="EMPLOYEE", identity_label=ME)
     assert est.ibope_min_response_pct == 30.0
     block = render_pay_block(est)
     assert "pelo menos 30% da turma" in block
     assert "Este sistema não lê essa taxa" in block
     # and a tenant who declares no threshold gets no sentence about one
-    plain = _svc(_BASE_RULES + _PAY_RULES).estimate_professor_pay(identity_label=ME)
+    plain = _svc(_BASE_RULES + _PAY_RULES).estimate_professor_pay(role="EMPLOYEE", identity_label=ME)
     assert plain.ibope_min_response_pct is None
     assert "da turma" not in render_pay_block(plain)
 
@@ -504,7 +504,7 @@ def test_a_free_slot_is_not_a_class_and_earns_nothing():
     paying for a lesson nobody gave."""
     svc = _svc()
     svc.store.put(BB, "Secretaria", _SCHEDULE_BB + [["26/09/2026", "Sab", ME, "Livre", "Sala Azul"]])
-    est = svc.estimate_professor_pay(identity_label=ME)
+    est = svc.estimate_professor_pay(role="EMPLOYEE", identity_label=ME)
     assert est.hours == pytest.approx(16)             # unchanged by the free slot
     assert "Livre" not in render_pay_block(est)
 
@@ -513,7 +513,7 @@ def test_a_free_slot_is_not_a_class_and_earns_nothing():
 def test_rules_without_a_rate_refuse_and_NAME_the_missing_key():
     svc = _svc(_BASE_RULES + 'COLUMN_HOURS: "Total de Horas"\nHOURS_PER_CLASS: 4\n')
     with pytest.raises(CoordinatorError) as exc:
-        svc.estimate_professor_pay(identity_label=ME)
+        svc.estimate_professor_pay(role="EMPLOYEE", identity_label=ME)
     assert "PAY_RATE_PER_HOUR" in str(exc.value)
     assert "has not configured" in str(exc.value)
     assert "HOURS_PER_CLASS" not in str(exc.value)    # only what is missing is named
@@ -527,7 +527,7 @@ def test_rules_without_HOURS_PER_CLASS_refuse_and_never_infer_four_nor_divide_th
     longer required."""
     svc = _svc(_BASE_RULES + 'COLUMN_HOURS: "Total de Horas"\nPAY_RATE_PER_HOUR: 120,00\n')
     with pytest.raises(CoordinatorConfigError) as exc:
-        svc.estimate_professor_pay(identity_label=ME)
+        svc.estimate_professor_pay(role="EMPLOYEE", identity_label=ME)
     msg = str(exc.value)
     assert "HOURS_PER_CLASS" in msg and "has not configured" in msg
     assert "COLUMN_HOURS" not in msg
@@ -547,7 +547,7 @@ def test_a_tenant_that_declared_NEITHER_is_told_about_BOTH():
     # "nada": NOTHING in prose either, so the refusal names the keys and nothing else
     assert cfg.pay_in_prose == ()
     with pytest.raises(CoordinatorConfigError) as exc:
-        _svc(_BASE_RULES).estimate_professor_pay(identity_label=ME)
+        _svc(_BASE_RULES).estimate_professor_pay(role="EMPLOYEE", identity_label=ME)
     assert "PAY_RATE_PER_HOUR, HOURS_PER_CLASS are missing" in str(exc.value)
     assert "found" not in str(exc.value)
 
@@ -564,7 +564,7 @@ def test_a_tenant_that_declared_them_in_PROSE_is_told_what_was_found_and_which_k
         ("PAY_RATE_PER_HOUR", ("R$ 120,00 por hora",)),
         ("HOURS_PER_CLASS", ("4 horas por aula",))]
     with pytest.raises(CoordinatorConfigError) as exc:
-        _svc(prose).estimate_professor_pay(identity_label=ME)
+        _svc(prose).estimate_professor_pay(role="EMPLOYEE", identity_label=ME)
     msg = str(exc.value)
     assert "PAY_RATE_PER_HOUR, HOURS_PER_CLASS are missing" in msg
     assert 'found "R$ 120,00 por hora" in the rules, but PAY_RATE_PER_HOUR is not declared' in msg
@@ -578,7 +578,7 @@ def test_the_refusal_is_not_worded_as_a_malfunction():
     from cogno_praxis.coordinator.server import build_server
     svc = _svc(_BASE_RULES)
     tools = build_server(svc)._tool_manager._tools
-    out = tools["estimate_professor_pay"].fn(identity_label=ME)
+    out = tools["estimate_professor_pay"].fn(role="EMPLOYEE", identity_label=ME)
     assert out.startswith("NOT CONFIGURED:")
     assert "PAY_RATE_PER_HOUR" in out and "HOURS_PER_CLASS" in out
 
@@ -618,7 +618,7 @@ def test_a_turn_with_no_identified_professor_is_refused_rather_than_answered_for
 def test_naming_YOURSELF_is_allowed_because_it_is_the_same_person():
     """The twin that keeps the refusal from becoming "never accept a name": a professor who
     types their own name is asking the very question this tool exists for."""
-    est = _svc().estimate_professor_pay(professor=ME, identity_label=ME)
+    est = _svc().estimate_professor_pay(professor=ME, role="EMPLOYEE", identity_label=ME)
     assert est.base > 0
 
 
@@ -634,7 +634,7 @@ def test_naming_YOURSELF_is_allowed_because_it_is_the_same_person():
 # the thing it delegates to is not. The file already half-knew — the no-label twin's own
 # docstring says "an empty professor filter would otherwise aggregate the WHOLE faculty's
 # classes into one estimate" — but it guarded the missing LABEL and not the widening ROLE.
-_EVERY_ROLE = ["", "GUEST", "EMPLOYEE", "SUPERVISOR", "ADMIN", "OWNER"]
+_EVERY_ROLE = ["GUEST", "EMPLOYEE", "SUPERVISOR", "ADMIN", "OWNER"]
 
 
 @pytest.mark.parametrize("role", _EVERY_ROLE)
@@ -649,6 +649,21 @@ def test_an_EMPTY_professor_gets_the_callers_OWN_pay_whatever_their_role(role):
     october = [g for g in est.groups if (g.turma, g.month) == ("Turma AA_01", "10/2026")]
     assert [(ln.subject, ln.classes) for g in october for ln in g.lines] == [
         ("Estatistica Aplicada", 1)]                      # 1 = mine; 2 = mine AND Beta's
+
+
+@pytest.mark.parametrize("role", ["", "  "])
+@pytest.mark.parametrize("professor", ["", ME])
+def test_a_call_that_carries_no_role_reads_nobodys_pay(role, professor):
+    """No role is not a professor's role: the host lost who is asking, so nothing is read."""
+    svc, reads = _svc(), []
+    svc.store.read_range = lambda *a: reads.append(a) or []
+    with pytest.raises(CoordinatorAccessError) as refusal:
+        svc.estimate_professor_pay(professor=professor, identity_label=ME, role=role)
+    assert str(refusal.value) == (
+        "This turn does not say what role the caller has, so there is no telling whose pay they may "
+        "see. This is an access rule working as intended, not a failure — say that the caller could "
+        "not be identified.")
+    assert reads == []
 
 
 def test_the_estimate_is_the_SAME_FIGURE_whatever_the_callers_role():
@@ -695,7 +710,7 @@ def test_the_block_carries_no_row_verbatim_and_no_third_party_field():
     row-copying implementation would fail here. Nothing else is needed to keep a third party out:
     the caller's own estimate is scoped to the caller, so there is no second person's data in
     scope to begin with — and the one name on it is the reader's own, on the ownership line."""
-    est = _svc().estimate_professor_pay(identity_label=ME)
+    est = _svc().estimate_professor_pay(role="EMPLOYEE", identity_label=ME)
     block = render_pay_block(est)
     assert "@" not in block                           # no address travelled with the hours
     assert "exemplo.invalid" not in block
@@ -708,7 +723,7 @@ def test_the_block_carries_no_row_verbatim_and_no_third_party_field():
 
 
 def test_the_block_is_the_rendered_shape_the_channel_expects():
-    block = render_pay_block(_svc().estimate_professor_pay(identity_label=ME))
+    block = render_pay_block(_svc().estimate_professor_pay(role="EMPLOYEE", identity_label=ME))
     headers = [ln for ln in block.splitlines() if ln.startswith("*") and ln.endswith("*")]
     assert headers[0] == "*Remuneração estimada*"
     assert "*Base*" in headers
@@ -720,16 +735,16 @@ def test_the_block_is_the_rendered_shape_the_channel_expects():
 def test_a_period_that_filtered_something_is_NAMED_and_one_that_filtered_nothing_is_not():
     """The same rule the calendar proposal already lives by: the sentence describing the filter
     and the filter itself have to be the same fact."""
-    assert _svc().estimate_professor_pay(identity_label=ME, period="2026-10").period \
+    assert _svc().estimate_professor_pay(role="EMPLOYEE", identity_label=ME, period="2026-10").period \
         == "October 2026"
-    assert _svc().estimate_professor_pay(identity_label=ME, period="").period == ""
-    assert _svc().estimate_professor_pay(identity_label=ME, period="de").period == ""
+    assert _svc().estimate_professor_pay(role="EMPLOYEE", identity_label=ME, period="").period == ""
+    assert _svc().estimate_professor_pay(role="EMPLOYEE", identity_label=ME, period="de").period == ""
 
 
 def test_a_period_with_no_classes_answers_emptily_instead_of_estimating_zero():
     from cogno_praxis.coordinator.server import build_server
     tools = build_server(_svc())._tool_manager._tools
-    out = tools["estimate_professor_pay"].fn(identity_label=ME, period="2026-12")
+    out = tools["estimate_professor_pay"].fn(role="EMPLOYEE", identity_label=ME, period="2026-12")
     assert "nothing to estimate" in out
     assert "R$" not in out
 
@@ -781,7 +796,7 @@ def test_an_unreadable_band_REFUSES_THE_ESTIMATE_and_names_the_entry():
     svc = _svc(_BASE_RULES + 'COLUMN_HOURS: "Total de Horas"\nHOURS_PER_CLASS: 4\n'
                "PAY_RATE_PER_HOUR: 120,00\nIBOPE_BONUS: 80-89=30; isto nao e uma faixa\n")
     with pytest.raises(CoordinatorConfigError) as exc:
-        svc.estimate_professor_pay(identity_label=ME)
+        svc.estimate_professor_pay(role="EMPLOYEE", identity_label=ME)
     msg = str(exc.value)
     assert "isto nao e uma faixa" in msg, "the refusal must name the entry to fix"
     assert "SEMICOLONS" in msg
@@ -792,7 +807,7 @@ def test_rules_that_declare_no_bonus_say_so_instead_of_hypothesising():
     """No tier is not the same fact as no IBOPE result: one is a complete answer."""
     svc = _svc(_BASE_RULES + 'COLUMN_HOURS: "Total de Horas"\nHOURS_PER_CLASS: 4\n'
                "PAY_RATE_PER_HOUR: 120,00\n")
-    est = svc.estimate_professor_pay(identity_label=ME)
+    est = svc.estimate_professor_pay(role="EMPLOYEE", identity_label=ME)
     assert est.tiers == () and est.hypotheses == ()
     block = render_pay_block(est)
     assert "não declaram nenhuma faixa de bônus" in block

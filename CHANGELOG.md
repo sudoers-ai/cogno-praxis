@@ -289,6 +289,11 @@ closed word. `docs/LEAGUE.md` describes them, and its examples and the README's 
     summed and named under the block;
   - `record_class_response` from the coordination with no `professor` asks whose class it is.
   `tests/unit/test_a_write_or_a_send_needs_a_whole_name.py`.
+- **`coordinator/service.py`: one's own pay is read by one rule for every role.** A coordinator
+  registered as «Ana» who asked what they earn was given the classes of «Mariana»: the oversight role
+  read their own name as part of a name. `estimate_professor_pay` now reads a caller's own classes as
+  it does a professor's, whole words only. **A call for one's own pay with no `role` is refused**
+  before anything is read; it was answered as a professor's. A host that spawns the server sends it.
 - **`coordinator/service.py`**: a `discipline` asked with a number reads that number only: «Cálculo I»
   no longer reads «Cálculo II».
 - **`scheduler/names.py`**: an honorific («dr», «dra», «sr», «sra») leaves a professional's name only

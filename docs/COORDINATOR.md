@@ -317,6 +317,9 @@ figure about one person, takes only the whole name for an answer:
   Toledano (Belmira Toledano)» sums them and the block names the spelling; «Belmira Souto Toledano
   (Belmira Souto Toledano)» leaves them out and the block says so. The faculty's estimate (`"*"`) still
   joins them and names them, as before.
+- **One's own pay is one rule for every role** (`_own_spellings`, whole words only). The oversight role
+  used to be read there as it is for a name asked, so a coordinator registered as «Ana» was given the
+  classes of «Mariana». A call with no `role` is refused before a sheet is read (`_NO_ROLE`).
 - **The person is asked, not their short spelling.** With «Belmira Toledano» on the timetable for a
   declared «Belmira Souto Toledano», «Belmira Quintar Toledano» fits the short spelling only: it is
   another name, and the estimate and the record find nobody. The listing reads each cell alone, so it

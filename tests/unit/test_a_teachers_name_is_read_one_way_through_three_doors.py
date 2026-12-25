@@ -149,6 +149,28 @@ def test_another_middle_name_is_another_person():
         assert _pay(svc, f"{whole} ({short})") == (full, 2)
 
 
+# ── one's own pay ────────────────────────────────────────────────────────────────────────────
+@pytest.mark.parametrize("role", ["SUPERVISOR", "ADMIN", "OWNER", "EMPLOYEE"])
+@pytest.mark.parametrize("asked", ["", "Ana"])
+def test_ones_own_pay_never_reads_a_name_that_only_contains_ones_own(role, asked):
+    # The coordinator is registered as «Ana» and asks what they earn: «ana» is inside «Mariana».
+    svc = _svc(["Mariana Quostral", "Mariana Quostral"], [("Mariana Quostral", "")])
+    est = svc.estimate_professor_pay(professor=asked, period="novembro", role=role,
+                                     identity_label="Ana")
+    assert (est.professor, est.hours) == ("Ana", 0)
+    # Beside «Ana Vendrim» the registered name could be hers, and names nobody.
+    near = _svc(["Mariana Quostral", "Ana Vendrim"], [])
+    with pytest.raises(CoordinatorError) as refusal:
+        near.estimate_professor_pay(professor=asked, period="novembro", role=role,
+                                    identity_label="Ana")
+    assert "Your registered name does not match any professor" in str(refusal.value)
+    assert "Vendrim" not in str(refusal.value)
+    own = _svc(["Mariana Quostral", "Ana Vendrim"], [])
+    est = own.estimate_professor_pay(professor=asked and "ana vendrim", period="novembro", role=role,
+                                     identity_label="Ana Vendrim")
+    assert int(est.hours) // 4 == 1
+
+
 # ── the spacing of a cell is no part of a name ───────────────────────────────────────────────
 _SPACED = ["Belmira  Toledano", "Belmira\tToledano", "Belmira\u00a0Toledano",
            " Belmira \u00a0 Toledano\t", "BELMIRA \t Toledano "]
