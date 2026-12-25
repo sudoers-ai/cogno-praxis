@@ -16,7 +16,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Optional, Protocol, runtime_checkable
 
-from cogno_praxis.authorship import recorded_by
+from cogno_praxis.authorship import caller_id, recorded_by
 
 # Appointment lifecycle (aligned with the parent SaaS scheduler module).
 PENDING = "PENDING"        # booked by a guest, awaiting confirmation
@@ -152,6 +152,20 @@ class InMemoryAppointmentStore:
 
     def put_host(self, host: Host) -> None:
         self.hosts[host.host_id] = host
+
+    def purge_identity(self, identity_id: str) -> int:
+        """Remove every row of a deleted identity: the appointments where it is the professional or
+        the guest, and its entry in the bookable catalogue. Returns how many appointments went. The
+        blanks around an id are not part of it, in the argument or in a row, and a blank id is
+        nobody's: it removes nothing."""
+        me = caller_id(identity_id)
+        gone = [key for key, a in self.appointments.items()
+                if recorded_by(a.host_id, me) or recorded_by(a.guest_id, me)]
+        for key in gone:
+            del self.appointments[key]
+        for host_id in [host_id for host_id in self.hosts if recorded_by(host_id, me)]:
+            del self.hosts[host_id]
+        return len(gone)
 
     def booked_times(self, host_id: str, date: str) -> set[str]:
         return {a.time for a in self.appointments.values()

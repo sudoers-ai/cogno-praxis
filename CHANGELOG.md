@@ -162,6 +162,11 @@ by which a privileged change waits for the administrator's decision. No tool rea
   booking. A call with no role is not scoped by one, so send the role with every call that has it.
   Nothing changes for an oversight role or for a caller with an id. A guest's id follows the rule
   above: `book` records it without the blanks around it, and both stores compare without them.
+- **`scheduler`: deleting a person reaches their rows however the id was written.**
+  `PgAppointmentStore.purge_identity` removes the agenda, the bookings and the catalogue entry of an
+  id whatever blanks are around it, in the argument or in the row; before, a row stored with one
+  outlived the deletion and nothing said so. A blank id removes nothing. The in-memory store has the
+  method too, with the same answers.
 - **`bookkeeper.server`: importing the module opens nothing.** The server is built only when the
   module is run (`python -m cogno_praxis.bookkeeper.server`), as the scheduler's and the companies
   vertical's already were. The module-level `mcp` is gone: `build_server(service)` is the way to one.

@@ -194,15 +194,30 @@ class PgAppointmentStore:
         cross-schema FK can exist — the host calls this on identity deletion instead. Without
         it, a deleted professional's appointments linger and resurface the moment the same
         channel id is ever re-registered (live: a re-onboarded contact promoted to EMPLOYEE
-        inherited a week of old test bookings)."""
-        if not identity_id:
+        inherited a week of old test bookings).
+
+        The blanks around an id are not part of it, in the argument or in a row
+        (:mod:`cogno_praxis.authorship`), so a row written before ids were trimmed goes too. A
+        blank id is nobody's: it removes nothing. :meth:`InMemoryAppointmentStore.purge_identity`
+        answers the same."""
+        me = caller_id(identity_id)
+        if not me:
             return 0
+        # The tables only narrow, by containment, and `recorded_by` decides, as in `list`. The two
+        # ids are named in the DELETE as well: a row written after these reads goes with the rest.
+        booked = [a.appointment_id for a in self.list(guest_id=me)]
+        spelled = [identity_id, me, *(host_id for (host_id,) in self._conn.execute(
+            "SELECT DISTINCT host_id FROM appointments WHERE scope = %s AND strpos(host_id, %s) > 0 "
+            "UNION "
+            "SELECT host_id FROM schedule_hosts WHERE scope = %s AND strpos(host_id, %s) > 0",
+            (self._scope, me, self._scope, me)).fetchall() if recorded_by(host_id, me))]
         cur = self._conn.execute(
-            "DELETE FROM appointments WHERE scope = %s AND (host_id = %s OR guest_id = %s)",
-            (self._scope, identity_id, identity_id))
+            "DELETE FROM appointments WHERE scope = %s "
+            "AND (host_id = ANY(%s) OR guest_id = ANY(%s) OR appointment_id = ANY(%s))",
+            (self._scope, spelled, spelled, booked))
         self._conn.execute(
-            "DELETE FROM schedule_hosts WHERE scope = %s AND host_id = %s",
-            (self._scope, identity_id))
+            "DELETE FROM schedule_hosts WHERE scope = %s AND host_id = ANY(%s)",
+            (self._scope, spelled))
         return cur.rowcount or 0
 
     def sync_hosts(self, hosts: "list[Host]") -> None:

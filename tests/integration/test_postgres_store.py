@@ -30,6 +30,7 @@ from cogno_praxis.scheduler.catalog import KIND_SERVICE, CatalogItem  # noqa: E4
 from cogno_praxis.scheduler.service import SchedulerError            # noqa: E402
 from cogno_praxis.scheduler.store import Appointment                 # noqa: E402
 from cogno_praxis.scheduler.stores.postgres import PgAppointmentStore  # noqa: E402
+from tests.purge_table import CASE_IDS, CASES, check_purge           # noqa: E402
 
 _TODAY = date(2026, 6, 30)   # Tuesday → 2026-07-01 is a working Wednesday
 
@@ -154,6 +155,18 @@ def test_purge_identity_removes_host_and_guest_rows():
     assert [a.guest_id for a in left] == ["bia_id"]         # unrelated booking untouched
     assert store.purge_identity("") == 0
     store.close()
+
+
+@pytest.mark.parametrize("stored, asked, gone", CASES, ids=CASE_IDS)
+def test_the_purge_table_through_postgres(stored, asked, gone):
+    # The same table the in-memory store answers in the unit suite, on the server that deletes.
+    store = _drop_and_store("acme")
+    neighbour = PgAppointmentStore(DSN, "other")            # another company, same tables
+    try:
+        check_purge(store, neighbour, stored, asked, gone)
+    finally:
+        store.close()
+        neighbour.close()
 
 
 def test_two_sided_visibility_survives_postgres():
