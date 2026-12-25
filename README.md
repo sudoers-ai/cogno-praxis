@@ -650,10 +650,11 @@ Every `.md` of this repository.
   that names nothing, the free slot, the holiday read by its base name, `confirm_swap`'s empty
   professor, the coordination's e-mail through the tenant's tags and what the tools print for it,
   the rehearsal seed.
-- [`docs/ADMIN.md`](docs/ADMIN.md) — the read-only vertical of the NEO administrator persona: its
+- [`docs/ADMIN.md`](docs/ADMIN.md) — the administrative changes that await a decision (the
+  lifecycle, the keyword, the hash chain and `decide`), and the read-only vertical of the NEO
+  administrator persona: its
   two tools, why the tool surface is read from the source, the closed rules of a change's size, and
-  the three-layer summary; and the administrative changes that await a decision: the lifecycle, the
-  keyword, the hash chain and `decide`. Wiring either into a host is the host's.
+  the three-layer summary. Wiring it into a host is the host's.
 - [`docs/BOOKKEEPER_PLAN.md`](docs/BOOKKEEPER_PLAN.md) — **historical.** The approved plan that
   ported the bookkeeper, in three phases across this repository and the host. It names files in
   other repositories and a count of tools that has since grown; `docs/BOOKKEEPER.md` is the
