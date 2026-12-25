@@ -469,6 +469,12 @@ def _shown(name: str) -> str:
     return text if len(text) <= _SHOWN else text[:_SHOWN - 1].rstrip() + "…"
 
 
+def _in_answer(cell: str) -> str:
+    """``cell`` as the parentheses of an answer write it: :func:`_clean`, with no «;», which is what
+    stands between two cells there. «Ana; Otelo» is ONE cell, and split it would be two people."""
+    return _clean(cell).replace(";", ",")
+
+
 def _spelled(name: str) -> str:
     """``name`` folded, with ONE space between its words. A cell typed with two spaces, a tab or a
     non-breaking space is the same name; :func:`_norm` alone strips the ends only."""
@@ -1117,20 +1123,17 @@ class _Asked:
     """A ``professor`` argument as a door that acts reads it (:meth:`CoordinatorService._read_name`):
     the name, and what the caller has settled about it, in parentheses beside it."""
     name: str
-    spellings: "tuple[str, ...]" = ()         # of the sheets, said to be this person's
+    spellings: "tuple[str, ...]" = ()         # of the sheets, said to be this person's, as typed
     addresses: "tuple[str, ...]" = ()         # of the professors tab, said to be this person's
+    said: "frozenset[str]" = frozenset()      # the cells those spellings are (:func:`_spelled`)
 
     @property
     def shown(self) -> str:
         return _shown(self.name)
 
-    @property
-    def said(self) -> "frozenset[str]":
-        return frozenset(map(_spelled, self.spellings))
-
     def with_answer(self, *more: str) -> str:
         """The argument that gives this answer without losing the ones already given."""
-        return f'{self.shown} ({"; ".join(map(_clean, (*self.addresses, *self.spellings, *more)))})'
+        return f'{self.shown} ({"; ".join((*self.addresses, *map(_in_answer, (*self.spellings, *more))))})'
 
 
 def _mailboxes(rows: "Iterable[tuple[str, dict[str, str]]]",
@@ -3201,16 +3204,22 @@ class CoordinatorService:
             return _Asked(professor)
         name, inside = parts.groups()
         faculty = self._faculty_rows(None)
-        known = {_spelled(e.professor) for e in self.aggregate()} | {_spelled(n) for n, _ in faculty}
+        known: "dict[str, set[str]]" = {}       # a cell, however an answer writes it → the cell
+        for cell in (*(e.professor for e in self.aggregate()), *(n for n, _ in faculty)):
+            for written in (cell, _clean(cell), _in_answer(cell)):
+                known.setdefault(_spelled(written), set()).add(_spelled(cell))
         hers = {address.casefold(): address for box in _mailboxes(
             row for row in faculty if _untitled(row[0]) == _untitled(name)) for address in box}
+        # A cell is read WHOLE first: one that names two people is no answer about each of them.
         answers = [inside.strip()] if _spelled(inside) in known else [
             part.strip() for part in inside.split(";")]
         if _spelled(professor) in known or not all(
                 a.casefold() in hers or _spelled(a) in known for a in answers):
             return _Asked(professor)
-        return _Asked(name, tuple(a for a in answers if a.casefold() not in hers),
-                      tuple(hers[a.casefold()] for a in answers if a.casefold() in hers))
+        spellings = tuple(a for a in answers if a.casefold() not in hers)
+        return _Asked(name, spellings,
+                      tuple(hers[a.casefold()] for a in answers if a.casefold() in hers),
+                      frozenset(cell for a in spellings for cell in known[_spelled(a)]))
 
     def _registry_address(self, asked: _Asked, directory: "Optional[Sequence[Any]]") -> str:
         """The address of the ONE registry identity whose label designates the name asked — ``""``
