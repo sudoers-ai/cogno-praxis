@@ -483,9 +483,15 @@ def test_a_part_of_a_name_does_not_reach_the_registrys_address_either():
 
 
 def test_a_name_whole_on_the_tab_and_shared_on_the_timetable_mails_nobody():
-    # The tab declares only «Ana»; the timetable also has Mariana, whose classes would go along.
+    # The tab declares only «Ana»; on the timetable another professor's first name is that too.
+    svc = _svc(["Ana", _ANA], tab=[("Ana", "so.ana@example.com")])
+    said = _refused(_send, svc, "Ana")
+    assert said.startswith("More than one professor matches that name:")
+    assert said.endswith('For the one written exactly "Ana", call with professor="Ana (Ana)".')
+    assert _send(svc, "Ana (Ana)")[:2] == (1, "so.ana@example.com")
+    # The letters of «Mariana» are no word of hers: nothing to ask, and her classes do not go along.
     svc = _svc(["Ana", _MARIANA], tab=[("Ana", "so.ana@example.com")])
-    assert _refused(_send, svc, "Ana").startswith("More than one professor matches that name:")
+    assert _send(svc, "Ana")[:2] == (1, "so.ana@example.com")
 
 
 def test_the_coordinators_own_mailbox_does_not_open_for_a_part_of_a_name():

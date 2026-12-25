@@ -287,6 +287,10 @@ closed word. `docs/LEAGUE.md` describes them, and its examples and the README's 
   - the pay estimate needs the whole name too. «Toledano» alone asked for one Toledano and answered with
     her remuneration; it is a question now, and so is a class the timetable writes short, which was
     summed and named under the block;
+  - a full name inside a longer one acts: with «Ana Vendrim» and «Ana Vendrim Souto» on file the estimate
+    asked «which one?» about the first for ever, because her name was the only answer. Where a whole
+    name still has to be asked about (one word others carry too, one name under two titles), the
+    question gives the call that settles it;
   - `record_class_response` from the coordination with no `professor` asks whose class it is.
   `tests/unit/test_a_write_or_a_send_needs_a_whole_name.py`.
 - **`coordinator/service.py`: one's own pay is read by one rule for every role.** A coordinator

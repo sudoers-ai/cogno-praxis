@@ -1052,9 +1052,8 @@ def _professor_hits(target: str, groups: "Iterable[ProfessorGroup]") -> "list[Pr
     return [g for g in groups if any(n in key for key in g.keys)]
 
 
-def _people_designated(target: str,
-                       groups: "Iterable[ProfessorGroup]") -> "list[ProfessorGroup]":
-    """The people an oversight ``professor=<target>`` designates — 0, 1 or many. Never picks.
+def _people_like(target: str, groups: "Iterable[ProfessorGroup]") -> "list[ProfessorGroup]":
+    """Everybody an oversight ``professor=<target>`` could be — 0, 1 or many. Never picks.
 
     :func:`_professor_designates`, the listing's own reading, asked of the person's FULLEST
     spelling (:attr:`ProfessorGroup.canonical`) — and of the others only for a name whose
@@ -1063,23 +1062,28 @@ def _people_designated(target: str,
     Toledano» fits the short one alone: it is another name, and designates nobody here.
 
     One spelling the name designates is the whole person, and a title alone designates nobody.
-
-    One name is not a question even when the reading reaches further: a spelling typed IN FULL
-    that no other person's spelling contains is that person. «Belmira Toledano» is also a short
-    way to write «Belmira Souto Toledano», and with both on file the full name of the first has
-    to keep answering for the first — it is the only way there is to ask for her. A title is no
-    part of the spelling, on either side.
     """
     if _title_alone(_name_tokens(target)):
         return []
-    hits = [g for g in groups if _professor_designates(target, g.canonical)
+    return [g for g in groups if _professor_designates(target, g.canonical)
             or any(_stands_in(target, key) for key in g.keys)]
-    if len(hits) > 1:
-        for name in (_spelled(target), _untitled(target)):
-            inside = [g for g in hits if any(name in _spelled(key) for key in g.keys)]
-            if len(inside) == 1 and any(name in (_spelled(key), _untitled(key))
-                                        for key in inside[0].keys):
-                return inside
+
+
+def _people_designated(target: str,
+                       groups: "Iterable[ProfessorGroup]") -> "list[ProfessorGroup]":
+    """:func:`_people_like`, down to one where the name was typed IN FULL — what the faculty record
+    shows.
+
+    «Belmira Toledano» stands inside «Belmira Toledano Souto» and is a short way to write «Belmira
+    Souto Toledano»; with all three on file, the full name of the first has to keep answering for the
+    first — it is the only way there is to ask for her. A title is no part of the spelling, on either
+    side, unless two people carry the name under two.
+    """
+    hits = _people_like(target, groups)
+    for name in (_spelled(target), _untitled(target)):
+        whole = [g for g in hits if any(name in (_spelled(key), _untitled(key)) for key in g.keys)]
+        if len(whole) == 1:
+            return whole
     return hits
 
 
@@ -1157,11 +1161,13 @@ def _by_whole_name(asked: _Asked, groups: "Iterable[ProfessorGroup]",
     A spelling the caller named beside the name (:attr:`_Asked.spellings`) settles all of it when it
     is a whole name.
 
-    A name of ONE word that others carry too is nobody's whole name here: it is as easily a short
-    way to write one of them.
+    A longer name that contains the one asked changes nothing: «Ana Vendrim» is hers with «Ana Vendrim
+    Souto» on file. Two whole names are asked about all the same, because each is as easily a short
+    way to write somebody else's: one of a single word that others carry too, and one only the
+    timetable writes, shorter than a name the professors tab declares.
     """
     everybody, target = list(groups), asked.name
-    near = _people_designated(target, everybody)
+    near = _people_like(target, everybody)
     name = _untitled(target)
     if _title_alone(_name_tokens(target)):
         return [], near
@@ -1169,7 +1175,11 @@ def _by_whole_name(asked: _Asked, groups: "Iterable[ProfessorGroup]",
     told = [g for g in whole if asked.said & set(map(_spelled, (g.canonical, *g.declared)))]
     if told:
         return told, near
-    if " " not in name and len(near) > 1:
+    others = [g for g in everybody if g not in whole]
+    if " " not in name and any(name in key.split() for g in others for key in g.keys):
+        return [], near
+    if not any(g.declared for g in whole) and any(g.declared and _is_abbreviation_of(
+            tuple(name.split()), _drop_leading_title(_name_tokens(g.canonical))) for g in others):
         return [], near
     boxes = [_mailboxes(tab, frozenset(map(_spelled, g.declared))) for g in whole]
     if (all(_titles_agree(a.canonical, b.canonical, gender=True) for a in whole for b in whole)
@@ -1246,7 +1256,22 @@ def _ask_whose(target: str, near: "Sequence[ProfessorGroup]", *, what: str,
     who = (f"More than one professor matches that name: {names}." if len(near) > 1 else
            f'"{target}" is not the whole name of a professor here. Did you mean {names}?')
     return CoordinatorError(f"{who} Nothing was {nothing}. ASK the user whose {what} it is, then "
-                            f"call again with the full name.")
+                            f"call again with the full name.{_ways_out(target, near)}")
+
+
+def _ways_out(target: str, near: "Sequence[ProfessorGroup]") -> str:
+    """How to ask for somebody the full name cannot reach, because it is the very name that was asked
+    about (:func:`_by_whole_name`): without it the question would come back to its own answer."""
+    name = _untitled(target)
+    bearers = [" ".join(g.canonical.split()) for g in near if name in _whole_names(g)]
+    exact = [c for c in bearers if _spelled(c) == _spelled(target)] or (
+        bearers if len(bearers) == 1 and _titles_agree(target, bearers[0]) else [])
+    out = (f' For the one written exactly "{exact[0]}", call with professor="{target} ({exact[0]})".'
+           if exact and len(near) > 1 else "")
+    if len(bearers) > 1:
+        out += (f' If {" and ".join(bearers)} are one person, call with '
+                f'professor="{target} ({"; ".join(bearers)})".')
+    return out
 
 
 def _directory_rows(directory: "Optional[Sequence[Any]]") -> "list[tuple[str, str]]":
@@ -2580,7 +2605,8 @@ class CoordinatorService:
             names = ", ".join(g.canonical for g in hits)
             raise CoordinatorError(
                 f'"{target}" matches {len(hits)} professors — {names}. Name one of '
-                f"them; an estimate that summed them would be one figure about two people.")
+                f"them; an estimate that summed them would be one figure about two people."
+                f"{_ways_out(target, hits)}")
         raise CoordinatorError(
             f'No professor matching "{target}" in the schedule or the faculty records — '
             f"nothing to estimate under that name. Did you mean {hits[0].canonical}? ASK the "

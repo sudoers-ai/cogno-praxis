@@ -339,11 +339,51 @@ def test_the_refusal_names_everybody_a_part_of_a_name_could_be():
     assert _pay(_svc([_BELMIRA, *names], []), _BELMIRA) == (_BELMIRA, 1)
 
 
-def test_a_part_of_two_names_is_still_refused():
-    # The control: what the substring already refused stays refused, a full spelling included.
+def test_a_full_name_inside_the_letters_of_another_is_still_full():
+    # «zilda» is inside «mazilda», and is no word of hers.
     svc = _svc(["Zilda", "Mazilda Quostral"], [("Zilda", ""), ("Mazilda Quostral", "")])
-    with pytest.raises(CoordinatorError, match="matches 2 professors"):
-        _pay(svc, "Zilda")
+    assert _pay(svc, "Zilda") == ("Zilda", 1)
+    assert _refusal(svc, "ilda").startswith('"ilda" matches 2 professors')
+
+
+@pytest.mark.parametrize("declared", [True, False])
+def test_a_full_name_inside_a_longer_one_is_answered_and_the_question_ends(declared):
+    # Whoever was asked «which one?» about «Belmira Toledano» could only answer with that name.
+    longer = [f"{_BELMIRA} Souto", f"Otelo {_BELMIRA}"]
+    everybody = [_BELMIRA, *longer]
+    svc = _svc([*everybody, _BELMIRA], [(name, "") for name in everybody] if declared else [])
+    for asked in (_BELMIRA, f"Professora {_BELMIRA}", "belmira  TOLEDANO"):
+        assert _pay(svc, asked) == (_BELMIRA, 2)
+        assert _record(svc, asked) == ([_BELMIRA] if declared else [])
+    assert [_pay(svc, name) for name in longer] == [(name, 1) for name in longer]
+
+
+def test_one_word_others_carry_is_asked_about_once():
+    # «Belmira» is a whole name here, and a first name of two others.
+    svc = _svc(["Belmira", _BELMIRA, "Belmira Quostral"], [])
+    said = _refusal(svc, "Belmira")
+    assert said.startswith('"Belmira" matches 3 professors — Belmira, Belmira Quostral, ')
+    assert said.endswith(
+        ' For the one written exactly "Belmira", call with professor="Belmira (Belmira)".')
+    assert _pay(svc, "Belmira (Belmira)") == ("Belmira", 1)
+
+
+def test_a_name_only_the_timetable_writes_shorter_than_two_declared_ones_is_asked_about():
+    one, two = "Belmira Souto Toledano", "Belmira Edel Toledano"
+    svc = _svc([_BELMIRA, one, two], [(one, ""), (two, "")])
+    said = _refusal(svc, _BELMIRA)
+    assert said.startswith(f'"{_BELMIRA}" matches 3 professors — {two}, {one}, {_BELMIRA}.')
+    assert f'call with professor="{_BELMIRA} ({_BELMIRA})".' in said
+    assert _pay(svc, f"{_BELMIRA} ({_BELMIRA})") == (_BELMIRA, 1)
+
+
+def test_one_person_under_two_titles_can_be_said_to_be_one():
+    names = [f"Prof. {_BELMIRA}", f"Dra. {_BELMIRA}"]
+    svc = _svc(names, [])
+    said = _refusal(svc, _BELMIRA)
+    assert said.endswith(f' If {names[1]} and {names[0]} are one person, call with '
+                         f'professor="{_BELMIRA} ({names[1]}; {names[0]})".')
+    assert _pay(svc, f"{_BELMIRA} ({names[1]}; {names[0]})")[1] == 2
 
 
 # ── the address a calendar is mailed to needs the whole name ─────────────────────────────────

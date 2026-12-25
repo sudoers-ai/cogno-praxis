@@ -329,8 +329,8 @@ figure about one person, takes only the whole name for an answer:
 - **One spelling designated is the whole person.** The record door answers with every row the tab
   keeps of them, under whichever spelling.
 - **A full name answers for its owner.** «Belmira Toledano» is also a short way to write «Belmira
-  Souto Toledano»; with both on file, a spelling typed in full that no other person's spelling
-  contains is that person. Without this, «name one of them» would have no answer.
+  Souto Toledano» and stands inside «Belmira Toledano Souto»; with all on file, a spelling typed in
+  full is that person. Without this, «name one of them» would have no answer.
 - **A title alone is nobody**, also when its letters are inside a name («dra» in «Valdrana») or the
   cell carries a title. Where the sheet writes that word in several names, the estimate's refusal
   still lists them. The cost: somebody whose surname is a title («Mestre») is asked for by more than
@@ -371,8 +371,12 @@ it. They now ask `_by_whole_name`:
   their own calendar is told there are several, and shown none: one may be a namesake's.
 - **A part of a name does nothing**, however few people it fits. The error names them and says what
   was not done («More than one professor matches that name: …», «… is not the whole name of a
-  professor here. Did you mean …?»). So does one word that others carry too, a short spelling of a
+  professor here. Did you mean …?»). So does one word that others carry too, a name only the timetable
+  writes that is shorter than a declared one, a short spelling of a
   declared longer name, and one name with and without a title where the two have different mailboxes.
+- **No question comes back to its own answer** (`_ways_out`). Where the name asked about IS a whole
+  name, the refusal ends with the call that settles it: «Ana (Ana)» for the one written exactly so,
+  «Ana Vendrim (Prof. Ana Vendrim; Dra. Ana Vendrim)» when the two are one person.
 - **The calendar's other refusals keep their words**: no address on file, an address that is not one,
   no upcoming classes. A part of a name that has no address to go to is still told that.
 - **In the registry of identities** the address used is the one under that professor's whole name. A
