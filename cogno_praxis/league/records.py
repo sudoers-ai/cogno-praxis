@@ -424,8 +424,12 @@ class Sent:
     a line without it is a send that failed, or one that was reserved and has no answer yet.
 
     ``ref`` names the event, so the same one is not sent twice. The ledger takes one reservation for each
-    ``kind`` and ``ref``, so what goes to one person says who in it. That of :data:`SENT_ROOM_NOTICE` is the
-    person who waited, and not the room: two people may wait for the same one."""
+    ``kind`` and ``ref``, so what goes to one person says who in it. That of :data:`SENT_ROOM_NOTICE` is
+    the person who waited AND the room: two people may wait for the same one, and a person who was told
+    about a room is told about the next one too.
+
+    A send that was refused is a line of its own, under the ``ref`` it had with ``|refused`` after it, so
+    the event itself is free to be tried again and the refusals are still counted."""
 
     scope: str
     channel: str

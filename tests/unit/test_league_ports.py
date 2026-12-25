@@ -311,21 +311,39 @@ def _notice(wait: Waiting, ref: str) -> Sent:
     return Sent(wait.scope, wait.channel, SENT_ROOM_NOTICE, "2031-03-09", wait.contact, ref)
 
 
+def _who_and_where(wait: Waiting) -> str:
+    return f"{wait.contact}|{wait.room}"
+
+
+async def _tell(ledger, wait, answer: Delivery, *, at: str, ref=_who_and_where) -> bool:
+    """One try of a notice, as the docstrings of the ledger say it: whether it was this caller's to make."""
+    line = _notice(wait, ref(wait))
+    if not await ledger.reserve(line, at=at):
+        return False
+    if answer is Delivery.DELIVERED:
+        await ledger.confirm(line.scope, line.kind, line.ref, at=at)
+    elif answer is Delivery.REFUSED:
+        await ledger.record(dataclasses.replace(line, ref=f"{line.ref}|refused"), at=at)
+        await ledger.release(line.scope, line.kind, line.ref, at=at)
+    return True
+
+
 @pytest.mark.asyncio
 async def test_two_people_who_wait_for_the_same_room_are_both_told():
     ledger = Ledger()
     assert isinstance(ledger, stores.SendLedger)
     first, second = (Waiting("scope-1", hero, f"person-{hero}", 2, "telegram", "room-7") for hero in (31, 17))
     for wait in (first, second):
-        assert await ledger.reserve(_notice(wait, wait.contact), at="2031-03-09T10:00:00")
-        assert not await ledger.reserve(_notice(wait, wait.contact), at="2031-03-09T10:00:01")
+        assert await ledger.reserve(_notice(wait, _who_and_where(wait)), at="2031-03-09T10:00:00")
+        assert not await ledger.reserve(_notice(wait, _who_and_where(wait)), at="2031-03-09T10:00:01")
     # One arrives and the other was never tried: only the one that was not tried may be sent again.
-    await ledger.confirm("scope-1", SENT_ROOM_NOTICE, first.contact, at="2031-03-09T10:00:02")
-    await ledger.release("scope-1", SENT_ROOM_NOTICE, second.contact, at="2031-03-09T10:00:00")
-    assert await ledger.was_told("scope-1", SENT_ROOM_NOTICE, first.contact)
-    assert not await ledger.was_told("scope-1", SENT_ROOM_NOTICE, second.contact)
-    assert not await ledger.reserve(_notice(first, first.contact), at="2031-03-09T10:05:00")
-    assert await ledger.reserve(_notice(second, second.contact), at="2031-03-09T10:05:00")
+    told, untold = _who_and_where(first), _who_and_where(second)
+    await ledger.confirm("scope-1", SENT_ROOM_NOTICE, told, at="2031-03-09T10:00:02")
+    await ledger.release("scope-1", SENT_ROOM_NOTICE, untold, at="2031-03-09T10:00:00")
+    assert await ledger.was_told("scope-1", SENT_ROOM_NOTICE, told)
+    assert not await ledger.was_told("scope-1", SENT_ROOM_NOTICE, untold)
+    assert not await ledger.reserve(_notice(first, told), at="2031-03-09T10:05:00")
+    assert await ledger.reserve(_notice(second, untold), at="2031-03-09T10:05:00")
     assert await ledger.count_day("scope-1", "2031-03-09") == 1
 
 
@@ -335,6 +353,54 @@ async def test_the_room_as_the_reference_would_tell_one_person_only():
     first, second = (Waiting("scope-1", hero, f"person-{hero}", 2, "telegram", "room-7") for hero in (31, 17))
     assert await ledger.reserve(_notice(first, first.room), at="2031-03-09T10:00:00")
     assert not await ledger.reserve(_notice(second, second.room), at="2031-03-09T10:00:00")
+
+
+@pytest.mark.asyncio
+async def test_a_person_is_told_about_the_next_room_too():
+    first = Waiting("scope-1", 31, "person-31", 2, "telegram", "room-7")
+    later = dataclasses.replace(first, title=3, room="room-9")
+    for ref, told in ((_who_and_where, True), (lambda wait: wait.contact, False)):
+        ledger = Ledger()
+        assert await _tell(ledger, first, Delivery.DELIVERED, at="2031-03-09T10:00:00", ref=ref)
+        assert not await _tell(ledger, first, Delivery.DELIVERED, at="2031-03-09T10:05:00", ref=ref)
+        assert await _tell(ledger, later, Delivery.DELIVERED, at="2031-06-09T10:00:00", ref=ref) is told
+
+
+@pytest.mark.asyncio
+async def test_a_refused_send_is_counted_and_may_be_tried_again():
+    ledger = Ledger()
+    wait = Waiting("scope-1", 31, "person-31", 2, "telegram", "room-7")
+    ref = _who_and_where(wait)
+    for minute in range(3):
+        assert await _tell(ledger, wait, Delivery.REFUSED, at=f"2031-03-09T10:0{minute}:00")
+        lines = await ledger.of_kind("scope-1", SENT_ROOM_NOTICE)
+        assert [(line.ref, line.contact, line.ok) for line in lines] == [
+            (f"{ref}|refused", "person-31", False)] * (minute + 1)
+    assert await ledger.count_day("scope-1", "2031-03-09") == 0
+    assert await ledger.last_at("scope-1") == "2031-03-09T10:02:00"     # a try is a try for the spacing
+    assert await _tell(ledger, wait, Delivery.DELIVERED, at="2031-03-09T10:03:00")
+    assert await ledger.was_told("scope-1", SENT_ROOM_NOTICE, ref)
+    assert not await _tell(ledger, wait, Delivery.DELIVERED, at="2031-03-09T10:04:00")
+
+
+@pytest.mark.asyncio
+async def test_a_send_nobody_knows_the_end_of_is_not_tried_again():
+    ledger = Ledger()
+    wait = Waiting("scope-1", 31, "person-31", 2, "telegram", "room-7")
+    assert await _tell(ledger, wait, Delivery.UNSURE, at="2031-03-09T10:00:00")
+    assert not await _tell(ledger, wait, Delivery.DELIVERED, at="2031-03-09T10:05:00")
+    assert not await ledger.was_told("scope-1", SENT_ROOM_NOTICE, _who_and_where(wait))
+
+
+@pytest.mark.parametrize("told, words", [
+    (Sent, ("the person who waited AND the room", "``|refused``")),
+    (stores.SendLedger, ("``|refused``", "release")),
+    (stores.SendLedger.record, ("already there",)),
+    (stores.SendLedger.release, ("refused",)),
+], ids=["sent", "ledger", "record", "release"])
+def test_what_the_ledger_tells_of_a_reference_and_of_a_refusal(told, words):
+    text = " ".join((inspect.getdoc(told) or "").split())
+    assert [word for word in words if word not in text] == []
 
 
 def test_a_title_that_did_not_go_up_is_not_a_member():

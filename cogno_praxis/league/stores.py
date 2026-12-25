@@ -247,8 +247,14 @@ class BatchesStore(Protocol):
 @runtime_checkable
 class SendLedger(Protocol):
     """What the league sent without being asked. It is what keeps a message from going out twice, and the
-    day from having too many. Reserve, send, then confirm: a line that stays reserved is a send nobody
-    knows the end of, and it is not repeated."""
+    day from having too many. Reserve, send, then write down what became of it:
+
+    * delivered: :meth:`confirm`;
+    * refused, so it certainly did not arrive: :meth:`record` the same line with ``|refused`` after its
+      ``ref``, and then :meth:`release` the reservation. A reservation that stays would make the first
+      refusal the last try, and one released without the line would be tried for ever;
+    * unsure: nothing. A line that stays reserved is a send nobody knows the end of, and it is not
+      repeated."""
 
     async def count_day(self, scope: str, day: str) -> int:
         """How many sends of ``day`` were delivered and count towards its limit: not those of
@@ -257,7 +263,9 @@ class SendLedger(Protocol):
     async def last_at(self, scope: str) -> "Optional[str]":
         """The instant of the last line that counts towards the limit, delivered or not."""
 
-    async def record(self, rec: Sent, *, at: str) -> Sent: ...
+    async def record(self, rec: Sent, *, at: str) -> Sent:
+        """Write a line as it is, also when one of this ``kind`` and ``ref`` is already there: each refusal
+        of a send is a line."""
 
     async def reserve(self, rec: Sent, *, at: str) -> bool:
         """Book a send before it is made. True for the ONE caller that may send, and False when the ledger
@@ -267,8 +275,8 @@ class SendLedger(Protocol):
         """The reserved send was delivered."""
 
     async def release(self, scope: str, kind: str, ref: str, *, at: str) -> None:
-        """Undo the reservation made at ``at``, for a send that was never tried. A line somebody booked at
-        another instant, or one that was delivered, stays."""
+        """Undo the reservation made at ``at``, for a send that was never tried or was refused. A line
+        somebody booked at another instant, or one that was delivered, stays."""
 
     async def was_told(self, scope: str, kind: str, ref: str) -> bool:
         """Whether somebody was told this: one of this kind and reference was delivered."""
