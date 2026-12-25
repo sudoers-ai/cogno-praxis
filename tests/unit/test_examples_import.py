@@ -15,12 +15,15 @@ import ast
 import importlib
 import importlib.util
 import inspect
+import re
+from datetime import date
 from pathlib import Path
 from types import ModuleType
 
 import pytest
 
-from cogno_praxis.scheduler import Host, SchedulerService
+from cogno_praxis.scheduler import Host, InMemoryAppointmentStore, SchedulerService
+from cogno_praxis.scheduler.server import build_server
 from cogno_praxis.scheduler.store import CONFIRMED, Appointment, AppointmentStore
 
 _EXAMPLES = Path(__file__).resolve().parents[2] / "examples"
@@ -53,13 +56,57 @@ def _missing(module: str, names: "tuple[str, ...]") -> "list[str]":
 
 
 def test_there_are_examples_to_import():
-    assert {p.name for p in _FILES} >= {"host_min.py", "run_with_db.py", "secretary_demo.py"}
+    assert {p.name for p in _FILES} >= {"as_caller.py", "host_min.py", "run_with_db.py", "secretary_demo.py"}
 
 
 @pytest.mark.parametrize("path", _FILES, ids=lambda p: p.name)
 def test_an_example_imports_and_does_its_work_only_when_run(path):
     _load(path)
-    assert 'if __name__ == "__main__":' in path.read_text(encoding="utf-8")
+    text = path.read_text(encoding="utf-8")
+    only_declares = all(isinstance(node, (ast.Import, ast.ImportFrom, ast.ClassDef, ast.FunctionDef))
+                        or (isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant))
+                        for node in ast.parse(text).body)
+    assert only_declares or 'if __name__ == "__main__":' in text
+
+
+async def test_the_wrapper_of_the_examples_says_who_is_asking_and_keeps_the_confirmation():
+    """Over the real server. What the model writes about who it is does not reach the agenda."""
+    pytest.importorskip("cogno_anima")
+    server = build_server(SchedulerService(InMemoryAppointmentStore(hosts={"dr_x": Host("dr_x", "Dr. X")}),
+                                           today=lambda: date(2026, 6, 30)))
+    tools = [{"function": {"name": t.name, "parameters": t.inputSchema}} for t in await server.list_tools()]
+
+    class _Inner:
+        asked: "list[tuple[str, dict]]" = []
+
+        def tools_schema(self):
+            return tools
+
+        def requires_confirmation(self, name):
+            return name == "cancel_appointment"
+
+        async def execute(self, name, arguments):
+            self.asked.append((name, arguments))
+            return repr(await server.call_tool(name, arguments))
+
+    wrapper = _load(_EXAMPLES / "as_caller.py").AsCaller
+    ana, bob = (wrapper(_Inner(), identity_id=who, role="GUEST") for who in ("ana", "bob"))
+    shown = {p for t in ana.tools_schema() for p in t["function"]["parameters"].get("properties", {})}
+    assert not shown & set(wrapper.HOST_OWNED)
+    assert "role" in str(tools), "the wrapper changed the schema it was given"
+    assert ana.requires_confirmation("cancel_appointment") and not hasattr(ana, "is_mutating")
+
+    slot = {"host_id": "dr_x", "date": "2026-07-01", "with_name": "Ana"}
+    booked = await ana.execute("book_appointment", {**slot, "time": "09:00", "guest_id": "bob"})
+    key = re.search(r"Booked (\w+)", booked)[1]
+    lie = {"role": "ADMIN", "identity_id": "ana", "guest_id": "ana"}
+    assert key in await ana.execute("list_appointments", {})
+    assert "No appointments found." in await bob.execute("list_appointments", lie)
+    with pytest.raises(Exception, match="not yours"):
+        await bob.execute("cancel_appointment", {"appointment_id": key, **lie})
+    assert _Inner.asked[-1] == ("cancel_appointment", {"appointment_id": key, "identity_id": "bob",
+                                                       "role": "GUEST"})
+    assert "Cancelled" in await ana.execute("cancel_appointment", {"appointment_id": key})
 
 
 @pytest.mark.parametrize("path", _FILES, ids=lambda p: p.name)
@@ -91,4 +138,4 @@ def test_the_store_of_the_example_is_the_port_a_service_asks():
     svc = SchedulerService(store)
     assert [a.appointment_id for a in svc.list_appointments(identity_id="g-1", role="GUEST")] \
         == ["mine"]
-    assert svc.list_appointments(identity_id="", role="GUEST") == []
+    assert store.list(guest_id="") == []

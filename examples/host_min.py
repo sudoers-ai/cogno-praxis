@@ -19,13 +19,15 @@ FUTURE = (date.today() + timedelta(days=30)).isoformat()   # "from tomorrow on"
 
 async def main():
     try:
+        from as_caller import AsCaller
         from cogno_mcp import MCPDispatcher, stdio_session
     except ImportError:
         print("install cogno-mcp to run this example: pip install cogno-mcp")
         return
 
     async with stdio_session(sys.executable, args=[SERVER]) as session:
-        disp = await MCPDispatcher.create(session)
+        # the agenda answers only a call that says who is asking, and the host is who knows
+        disp = AsCaller(await MCPDispatcher.create(session), identity_id="ana", role="GUEST")
 
         print("scheduling tools:", [s["function"]["name"] for s in disp.tools_schema()])
         print("cancel is destructive (EGO will confirm):", disp.requires_confirmation("cancel_appointment"))
@@ -35,7 +37,7 @@ async def main():
         booked = await disp.execute("book_appointment", {
             "host_id": "dr_silva", "date": FUTURE, "time": "09:00", "with_name": "Ana"})
         print("book ->", booked.output, "| side_effect:", booked.side_effect)
-        listed = await disp.execute("list_appointments", {"with_name": "Ana"})
+        listed = await disp.execute("list_appointments", {})      # Ana's own, and no one else's
         print("list ->", listed.output)
 
         # the host would instead:
