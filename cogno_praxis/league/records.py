@@ -281,8 +281,9 @@ class Loan:
 @dataclass(frozen=True)
 class StoredExam:
     """One member's record of one exam, as it is stored. ``sheet`` is the document
-    :func:`cogno_praxis.league.exam.from_json` reads, ``None`` when there is none yet. ``rev`` is the
-    revision it was read at, 0 without a record, and the one a write has to name."""
+    :func:`cogno_praxis.league.exam.from_json` reads, ``None`` only when there is none yet: a damaged one is
+    here as it was stored. ``rev`` is the revision it was read at, 0 without a record, and the one a write
+    has to name."""
 
     rev: int = 0
     sheet: "Any" = field(default=None, repr=False)
@@ -290,9 +291,9 @@ class StoredExam:
 
 @dataclass(frozen=True)
 class Term:
-    """One member's deadline. ``started_at`` is when the clock of this ``round`` began, and the other three
-    are when each of :data:`TERM_MARKS` happened in it. With ``out_at`` set, the member is out
-    until a new round begins."""
+    """One member's deadline. ``started_at`` is when the clock of this ``round`` began, the member's
+    ``created_at`` when nothing else started it, and the other three are when each of :data:`TERM_MARKS`
+    happened in it. With ``out_at`` set, the member is out until a new round begins."""
 
     started_at: "Optional[str]" = None
     round: int = 1

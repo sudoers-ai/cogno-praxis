@@ -10,6 +10,8 @@ is written in its docstring, because the modules lean on it:
 * **a store does not invent a row.** Asked about a member, a room or a batch it does not have, it answers
   ``None``, ``False`` or an empty list;
 * **an outage is an exception**, never an empty answer, which would read as «nobody is there»;
+* **a damaged record is handed back as it is**, for the module that reads it to refuse. Left out, or given
+  as ``None``, it would read as «no record»: an exam would begin again, and give back the attempts spent;
 * **the store does not read the clock.** ``at`` is the instant of the event, as an ISO string, and the
   caller passes the same one to everything it writes together.
 
@@ -141,7 +143,12 @@ class MembersStore(Protocol):
 
     async def exams_of_contact(self, scope: str, contact: str) -> "dict[str, StoredExam]":
         """Every exam a person has a record of, by course (and
-        :data:`~cogno_praxis.league.records.FINAL_EXAM`)."""
+        :data:`~cogno_praxis.league.records.FINAL_EXAM`).
+
+        The store does not judge a ``sheet``. A damaged one is handed back as it is, whatever it is, and
+        :func:`cogno_praxis.league.exam.from_json` refuses it with
+        :class:`~cogno_praxis.league.exam.UnreadableSheet`. It is never left out and never ``None``, which
+        is «no record»: the exam would start again."""
 
     async def save_exam(self, scope: str, hero: int, course: str, sheet: "dict[str, Any]", *,
                         rev: int) -> "Optional[StoredExam]":
@@ -149,7 +156,12 @@ class MembersStore(Protocol):
         read will give it. ``None`` when somebody wrote in between, or the hero is unknown: nothing was
         written, so read it and decide again."""
 
-    async def term_of(self, scope: str, hero: int) -> "Optional[Term]": ...
+    async def term_of(self, scope: str, hero: int) -> "Optional[Term]":
+        """The deadline of a member, or ``None`` for an unknown hero.
+
+        A member whose clock was never started has one too: the first round, counted from the
+        ``created_at`` of the :class:`~cogno_praxis.league.records.Member`. Answer it in ``started_at``,
+        because a deadline without a start never runs, and the member would stay for good."""
 
     async def mark_term(self, scope: str, hero: int, mark: str, *, round: int, at: str) -> bool:
         """Record one of :data:`~cogno_praxis.league.records.TERM_MARKS`, once in a round and only while
@@ -159,7 +171,8 @@ class MembersStore(Protocol):
         """Start the round after ``round``, for a member who was put out in it."""
 
     async def active_members(self, scope: str) -> "list[ActiveMember]":
-        """Every active member who has not left, by hero, those who are out included."""
+        """Every active member who has not left, by hero, those who are out included. The ``term`` of each
+        is the one :meth:`term_of` answers, with its start."""
 
 
 @runtime_checkable

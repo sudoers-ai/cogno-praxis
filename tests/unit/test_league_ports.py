@@ -9,9 +9,19 @@ import inspect
 
 import pytest
 
-from cogno_praxis.league import ports, stores
+from cogno_praxis.league import exam, ports, stores
 from cogno_praxis.league.ports import Delivery, outcome_of
-from cogno_praxis.league.records import SENT_ROOM_NOTICE, SENT_UNCAPPED, Sent, Waiting
+from cogno_praxis.league.entry import STATE_ACTIVE
+from cogno_praxis.league.records import (
+    SENT_ROOM_NOTICE,
+    SENT_UNCAPPED,
+    ActiveMember,
+    Member,
+    Sent,
+    StoredExam,
+    Term,
+    Waiting,
+)
 
 
 # ── a send ───────────────────────────────────────────────────────────────────────────────────────────
@@ -114,6 +124,139 @@ def test_a_store_that_misses_a_method_is_told_apart(name):
     for method in METHODS[name]:
         short = type("Short", (), dict.fromkeys(METHODS[name] - {method}, lambda self: None))
         assert not isinstance(short(), protocol)
+
+
+# ── the clock and the exams of a member ──────────────────────────────────────────────────────────────
+# What an application checks of its own store. Each promise is a function over the store, tried on one that
+# keeps it and on ones that break it.
+
+ARRIVED = "2031-03-09T10:00:00+00:00"
+
+
+class Members:
+    """The part of :class:`~cogno_praxis.league.stores.MembersStore` that has a clock and exams, in memory."""
+
+    def __init__(self):
+        self.rows: "dict[tuple[str, int], Member]" = {}
+        self.sheets: "dict[tuple[str, int], dict[str, StoredExam]]" = {}
+
+    async def claim(self, rec):
+        winner = self.rows.setdefault((rec.scope, rec.hero), rec)
+        return winner is rec, winner
+
+    async def term_of(self, scope, hero):
+        member = self.rows.get((scope, hero))
+        return None if member is None else Term(started_at=member.created_at)
+
+    async def active_members(self, scope):
+        return [ActiveMember(scope, hero, member.contact, member.channel, member.title,
+                             await self.term_of(scope, hero))
+                for (owner, hero), member in sorted(self.rows.items()) if owner == scope]
+
+    async def save_exam(self, scope, hero, course, sheet, *, rev):
+        kept = self.sheets.setdefault((scope, hero), {})
+        if (scope, hero) not in self.rows or kept.get(course, StoredExam()).rev != rev:
+            return None
+        kept[course] = StoredExam(rev + 1, sheet)
+        return (await self.exams_of_contact(scope, self.rows[scope, hero].contact))[course]
+
+    async def exams_of_contact(self, scope, contact):
+        return {course: stored for (owner, hero), sheets in self.sheets.items()
+                if owner == scope and self.rows[owner, hero].contact == contact
+                for course, stored in sheets.items()}
+
+
+async def _a_new_member_has_a_clock(store) -> None:
+    await store.claim(Member("scope-1", 31, "person-31", "telegram", state=STATE_ACTIVE, created_at=ARRIVED))
+    assert await store.term_of("scope-1", 31) == Term(started_at=ARRIVED, round=1)
+    assert [member.term for member in await store.active_members("scope-1")] == [Term(started_at=ARRIVED)]
+    assert await store.term_of("scope-1", 17) is None and await store.term_of("scope-2", 31) is None
+
+
+async def _a_damaged_exam_is_handed_back(store, damaged) -> None:
+    await store.claim(Member("scope-1", 31, "person-31", created_at=ARRIVED))
+    await store.save_exam("scope-1", 31, "lamps", damaged, rev=0)
+    exams = await store.exams_of_contact("scope-1", "person-31")
+    stored = exams.get("lamps", StoredExam())
+    assert stored.sheet is not None, "it reads as no record, and the exam starts again"
+    assert (stored.sheet, stored.rev) == (damaged, 1)
+    with pytest.raises(exam.UnreadableSheet):
+        exam.from_json(stored.sheet)
+
+
+DAMAGED = ({}, [], "", 0, {"state": "lit"}, "lamp")
+
+
+@pytest.mark.asyncio
+async def test_a_new_member_has_a_clock_from_the_day_they_arrived():
+    await _a_new_member_has_a_clock(Members())
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("damaged", DAMAGED, ids=repr)
+async def test_a_damaged_exam_is_not_the_absence_of_one(damaged):
+    await _a_damaged_exam_is_handed_back(Members(), damaged)
+
+
+class NoClock(Members):
+    async def term_of(self, scope, hero):
+        return Term() if (scope, hero) in self.rows else None
+
+
+class NoTerm(Members):
+    async def term_of(self, scope, hero):
+        return None
+
+
+class NoClockInTheRun(Members):
+    async def active_members(self, scope):
+        return [dataclasses.replace(member, term=Term()) for member in await super().active_members(scope)]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("broken", [NoClock, NoTerm, NoClockInTheRun], ids=lambda c: c.__name__)
+async def test_a_store_whose_deadline_never_runs_is_found(broken):
+    with pytest.raises(AssertionError):
+        await _a_new_member_has_a_clock(broken())
+
+
+class AsNoRecord(Members):
+    async def exams_of_contact(self, scope, contact):
+        return {course: dataclasses.replace(stored, sheet=None)
+                for course, stored in (await super().exams_of_contact(scope, contact)).items()}
+
+
+class LeftOut(Members):
+    async def exams_of_contact(self, scope, contact):
+        return {}
+
+    async def save_exam(self, scope, hero, course, sheet, *, rev):
+        self.sheets[scope, hero] = {course: StoredExam(rev + 1, sheet)}
+
+
+class Repaired(Members):
+    async def exams_of_contact(self, scope, contact):
+        return {course: dataclasses.replace(stored, sheet={"state": "new"})
+                for course, stored in (await super().exams_of_contact(scope, contact)).items()}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("damaged", DAMAGED, ids=repr)
+@pytest.mark.parametrize("broken", [AsNoRecord, LeftOut, Repaired], ids=lambda c: c.__name__)
+async def test_a_store_that_forgets_a_damaged_exam_is_found(broken, damaged):
+    with pytest.raises(AssertionError):
+        await _a_damaged_exam_is_handed_back(broken(), damaged)
+
+
+@pytest.mark.parametrize("method, words", [
+    ("term_of", ("started_at", "created_at", "never runs")),
+    ("active_members", ("term_of",)),
+    ("exams_of_contact", ("as it is", "UnreadableSheet", "no record")),
+])
+def test_what_an_implementer_is_told(method, words):
+    """The docstring is the whole contract: a promise that is not in it is one nobody keeps."""
+    told = " ".join((inspect.getdoc(getattr(stores.MembersStore, method)) or "").split())
+    assert [word for word in words if word not in told] == []
 
 
 # ── the ledger of sends ──────────────────────────────────────────────────────────────────────────────
