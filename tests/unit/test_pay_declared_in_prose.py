@@ -155,7 +155,7 @@ def test_the_config_reads_the_prose_off_the_rules_and_the_estimate_refuses_namin
     assert [h.key for h in cfg.pay_in_prose] == [
         "PAY_RATE_PER_HOUR", "HOURS_PER_CLASS", "IBOPE_BONUS", "IBOPE_MIN_RESPONSE_PCT"]
     with pytest.raises(CoordinatorConfigError) as exc:
-        _svc(_BASE + TENANT_RULES_IN_PROSE).estimate_professor_pay(identity_label=ME)
+        _svc(_BASE + TENANT_RULES_IN_PROSE).estimate_professor_pay(role="EMPLOYEE", identity_label=ME)
     msg = str(exc.value)
     assert msg.startswith("This institution has not configured the pay figures: "
                           "PAY_RATE_PER_HOUR, HOURS_PER_CLASS are missing")
@@ -171,7 +171,7 @@ def test_the_config_reads_the_prose_off_the_rules_and_the_estimate_refuses_namin
 def test_the_refusal_reaches_the_model_as_NOT_CONFIGURED_with_the_prose_named():
     from cogno_praxis.coordinator.server import build_server
     tools = build_server(_svc(_BASE + TENANT_RULES_IN_PROSE))._tool_manager._tools
-    out = tools["estimate_professor_pay"].fn(identity_label=ME)
+    out = tools["estimate_professor_pay"].fn(role="EMPLOYEE", identity_label=ME)
     assert out.startswith("NOT CONFIGURED:")
     assert 'found "R$ 120,00 por hora" in the rules, but PAY_RATE_PER_HOUR is not declared' in out
     assert "ERROR" not in out
@@ -211,13 +211,13 @@ def test_an_OPTIONAL_key_in_prose_refuses_too_for_the_reason_an_unreadable_band_
     assert cfg.pay_undeclared == ()
     assert [h.key for h in cfg.pay_in_prose] == ["IBOPE_BONUS"]
     with pytest.raises(CoordinatorConfigError) as exc:
-        _svc(prose).estimate_professor_pay(identity_label=ME)
+        _svc(prose).estimate_professor_pay(role="EMPLOYEE", identity_label=ME)
     msg = str(exc.value)
     assert "has not configured" not in msg               # nothing REQUIRED is missing
     assert 'found "Adicional de R$ 30,00 por hora", "Adicional de R$ 40,00 por hora"' in msg
     assert "IBOPE_BONUS is not declared" in msg
     # the twin: the same prose beside a DECLARED band is documentation, and the estimate runs
-    est = _svc(prose + "IBOPE_BONUS: 80-89=30; 90+=40\n").estimate_professor_pay(identity_label=ME)
+    est = _svc(prose + "IBOPE_BONUS: 80-89=30; 90+=40\n").estimate_professor_pay(role="EMPLOYEE", identity_label=ME)
     assert est.base == pytest.approx(960.0)
     assert [t.per_hour for t in est.tiers] == [30.0, 40.0]
 

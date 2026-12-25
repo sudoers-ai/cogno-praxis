@@ -298,13 +298,33 @@ passes their rows. Two things are yours:
 `CoordinatorService.email_context` is gone: nothing reads a persona's data into an e-mail but the
 persona, through its tools, in the turn.
 
+**The professor a coordinator names.** The pay estimate, the swap, the answer to an invitation and the
+calendar act on a whole name only, and otherwise return an error that is a question. What a host has to
+know (the rules are in `docs/COORDINATOR.md`, «A write or a send needs a whole name»):
+
+- **The answer comes back inside `professor`**: «Ana Souto Vendrim (Ana Vendrim)», or an e-mail address
+  of hers in the parentheses. Pass the argument on as it came; do not look it up in a directory first.
+- **Confirm with the user before that answer is used.** The question writes out the call that answers it,
+  and no argument of these tools says whether the user was asked: a model can send that call by itself.
+  The library bounds what it reaches (the parentheses only choose among cells that may be that
+  professor's), and the rest is yours: hold the call and let it through on the user's own yes, showing
+  the professor, what stands in the parentheses, the class group and the discipline. A real-model
+  conversation is required before the application adopts: whether a model asks, or answers for the user,
+  is not something this repository measures.
+- **`confirm_swap` has two more optional arguments**, `turma` and `discipline`, for a date on which that
+  professor has two classes. The discipline is matched by its whole name, as the refusal lists it.
+- **Send `role` with every call.** `estimate_professor_pay` for one's own pay refuses a call without it.
+- **The questions show names, and one of them e-mail addresses**, to an oversight role only: the reply
+  belongs to whoever asked, not to a room.
+
 **The calendar's registry (P5, 2026-10-22).** `preview_schedule_to_calendar` and
 `send_schedule_to_calendar` take a parameter the model must never see: `identity_directory`,
 `[{"label": <the identity's display name>, "email": <its address>}, …]` — your registry of
 identities. The vertical reads it ONLY for an oversight role and ONLY when the professors tab has
-no address for the professor named; the label that counts designates that professor by the match
-`professor=<name>` is resolved with (`_professor_hits`), and two labels with different addresses
-are refused. Four things are yours, the same way `identity_email` is:
+no address for the professor named, who has to be named in full (a part of a name is refused, naming
+who it could be). The label whose address is used is a whole name of that professor; a label that is
+only part of it is never enough, and two labels with different addresses are refused. Four things are
+yours, the same way `identity_email` is:
 - **Inject it and prune it** from the schema the model sees — a recipient a model can fill is a
   way to mail a professor's schedule to whoever asks — and overwrite whatever arrived.
 - **Who receives it**: which roles (the coordination, never a contact) and which identities

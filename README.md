@@ -79,8 +79,10 @@ Three things about it are worth knowing before you wire it:
   the caller's own address from the host's directory (`identity_email`, only for the person the
   host authenticated); the tenant's professors tab; and — for the coordination only, when the
   tab has no address — the host's **registry of identities** (`identity_directory`, injected by
-  the host as `[{"label", "email"}]`). The registry label that counts is the one that designates
-  that professor by the same match `professor=<name>` is resolved with, exactly one person. Two
+  the host as `[{"label", "email"}]`). For the coordination the professor has to be named in FULL,
+  a title aside: a part of a name («Ana», which is also inside «Mariana») is refused naming who it
+  could be, and nothing is sent. The registry address used is the one under that professor's whole
+  name, as the sheets write it; a label that is only part of it is not enough. Two
   labels for that professor with different addresses are refused (naming the labels, never an
   address); nobody in the registry is the refusal of before. When the address came from the
   registry, the proposal's line says so: `→ <address> (from the Cogno registry — the professors

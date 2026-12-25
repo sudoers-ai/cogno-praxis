@@ -235,11 +235,11 @@ the full one, and accents decide neither. It is the token rule the rest of this 
 names people by: no `difflib`, no edit distance, no threshold of resemblance. It only ADDS
 matches to the substring that was there. A word of the shorter name that the fuller one does not
 carry stops it («Belmira Astrade» is not «Belmira Quostral Vendrim»), and a cell with the first
-name ALONE designates nobody by the new reading — it could be anyone with that first name, and
-`confirm_swap` moves the first class it finds. It reaches every oversight read and the two writes
-`_visible` scopes (`confirm_swap`, `record_class_response`); the non-oversight, privacy-filtered
-branch (`_own_spellings`) and the pay/e-mail resolver that anchors to the declared cast
-(`_professor_hits` → groups) are untouched.
+name ALONE designates nobody by the new reading — it could be anyone with that first name. It
+reaches every oversight READ; the non-oversight, privacy-filtered branch (`_own_spellings`) is
+untouched. The estimate and the faculty record read names this way too: see «One reading of a
+teacher's name, three doors» below. The writes and the calendar need more than it: «A write or a
+send needs a whole name».
 `tests/unit/test_the_full_name_finds_the_short_grade_class.py`.
 
 ## A swap carries each cell's FORMATTING, not only its text (2026-11-17)
@@ -290,9 +290,167 @@ whatever the month says.
 of the one table the scheduler's host matcher and the host read as well) from the **query only**,
 before the substring and the abbreviation readings. The schedule **cell** is left untouched: a
 title written INTO the professor column is the separate, parked false positive
-(`token-que-e-titulo-ou-particula`), not this. A query that is a title ALONE keeps its tokens, so
-it designates nobody by the name rules rather than reading the whole faculty back.
+(`token-que-e-titulo-ou-particula`), not this. A query that is a title ALONE designates nobody
+rather than reading the whole faculty back.
 `tests/unit/test_the_schedule_query_drops_the_rewrites_title.py`.
+
+## One reading of a teacher's name, three doors
+
+The two sections above taught the LISTING to read a name; the estimate and the faculty record still
+matched a plain substring. So «Professor Belmira Toledano» and «Belmira Souto Toledano» listed two
+classes, had no faculty record, and were «No professor matching…» when the coordination asked what
+she is owed. The three doors now ask `_professor_designates`, and the estimate, whose answer is a
+figure about one person, takes only the whole name for an answer:
+
+| door | asked of | two people fit | the name only resembles one person's |
+|---|---|---|---|
+| `get_professor_schedule` (`_visible`) | each class's professor cell | both, each line with its name | shown, each line with its name |
+| `estimate_professor_pay` (`_resolve_professor`) | each person (`_people_designated` over `_professor_groups`) | refused, both named: one figure cannot be about two people | asked: «Did you mean …?», a part of the name included |
+| `get_professor_info` | each person the professors tab declares (`_declared_people`) | both, each record with its name | shown, each record with its name |
+
+- **A figure needs the whole name**, as a write or a send does (`_by_whole_name`, next section): one
+  person's remuneration must not go out under a colleague's name. «Toledano», «Belmira», a word more, a
+  word skipped or cut may be a colleague the sheets do not hold, so the estimate's refusal names the
+  candidate and asks. The name it proposes is then an answer.
+- **A class written short is asked about, not summed.** With «Belmira Toledano» on the timetable for a
+  declared «Belmira Souto Toledano», the estimate asks whether those classes are hers. «Belmira Souto
+  Toledano (Belmira Toledano)» sums them and the block names the spelling; «Belmira Souto Toledano
+  (Belmira Souto Toledano)» leaves them out and the block says so. The faculty's estimate (`"*"`) still
+  joins them and names them, as before.
+- **One's own pay is one rule for every role** (`_own_spellings`, whole words only). The oversight role
+  used to be read there as it is for a name asked, so a coordinator registered as «Ana» was given the
+  classes of «Mariana». A call with no `role` is refused before a sheet is read (`_NO_ROLE`).
+- **The person is asked, not their short spelling.** With «Belmira Toledano» on the timetable for a
+  declared «Belmira Souto Toledano», «Belmira Quintar Toledano» fits the short spelling only: it is
+  another name, and the estimate and the record find nobody. The listing reads each cell alone, so it
+  still shows the row, under the declared name.
+- **The spacing of a cell is no part of a name** (`_spelled`): two spaces, a tab or a non-breaking
+  space make neither a second person nor a second block in the faculty's estimate.
+- **One spelling designated is the whole person.** The record door answers with every row the tab
+  keeps of them, under whichever spelling.
+- **A full name answers for its owner.** «Belmira Toledano» is also a short way to write «Belmira
+  Souto Toledano» and stands inside «Belmira Toledano Souto»; with all on file, a spelling typed in
+  full is that person. Without this, «name one of them» would have no answer.
+- **A title alone is nobody**, also when its letters are inside a name («dra» in «Valdrana») or the
+  cell carries a title. Where the sheet writes that word in several names, the estimate's refusal
+  still lists them. The cost: somebody whose surname is a title («Mestre») is asked for by more than
+  the surname.
+
+`tests/unit/test_a_teachers_name_is_read_one_way_through_three_doors.py`.
+
+## A write or a send needs a whole name
+
+`confirm_swap`, `record_class_response` and the calendar (`send_schedule_to_calendar`, its preview,
+`calendar_recipient`) took the coordination's `professor` by the listing's reading or by a plain
+substring, and acted on the first row or the first mailbox it fitted. «Ana» moved «Mariana
+Quostral»'s class when her row came first, or when only she taught that day, and mailed the classes
+of both to one of them. The question before the write repeats the name as typed, so nobody could see
+it. They now ask `_by_whole_name`:
+
+- **A title that differs is a difference** (`_titles_agree`). «Dra. Ana Vendrim» is not «Prof. Ana
+  Vendrim»: with only the second on file the door asks, and with both the title asked decides and
+  the bare name asks. A title only one side carries says nothing, and neither does its gender in the
+  name asked: a request translated into English arrives «Professor …» for a «professora». The titles
+  are `honorifics.QUERY_NAME_TITLES`, with «Prof.ª», «Me.», «Ma.», «MSc», «PhD» and «Esp.»; one written
+  AFTER the name («Ana Vendrim, PhD») is not taken off, and that cell is asked about.
+- **ONE person, named in full** — spacing, case and accents aside — against the fullest
+  spelling the sheets have of each. «Professora Ana Vendrim» mails Ana Vendrim's calendar, which used
+  to answer «no e-mail address on file». The classes it touches are those written with a whole name of
+  that person (`_whole_names`: the fullest spelling, and every one the professors tab writes for them).
+- **A short cell is a question** (`_ask_if_hers`). The timetable's «Ana» or «Ana Vendrim» is joined to
+  a declared «Ana Souto Vendrim» because it fits nobody else on file, and a colleague nobody declared
+  would be written the same way. The door names the spelling and gives the call for each answer:
+  «Ana Souto Vendrim (Ana Vendrim)» — the name, and in parentheses the spellings of the sheets that
+  are hers, separated by «;» — or «Ana Souto Vendrim (Ana Souto Vendrim)» when no other one is
+  (`_read_name`). The second stands for every whole name of hers, also where the sheets add a title
+  («Me. Ana Souto Vendrim»). Where the cell could be somebody else on the sheets too, the question names
+  them (`_others_written_so`): with a declared «Ana Edel Vendrim», «Ana Vendrim» may be either, and
+  whoever answers has to know. A swap and an answer ask only when that person has no class on the date under
+  her whole name. The cost is one question where a timetable writes names short; writing the name in
+  full on the timetable, or the short one on the professors tab beside the same address, ends it.
+- **The parentheses only narrow** (`_spellings_of`). They are read off a spreadsheet and typed by a
+  model, so they choose among the spellings a question about that very name could offer — her whole
+  names, the cells that may be hers, an address the tab holds under her name and title — and bring in
+  nothing else. «Ana Souto Vendrim (Otelo)» and «Fulana (Otelo)» are refused and asked about
+  (`_ask_again`), in the same words whether the sheets hold an Otelo or not, and Otelo's class stays.
+  A cell that names two people is ONE cell: it is written in the call without its «;», which stands
+  between two cells there, and read whole before anything is split.
+- **What no door can see is whether the user was asked.** The question writes out the call that answers
+  it, and no argument of a door carries the user's own words, so a model can send that call by itself.
+  With it, it reaches a cell that may be hers and nobody else's; whether that cell IS hers is the user's
+  to say and the application's to confirm (`docs/HOST_INTEGRATION.md`, «The professor a coordinator
+  names»).
+- **An empty day is said only where nothing on it could be hers** (`_faint_rows`). A cell with fewer
+  words of the name, with another title, or with several professors («Ana Vendrim / Otelo Brisalvo»)
+  is asked about in the same words, unless the professors tab declares it as somebody else's name; of a
+  cell with several, each name is held against the tab. A cell with her whole name beside another, or
+  beside a note, is asked about even when she has other classes: «Ana Vendrim (substituta)», «Ana
+  Vendrim - EAD» and one name per line are read as the names they hold (`_names_in`), and the pay
+  estimate and the calendar never leave such a class out without saying so. In the parentheses of an
+  answer, that cell is typed whole.
+- **Two mailboxes under one name may be two people** (`_mailboxes`, `_ask_which_mailbox`): two rows of
+  the professors tab with no address in common. The calendar used to go to the first. The door shows
+  both to the coordination, which reads that column anyway, and takes the answer beside the name:
+  «Ana Vendrim (ana@example.com)» for a calendar, «Ana Vendrim (Ana Vendrim)» to say that it is one
+  person. An address the tab does not hold under that very name is no answer, and one it holds in a cell
+  with others («a2; a3») is refused as not one address: the calendar goes to the address confirmed or to
+  none. An address alone does not say that two rows are one person, so the estimate, the swap and the
+  answer to an invitation still ask for the name. Two NAMES with different
+  addresses («Prof. Ana Vendrim» and «Dra. Ana Vendrim») are two people whatever the answer: no call
+  joins them and no question offers one (`_apart`). A professor sending
+  their own calendar is told there are several, and shown none: one may be a namesake's.
+- **A part of a name does nothing**, however few people it fits. The error names them and says what
+  was not done («More than one professor matches that name: …», «… is not the whole name of a
+  professor here. Did you mean …?»). So does one word that others carry too, a name only the timetable
+  writes that is shorter than a declared one, a short spelling of a
+  declared longer name, and one name with and without a title where the two have different mailboxes.
+- **Which of two classes is a question** (`_the_class`), for a professor moving their own too. A swap
+  took the first row of the date; it now lists that professor's classes of the day, and `turma` and
+  `discipline` bring the answer. A discipline is its whole name, as a professor is: «Orgânica» does not
+  move «Inorgânica». Spacing, case and accents aside, and with or without the note a secretary puts after
+  it («Redes - Reposição»), it is the name the refusal lists. Two rows of one class group and one
+  discipline cannot be told apart here, and the refusal says so. `record_class_response` already asked.
+- **No question comes back to its own answer** (`_ways_out`). Where the name asked about IS a whole
+  name, the refusal ends with the call that settles it: «Ana (Ana)» for the one written exactly so,
+  «Ana Vendrim (Prof. Ana Vendrim; Dra. Ana Vendrim)» when the two are one person.
+- **A refusal repeats the name asked, and every cell of the sheets, on one line and cut** (`_shown`): 100
+  characters, no control or invisible character, no double quote of its own, and between double quotes in
+  every question. A model reads that sentence, and a cell can read as an instruction. The call
+  it proposes still finds a cell it had to cut.
+- **The calendar's other refusals keep their words**: no address on file, an address that is not one,
+  no upcoming classes. A part of a name that has no address to go to is still told that.
+- **In the registry of identities** the address used is the one under that professor's whole name. A
+  label that is part of it, a timetable's short spelling included, can only contradict (two addresses
+  are refused), never answer.
+- **An answer needs a name too.** `record_class_response` from the coordination with no `professor`
+  recorded on the only class of the date, whoever taught it; it now asks, as the swap does.
+- A professor acting on their own classes is not touched: that is `_own_spellings`.
+
+What is left, because nothing in the sheets shows it: two people with one full name and one title and no
+second address on the professors tab; a cell written exactly as the name asked, for somebody whose full
+name is longer; and two people the tab gives ONE address, one name inside the other, which is how it
+says that they are one. A title, an address for each, or the full name on the timetable ends them.
+
+**A short cell is asked about also when the professors tab gives its discipline to that professor
+alone.** Taking it would halve the questions where a timetable writes most names short, and it was tried
+on generated faculties: it moved the class of a colleague with the same first name and the same
+discipline whom the tab did not list, a substitute being the ordinary case.
+
+What it costs is questions, and `tests/unit/test_four_doors_never_choose_the_wrong_professor.py`
+counts them: generated faculties made to collide, the four doors, and for every request whether the
+door was right, asked, found nobody or acted on somebody else. The last is zero but for those three,
+counted apart, and no question comes back to its own answer. Run as a script, the file prints the table,
+and how often a request that is right gets a question.
+
+`tests/unit/test_a_write_or_a_send_needs_a_whole_name.py`,
+`tests/unit/test_an_answer_in_parentheses_only_narrows.py`.
+
+## A discipline's number is part of its name
+
+`discipline="Cálculo I"` read II and III as well: it is inside both, letter by letter. The numbers
+asked — digits or roman numerals, as written — now have to be the subject's (`_numbers`), and the
+first one asked has to number the discipline itself: «Cálculo II - Turma 1» is not «Cálculo 1». A
+query with no number still reads all of them, and «2» is not read as «II».
 
 ## The coordination's e-mail: the tenant's tags, filled from these tools (R-T13, 2026-10-22)
 

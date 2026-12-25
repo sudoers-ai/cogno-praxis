@@ -72,6 +72,28 @@ def test_the_agenda_matcher_finds_the_person_behind_its_titles(title):
     assert _agenda_candidates(f"{title} {_NAME}") == _agenda_candidates(_NAME) == ["h1"]
 
 
+@pytest.mark.parametrize("title, says", [
+    ("Prof.ª", "professor"), ("Profª.", "professor"), ("Prof.º", "professor"), ("Dr.ª", "doctor"),
+    ("Ph.D.", "doctor"), ("PhD", "doctor"), ("Me.", "master"), ("Ma.", "master"), ("MSc.", "master"),
+    ("M.Sc.", "master"), ("Mestra", "master"), ("Esp.", "specialist")])
+def test_the_titles_a_professors_column_writes_are_titles(title, says):
+    from cogno_praxis.coordinator.service import _titles, _untitled
+    assert _schedule_read(f"{title} {_NAME}") == _schedule_read(_NAME)
+    assert _untitled(f"{title} {_NAME}") == _untitled(_NAME) and _titles(f"{title} {_NAME}") == {says}
+
+
+def test_every_title_of_a_query_says_something():
+    from cogno_praxis import honorifics as h
+    assert all(h.title_kind(title)[0] for title in h.QUERY_NAME_TITLES)
+    assert h.title_kind("ana") == ("", "")
+
+
+@pytest.mark.parametrize("name", ["Ma Quostral", "Me Quostral", "M.A. Quostral", "Espartina Quostral"])
+def test_a_word_or_initials_that_only_look_like_a_title_stay_in_the_name(name):
+    from cogno_praxis.coordinator.service import _titles, _untitled
+    assert _titles(name) == frozenset() and _untitled(name) == name.casefold()
+
+
 def test_a_name_that_merely_contains_a_title_is_not_stripped():
     # Control: a title is a WHOLE word. «Pedro» holds «dr» and «Donato» holds «don».
     assert _agenda_candidates("Pedro Donato") == []
@@ -88,7 +110,8 @@ def test_each_reader_keeps_exactly_the_subset_it_had():
     from cogno_praxis import honorifics as h
     assert h.QUERY_NAME_TITLES == frozenset({
         "prof", "profa", "professor", "professora", "dr", "dra", "doutor", "doutora", "mestre",
-        "sr", "sra"})
+        "sr", "sra", "prof.a", "prof.o", "dr.a", "dr.o", "sr.a", "mestra", "msc", "m.sc", "phd",
+        "ph.d", "esp", "me.", "ma."})
     assert h.HOST_NAME_TITLES == frozenset({"dr", "dra", "sr", "sra", "prof", "profa"})
     assert h.HONORIFICS == h.QUERY_NAME_TITLES | h.HOST_NAME_TITLES | h.ROUTING_ADDRESS
 

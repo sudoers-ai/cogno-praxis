@@ -364,14 +364,20 @@ def test_an_oversight_role_naming_a_professor_gets_THAT_professors_estimate_with
     assert A not in block                                 # the caller's own name is not on it
 
 
-def test_the_name_is_resolved_exactly_as_the_listing_resolves_it_folded_substring_no_more_no_less():
+def test_the_name_is_resolved_as_the_listing_resolves_it_and_a_cut_word_is_asked_about():
     """``_visible`` matches an accent-stripped, case-folded SUBSTRING and nothing fuzzier.
     "professor c" and "PROFESSOR C" reach C; "Professor Ç" does too (the fold); a typo does
     not — the listing would show nothing for it, and the estimate refuses rather than
-    guessing whom a wrong spelling meant."""
+    guessing whom a wrong spelling meant. A word CUT ("sor C") lists C's rows, each with its
+    name; a figure is only asked about, because «Ana» is inside «Mariana» in the same way."""
     svc = _svc()
-    for spelling in ("professor c", "PROFESSOR C", "Professor Ç", "sor C"):
+    for spelling in ("professor c", "PROFESSOR C", "Professor Ç"):
         assert svc.estimate_professor_pay(professor=spelling, period="2026-09", **SUPERVISOR).professor == C
+    assert {e.professor for e in svc.get_professor_schedule(
+        professor="sor C", month="2026-09", include_past=True, **SUPERVISOR)} == {C}
+    with pytest.raises(CoordinatorError) as exc:
+        svc.estimate_professor_pay(professor="sor C", period="2026-09", **SUPERVISOR)
+    assert f'Did you mean "{C}"?' in str(exc.value)
     with pytest.raises(CoordinatorError) as exc:
         svc.estimate_professor_pay(professor="Profesor X", period="2026-09", **SUPERVISOR)
     assert 'No professor matching "Profesor X"' in str(exc.value)
@@ -450,7 +456,7 @@ def test_a_non_oversight_caller_asking_for_anybody_else_or_everyone_gets_TODAYS_
         assert str(exc.value) == REFUSAL_TODAY
 
 
-@pytest.mark.parametrize("role", ["", "GUEST", "EMPLOYEE", "SUPERVISOR", "ADMIN", "OWNER"])
+@pytest.mark.parametrize("role", ["GUEST", "EMPLOYEE", "SUPERVISOR", "ADMIN", "OWNER"])
 def test_an_EMPTY_professor_is_STILL_the_caller_for_every_role_and_never_everyone(role):
     """The 2026-09-09 defect stays dead: ``""`` is "me". The SUPERVISOR's ``""`` renders turn
     115's block — one person's 12 h — and not the faculty's 72 h. The mutation «"" is everyone

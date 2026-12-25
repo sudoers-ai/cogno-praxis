@@ -147,7 +147,7 @@ def test_rows_that_are_one_person_written_two_ways_log_nothing(log):
 
 def test_a_schedule_that_cannot_be_read_logs_the_digest_of_its_key_and_the_class(log):
     svc = _service(_BASE_RULES + _PAY_RULES, broken_tab="Secretaria", status=404)
-    svc.estimate_professor_pay(identity_label=ME)
+    svc.estimate_professor_pay(role="EMPLOYEE", identity_label=ME)
     log.clean(AA, KEY_AA, "AA_01", SENTINEL, "sheets.invalid", "Secretaria")
     assert log.of("sheet_unreadable") and set(log.of("sheet_unreadable")) == {
         _unreadable("schedule", 404)}
@@ -155,7 +155,7 @@ def test_a_schedule_that_cannot_be_read_logs_the_digest_of_its_key_and_the_class
 
 def test_an_hours_tab_that_cannot_be_read_says_hours(log):
     svc = _service(_BASE_RULES + _PAY_RULES, broken_tab="Informacoes Adicionais")
-    svc.estimate_professor_pay(identity_label=ME)
+    svc.estimate_professor_pay(role="EMPLOYEE", identity_label=ME)
     log.clean(AA, KEY_AA, SENTINEL, "Informacoes")
     assert _unreadable("hours") in log.of("sheet_unreadable")
     assert {ln.split("tab=")[1].split()[0] for ln in log.of("sheet_unreadable")} <= {
@@ -164,7 +164,7 @@ def test_an_hours_tab_that_cannot_be_read_says_hours(log):
 
 def test_an_ibope_tab_that_cannot_be_read_says_ibope(log):
     svc = _service(_BASE_RULES + _PAY_RULES + IBOPE_RULES, broken_tab="Resultados IBOPE")
-    svc.estimate_professor_pay(identity_label=ME)
+    svc.estimate_professor_pay(role="EMPLOYEE", identity_label=ME)
     log.clean(AA, KEY_AA, SENTINEL, "Resultados")
     assert _unreadable("ibope") in log.of("sheet_unreadable")
 
@@ -177,7 +177,7 @@ def test_a_professors_tab_that_cannot_be_read_says_professors(log):
 
 
 def test_a_sheet_that_reads_logs_nothing_about_it(log):
-    _service(_BASE_RULES + _PAY_RULES).estimate_professor_pay(identity_label=ME)
+    _service(_BASE_RULES + _PAY_RULES).estimate_professor_pay(role="EMPLOYEE", identity_label=ME)
     assert log.of("sheet_unreadable") == []
 
 
@@ -185,7 +185,7 @@ def test_a_sheet_that_reads_logs_nothing_about_it(log):
 
 def test_an_hours_column_that_is_not_on_the_tab_is_named_by_its_role(log):
     rules = _BASE_RULES + f'COLUMN_HOURS: "Horas {SENTINEL}"\n' + _PAY_RULES.split("\n", 1)[1]
-    _service(rules).estimate_professor_pay(identity_label=ME)
+    _service(rules).estimate_professor_pay(role="EMPLOYEE", identity_label=ME)
     log.clean(SENTINEL, "Informacoes", KEY_AA, KEY_BB, "Disciplina")
     assert set(log.of("hours_columns_missing")) == {
         f"stage=coordinator event=hours_columns_missing sheet_sha={sha(key)} missing=hours — "
@@ -195,7 +195,7 @@ def test_an_hours_column_that_is_not_on_the_tab_is_named_by_its_role(log):
 def test_a_discipline_with_no_readable_total_is_named_by_its_row(log):
     hours = [list(_HOURS_AA[0]), list(_HOURS_AA[1]),
              [f"Topicos {SENTINEL}", "a combinar", ME, "alfa@exemplo.invalid"]]
-    _service(_BASE_RULES + _PAY_RULES, hours_aa=hours).estimate_professor_pay(identity_label=ME)
+    _service(_BASE_RULES + _PAY_RULES, hours_aa=hours).estimate_professor_pay(role="EMPLOYEE", identity_label=ME)
     log.clean(SENTINEL, "Topicos", "a combinar", KEY_AA)
     assert set(log.of("hours_unreadable")) == {
         f"stage=coordinator event=hours_unreadable sheet_sha={sha(KEY_AA)} row=3"}

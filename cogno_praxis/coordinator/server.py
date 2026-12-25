@@ -40,6 +40,7 @@ from cogno_praxis.coordinator.service import (
     RECIPIENT_FROM_REGISTRY,
     _norm,
     _parse_date,
+    _shown,
 )
 from cogno_praxis.coordinator.store import InMemorySpreadsheetStore
 from cogno_praxis.coordinator.types import ClassEntry, DailyChecks, ReadReport
@@ -1106,12 +1107,15 @@ def build_server(service: Optional[CoordinatorService] = None, *,
 
     @mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=True))
     def confirm_swap(professor: str = "", *, original_date: str, new_date: str,
-                     reason: str = "", identity_label: str = "", role: str = "") -> str:
+                     reason: str = "", turma: str = "", discipline: str = "",
+                     identity_label: str = "", role: str = "") -> str:
         """Move a professor's class (on ``original_date``) into a free slot (on ``new_date``):
         swaps the content columns, leaving dates fixed. Destructive — confirm with the user
         BEFORE calling. Both dates are DD/MM/YYYY. Leave ``professor`` empty for the caller's
         OWN class: the system resolves it to the caller, as the schedule reads do. The
-        coordination sees every professor, so for them ``professor`` must name whose class it is."""
+        coordination sees every professor, so for them ``professor`` must name whose class it is.
+        ``turma`` and ``discipline`` say WHICH class when that professor has more than one on
+        ``original_date``."""
         # NOT ``_guard``, and that is the whole point of this call site. ``_guard`` RETURNS a
         # sentence, which is right for the six READ tools above it — a read is stamped
         # ``side_effect=False`` whatever it answers. This tool is MUTATING, so a returned
@@ -1124,14 +1128,14 @@ def build_server(service: Optional[CoordinatorService] = None, *,
         try:
             src, dst = svc.confirm_swap(professor=professor, original_date=original_date,
                                         new_date=new_date, identity_label=identity_label,
-                                        role=role)
+                                        role=role, turma=turma, discipline=discipline)
         except CoordinatorAccessError as exc:
             raise CoordinatorError(
                 f"NOT PERMITTED — nothing was swapped. {exc} This is an access rule working as "
                 f"intended, not a failure — state the limit plainly and offer what IS allowed."
             ) from exc
-        return (f"Swapped: {src.professor}'s {src.subject} moved from {src.date_str} "
-                f"to {dst.date_str}.")
+        return (f"Swapped: {_shown(src.professor)}'s {_shown(src.subject)} moved from "
+                f"{_shown(src.date_str)} to {_shown(dst.date_str)}.")
 
     @mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=True))
     def record_class_response(class_date: str, answer: str, professor: str = "",
@@ -1160,7 +1164,7 @@ def build_server(service: Optional[CoordinatorService] = None, *,
                 f"NOT PERMITTED — nothing was recorded. {exc} This is an access rule working as "
                 f"intended, not a failure — state the limit plainly and offer what IS allowed."
             ) from exc
-        what = f"{entry.date_str} · {entry.sheet_key} · {entry.subject}".strip(" ·")
+        what = f"{_shown(entry.date_str)} · {entry.sheet_key} · {_shown(entry.subject)}".strip(" ·")
         if not changed:
             # The no-op says so in the words the house's judge criteria already name, because the
             # alternative reads as a failure: a second "sim" to the same invitation is the SAME

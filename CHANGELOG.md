@@ -161,6 +161,60 @@ closed word. `docs/LEAGUE.md` describes them, and its examples and the README's 
   See `docs/HOST_INTEGRATION.md`, «Whose rows a call may touch».
 - The guide names the four tools that take no role, which a host gates itself: the example does.
 
+### Changed (breaking) — `coordinator`: a door that acts on a professor takes a whole name
+
+- **`coordinator/service.py`: a write or a send acts on ONE professor, named in full.** From the
+  coordination, `confirm_swap`, `record_class_response` and the calendar took a part of a name and
+  acted on the first row or mailbox it fitted: «Ana» could move, answer for or mail «Mariana»'s
+  classes. What a caller sees change (docs/COORDINATOR.md, «A write or a send needs a whole name»):
+  - a part of a name raises `CoordinatorError`, naming who it could be, and does nothing; the whole
+    name acts, with or without a title, so «Professora <whole name>» now has a calendar;
+  - `calendar_recipient` and `professor_email` raise the same error where they returned an address
+    for a part of a name;
+  - a registry label that is only part of the professor's name no longer answers with its address;
+  - a title that differs is a difference: «Dra. Ana Vendrim» does not act for «Prof. Ana Vendrim», and
+    where the sheets hold both, the title asked decides and the bare name asks;
+  - a class the timetable writes under a shorter spelling is asked about, never taken, however well it
+    fits a declared name. The question names everybody on the sheets the cell could be, and gives the
+    call for each answer: `professor="Ana Souto Vendrim (Ana Vendrim)"` says the short spelling is hers,
+    `professor="Ana Souto Vendrim (Ana Souto Vendrim)"` that it is not;
+  - what stands in the parentheses only chooses among the spellings that may be that professor's:
+    «Ana Souto Vendrim (Otelo)» is refused and asked about, and a cell that names two people is one cell;
+  - one name with two e-mail addresses on the professors tab, on two rows, may be two people: the door
+    shows both addresses to the coordination and asks. `professor="Ana Vendrim (ana@example.com)"`
+    says which one a calendar goes to, `professor="Ana Vendrim (Ana Vendrim)"` that it is one person.
+    A professor whose own name holds two is told so, and shown neither. Two names with different
+    addresses are never joined by an answer;
+  - the pay estimate needs the whole name too. «Toledano» alone asked for one Toledano and answered with
+    her remuneration; it is a question now, and so is a class the timetable writes short, which was
+    summed and named under the block;
+  - a full name inside a longer one acts: with «Ana Vendrim» and «Ana Vendrim Souto» on file the estimate
+    asked «which one?» about the first for ever, because her name was the only answer. Where a whole
+    name still has to be asked about (one word others carry too, one name under two titles), the
+    question gives the call that settles it;
+  - with two classes of that professor on the date, `confirm_swap` moved the first on the sheet; it lists
+    them and asks. `turma` and `discipline`, new and optional on the tool and on the service, say which;
+    the discipline by its whole name, so «Orgânica» does not move «Inorgânica»;
+  - «No class found» is not said about a day whose class may be that professor's: a cell with fewer
+    words of the name, with another title, with two professors («Ana Vendrim / Otelo Brisalvo») or with
+    a note («Ana Vendrim (substituta)») is asked about, as a class written short is;
+  - the calendar goes to the address the caller confirmed or to none, and an address alone does not say
+    that two rows of the tab are one person: the pay estimate, the swap and the answer ask for the name;
+  - a refusal repeats at most 100 characters of the name asked and of each cell of the sheets, on one
+    line, between quotes and with no control character;
+  - `record_class_response` from the coordination with no `professor` asks whose class it is.
+  - **What a host has to do**: pass `professor` on as it came, and confirm with the user before an answer
+    in parentheses is used. A question writes out the call that answers it, and nothing a door receives
+    says whether the user was asked. See `docs/HOST_INTEGRATION.md`, «The professor a coordinator names».
+  `tests/unit/test_a_write_or_a_send_needs_a_whole_name.py`,
+  `tests/unit/test_an_answer_in_parentheses_only_narrows.py`; on generated faculties,
+  `tests/unit/test_four_doors_never_choose_the_wrong_professor.py`.
+- **`coordinator/service.py`: one's own pay is read by one rule for every role.** A coordinator
+  registered as «Ana» who asked what they earn was given the classes of «Mariana»: the oversight role
+  read their own name as part of a name. `estimate_professor_pay` now reads a caller's own classes as
+  it does a professor's, whole words only. **A call for one's own pay with no `role` is refused**
+  before anything is read; it was answered as a professor's. A host that spawns the server sends it.
+
 ### Changed
 
 - The bookkeeper's search and the scheduler's name checker fold through `cogno_praxis.textfold.fold`
@@ -264,6 +318,30 @@ closed word. `docs/LEAGUE.md` describes them, and its examples and the README's 
   changes.
 
 ### Fixed
+
+- **`honorifics.py`**: «Prof.ª», «Dr.ª», «Me.», «Ma.», «Mestra», «MSc», «PhD» and «Esp.» before a name
+  are titles for the coordinator (`QUERY_NAME_TITLES`), so a class under «Me. Ana Vendrim» is found by
+  her name. «Me.» and «Ma.» need the dot: «Ma» is a name. A host that reads the same table, or pins its
+  contents in a test, has these words too. New: `title_kind`, what a title says whatever its gender.
+- **`coordinator/service.py`**: a `discipline` asked with a number reads that number only: «Cálculo I»
+  no longer reads «Cálculo II».
+- **`scheduler/names.py`**: an honorific («dr», «dra», «sr», «sra») leaves a professional's name only
+  as a whole word, so two names that differ by those letters are two people again and a booking no
+  longer resolves to the other's agenda. A title glued to the name («drotavio») is part of the word:
+  it resolves to nobody and the caller asks. `tests/unit/test_an_agenda_title_is_a_whole_word.py`.
+- **`coordinator/service.py`**: the pay estimate and the faculty record find a teacher by the
+  listing's reading (the title dropped, a word more or less, whatever the spacing of the cell), and
+  a figure, like whatever is written or sent, needs the whole name («Changed (breaking)», above).
+  What a caller sees change:
+  - two possible teachers: the estimate refuses and names them; the record shows both;
+  - a name that only resembles the one candidate's (a longer one, a skipped or a cut word, a title
+    with part of a name) no longer finds nobody, nor pays the shorter record: the estimate asks «Did
+    you mean …?» and answers when called again with that name. The record and the listing show the
+    row, under its own name;
+  - a different middle name is a different person, also where the timetable writes the short form;
+  - a title alone is nobody at the three doors. The cost: a surname that is also a title («Mestre»),
+    asked for alone, finds nobody.
+  `tests/unit/test_a_teachers_name_is_read_one_way_through_three_doors.py`.
 
 - **`bookkeeper.ledger`: a non-countable unit keeps its fraction.** An amount of up to two decimals
   is read back as it was written, by `posting`, `legs` and `balance`, on `Ledger` and

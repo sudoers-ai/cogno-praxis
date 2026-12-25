@@ -190,7 +190,7 @@ def test_control_two_entries_with_different_addresses_never_pick_one():
 def test_twin_two_entries_with_different_addresses_are_refused_by_name():
     """…and the refusal says WHY, naming the labels — never the addresses."""
     out = _preview(_TWO)
-    assert "2 people in this institution's registry match Otelo Brisa" in out, out
+    assert '2 people in this institution\'s registry match "Otelo Brisa" and their' in out, out
     assert "(Otelo, Otelo Brisa)" in out
     assert "professors tab" in out
 
