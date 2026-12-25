@@ -180,12 +180,62 @@ def test_the_whole_name_mails_her_classes_to_her(day, asked):
     assert (preview.count, preview.recipient) == (2, "ana@example.com")
 
 
-def test_a_declared_full_name_reaches_the_class_the_timetable_writes_short():
-    # The tab declares her; the short spelling fits nobody else, so it is hers.
-    svc = _svc([_MARIANA, "Ana Vendrim"], tab=[("Ana Souto Vendrim", "ana@example.com"), _TAB[1]])
-    assert _record(svc, "Ana Souto Vendrim")[0].subject == "Disciplina 1"
-    assert _send(svc, "Ana Souto Vendrim")[1] == "ana@example.com"
-    assert _swap(svc, "Ana Souto Vendrim")[0].subject == "Disciplina 1"
+# ── a short cell is a question ───────────────────────────────────────────────────────────────
+_FULL = "Ana Souto Vendrim"
+
+
+@_DOORS
+@pytest.mark.parametrize("cell", ["Ana", "Ana Vendrim", "Ana  Souto"])
+def test_a_class_the_timetable_writes_short_is_asked_about(door, what, nothing, cell):
+    # It fits nobody else on file; a colleague nobody declared would be written the same way.
+    svc, short = _svc([cell], tab=[(_FULL, "ana@example.com")]), " ".join(cell.split())
+    no = ("there is no class of theirs to send" if door is _send
+          else f"{_FULL} has no class on {_DAY}")
+    assert _refused(door, svc, _FULL) == (
+        f'The schedule writes "{short}", which may be {_FULL} or somebody else. Nothing was '
+        f"{nothing}. ASK the user whether it is the same person: if it is, call again with "
+        f'professor="{_FULL} ({short})"; if it is not, {no}.')
+
+
+@pytest.mark.parametrize("cell", ["Ana", "Ana Vendrim"])
+@pytest.mark.parametrize("asked", [_FULL, f"Professora {_FULL}"])
+def test_the_caller_who_says_the_short_spelling_is_hers_reaches_the_class(cell, asked):
+    day, tab, sender = [_MARIANA, cell], [(_FULL, "ana@example.com"), _TAB[1]], RecordingCalendarSender()
+    assert _record(_svc(day, tab=tab), f"{asked} ({cell})")[0].subject == "Disciplina 1"
+    assert _swap(_svc(day, tab=tab), f"{asked} ({cell})")[0].subject == "Disciplina 1"
+    assert _send(_svc(day, tab=tab), f"{asked} ({cell})", sender)[:2] == (1, "ana@example.com")
+
+
+@_DOORS
+@pytest.mark.parametrize("asked", [
+    f"{_FULL} (Mariana)", "Ana (Ana Vendrim)", f"{_FULL} (Ana Vendrim; Otelo)", f"{_FULL} ()"])
+def test_parentheses_that_name_no_spelling_of_the_sheets_settle_nothing(
+        door, what, nothing, asked):
+    _refused(door, _svc(["Ana Vendrim"], tab=[(_FULL, "ana@example.com")]), asked)
+
+
+def test_a_calendar_with_some_classes_written_short_is_asked_about_once():
+    svc = _svc([_FULL, "Ana Vendrim"], later=["Ana"], tab=[(_FULL, "ana@example.com")])
+    said = _refused(_send, svc, _FULL)
+    assert 'The schedule writes "Ana Vendrim" and "Ana", which may be' in said
+    # Each answer has its call: all of them, one of them, or none but the name in full.
+    for answer, classes in [("Ana Vendrim; Ana", 3), ("Ana", 2), (_FULL, 1)]:
+        assert answer in ("Ana",) or f'professor="{_FULL} ({answer})"' in said
+        assert _send(svc, f"{_FULL} ({answer})")[:2] == (classes, "ana@example.com")
+
+
+def test_an_address_under_the_registry_is_found_with_the_spelling_said():
+    svc = _svc(["Ana Vendrim"], tab=[(_FULL, "")])
+    hers = _registry((_FULL, "ana@example.com"))
+    assert _send(svc, f"{_FULL} (Ana Vendrim)", identity_directory=hers)[1] == "ana@example.com"
+
+
+def test_a_shorter_name_the_tab_declares_with_the_same_address_is_hers():
+    # Two rows of the tab, one address, one name inside the other: the tab says they are one person.
+    svc = _svc(["Ana Vendrim"], tab=[(_FULL, "ana@example.com"), (_ANA, "ana@example.com")])
+    for asked in (_FULL, _ANA):
+        assert _record(svc, asked)[0].subject == "Disciplina 0"
+        assert _send(svc, asked)[1] == "ana@example.com"
 
 
 @_DOORS
@@ -350,12 +400,13 @@ def test_the_timetables_short_spelling_is_not_her_label_in_the_registry():
     full = "Ana Souto Vendrim"
     svc = _svc([_ANA], tab=[(full, "")])
     short = _registry((_ANA, "outra@example.com"))
+    said = f"{full} ({_ANA})"
     with pytest.raises(CoordinatorError, match="There is no e-mail address on file"):
-        _send(svc, full, identity_directory=short)
-    assert _send(svc, full, identity_directory=_registry((full, "ana@example.com")))[1] == (
+        _send(svc, said, identity_directory=short)
+    assert _send(svc, said, identity_directory=_registry((full, "ana@example.com")))[1] == (
         "ana@example.com")
     with pytest.raises(CoordinatorError, match="cannot choose between them"):
-        _send(svc, full, identity_directory=[*short, *_registry((full, "ana@example.com"))])
+        _send(svc, said, identity_directory=[*short, *_registry((full, "ana@example.com"))])
 
 
 def test_a_part_of_a_name_does_not_reach_the_registrys_address_either():

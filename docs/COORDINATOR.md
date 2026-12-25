@@ -345,9 +345,16 @@ it. They now ask `_by_whole_name`:
   name asked: a request translated into English arrives «Professor …» for a «professora».
 - **ONE person, named in full** — spacing, case and accents aside — against the fullest
   spelling the sheets have of each. «Professora Ana Vendrim» mails Ana Vendrim's calendar, which used
-  to answer «no e-mail address on file». The classes it touches are that person's: those written with
-  the whole name, and those under a short spelling the declared cast joins to it (`_professor_groups`).
-  With several rows on the date, one under the whole name comes first, spaced as asked if there is one.
+  to answer «no e-mail address on file». The classes it touches are those written with a whole name of
+  that person (`_whole_names`: the fullest spelling, and every one the professors tab writes for them).
+- **A short cell is a question** (`_ask_if_hers`). The timetable's «Ana» or «Ana Vendrim» is joined to
+  a declared «Ana Souto Vendrim» because it fits nobody else on file, and a colleague nobody declared
+  would be written the same way. The door names the spelling and gives the call for each answer:
+  «Ana Souto Vendrim (Ana Vendrim)» — the name, and in parentheses the spellings of the sheets that
+  are hers, separated by «;» — or «Ana Souto Vendrim (Ana Souto Vendrim)» when no other one is
+  (`_said_spellings`). A swap and an answer ask only when that person has no class on the date under
+  her whole name. The cost is one question where a timetable writes names short; writing the name in
+  full on the timetable, or the short one on the professors tab beside the same address, ends it.
 - **A part of a name does nothing**, however few people it fits. The error names them and says what
   was not done («More than one professor matches that name: …», «… is not the whole name of a
   professor here. Did you mean …?»). So does one word that others carry too, a short spelling of a
@@ -361,8 +368,8 @@ it. They now ask `_by_whole_name`:
   recorded on the only class of the date, whoever taught it; it now asks, as the swap does.
 - A professor acting on their own classes is not touched: that is `_own_spellings`.
 
-What is left, on purpose: an undeclared colleague whose name is a shorter form of a declared one is
-read as that person, on these doors as in the estimate, until the professors tab declares them.
+What is left: two people with one full name and one title, with no second address on the professors
+tab. Nothing in the sheets tells them apart; a title, or an address for each, does.
 
 `tests/unit/test_a_write_or_a_send_needs_a_whole_name.py`.
 

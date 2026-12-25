@@ -276,6 +276,10 @@ closed word. `docs/LEAGUE.md` describes them, and its examples and the README's 
   - a registry label that is only part of the professor's name no longer answers with its address;
   - a title that differs is a difference: «Dra. Ana Vendrim» does not act for «Prof. Ana Vendrim», and
     where the sheets hold both, the title asked decides and the bare name asks;
+  - a class the timetable writes under a shorter spelling is asked about, never taken, however well it
+    fits a declared name. The question gives the call for each answer: `professor="Ana Souto Vendrim
+    (Ana Vendrim)"` says the short spelling is hers, `professor="Ana Souto Vendrim (Ana Souto
+    Vendrim)"` that it is not;
   - `record_class_response` from the coordination with no `professor` asks whose class it is.
   `tests/unit/test_a_write_or_a_send_needs_a_whole_name.py`.
 - **`coordinator/service.py`**: a `discipline` asked with a number reads that number only: «Cálculo I»

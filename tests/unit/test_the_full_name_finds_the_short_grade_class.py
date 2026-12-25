@@ -87,12 +87,15 @@ def test_the_full_registry_name_finds_the_class_the_grade_keeps_short():
 
 
 def test_a_swap_named_by_the_full_registry_name_moves_the_short_class():
-    """The swap, named by the cadastro, locates the class the grade keeps short and exchanges it
-    into the free slot — because the professors tab DECLARES her, and the short spelling fits
-    nobody else there: it is hers."""
+    """The swap, named by the cadastro, locates the class the grade keeps short, asks whether that
+    short spelling is hers — a colleague nobody declared would be written the same way — and
+    exchanges it into the free slot once the caller says so."""
     svc = _svc([_row("13", GRADE_SHORT), _free("16")], declared=[CADASTRO_FULL, OTHER_BELMIRA])
-    src, dst = svc.confirm_swap(professor=CADASTRO_FULL, original_date="13/11",
-                                new_date="16/11", **OVERSIGHT)
+    with pytest.raises(CoordinatorError, match=f'The schedule writes "{GRADE_SHORT}"'):
+        svc.confirm_swap(professor=CADASTRO_FULL, original_date="13/11", new_date="16/11",
+                         **OVERSIGHT)
+    src, dst = svc.confirm_swap(professor=f"{CADASTRO_FULL} ({GRADE_SHORT})",
+                                original_date="13/11", new_date="16/11", **OVERSIGHT)
     assert src.professor == GRADE_SHORT
     assert (src.date_str, dst.date_str) == ("13/11/2026", "16/11/2026")
 
