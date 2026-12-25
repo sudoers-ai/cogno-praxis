@@ -3,7 +3,8 @@
 A student does the work in the companion learning app, which mints a delivery token; the Cogno
 reads it, confirms whose it is, mints the codes that open the next level (per student or per
 class) and credit coins, and computes the grade. This package is only that arithmetic and
-parsing — no database, no network, no model, no registered tool, no stored state or balance.
+parsing — no database, no network, no model, no registered tool, no stored state or balance. One
+module writes, :mod:`cogno_praxis.league.book`, and only to the ledger the caller hands it.
 
 * :mod:`cogno_praxis.league.keys` — reading a delivery token (treated as text from a stranger),
   the ownership check against a contact's e-mails, and minting/reading the opening and credit
@@ -33,6 +34,7 @@ re-exported here, because their verbs only say what they do next to the module's
 * :mod:`cogno_praxis.league.exam` — an exam's rules, one person's record of it, the clock and the score.
 * :mod:`cogno_praxis.league.lab` — the judging of a practice lab's answers, package and certificates.
 * :mod:`cogno_praxis.league.lab_summary` — a practice lab in counts that name nobody.
+* :mod:`cogno_praxis.league.book` — the token economy as postings on a ledger the caller supplies.
 """
 
 from cogno_praxis.league.coins import (

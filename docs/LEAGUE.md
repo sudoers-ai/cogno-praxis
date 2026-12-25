@@ -7,12 +7,13 @@ the league around those codes. They are imported by path, one module at a time, 
 (`preview`, `read_stories`, …) only say what they do next to the module's name.
 
 The same line holds for all of them: the package computes, and the application that imports it keeps
-the records, sends the messages and reads the clock. A `validate_*` function refuses with
-`league.errors.LeagueDataError`, whose message is a closed word. The tolerant readers (`read_stories`,
-`read_narrations`, `read_call_ref`) drop what is malformed instead of refusing it, and that is about
-the shape of a document, not a promise that nothing raises: a number no document should hold, such as
-infinity, may still raise Python's own error. The readers of a code (`read_certificate` and the rest of
-`league.keys`) refuse by raising `LeagueKeyError`. A caller that must go on wraps the call.
+the records, sends the messages and reads the clock. One module writes, `league.book`, and only to the
+ledger it is given. A `validate_*` function refuses with `league.errors.LeagueDataError`, whose message
+is a closed word. The tolerant readers (`read_stories`, `read_narrations`, `read_call_ref`) drop what is
+malformed instead of refusing it, and that is about the shape of a document, not a promise that nothing
+raises: a number no document should hold, such as infinity, may still raise Python's own error. The
+readers of a code (`read_certificate` and the rest of `league.keys`) refuse by raising
+`LeagueKeyError`. A caller that must go on wraps the call.
 
 The engine modules have no number of their own for what a league decides, such as an hour, a pass mark
 or a wait. Those are arguments without a default, and the ones in these examples are invented.
@@ -117,3 +118,72 @@ raises `LabDataError`, and a stored exam record that cannot be read raises `Unre
 Stored forms, which do not change: the exam record (`exam.to_json`), the `exam` block of the
 configuration, the lines of the `LAB1` package, the answer sheet and its fingerprint, the result codes
 of the lab, the keys `<course>:<stage>` and `<course>:fim` of a lab record, and the keys of the summary.
+
+## The token book
+
+| Module | What it does |
+|---|---|
+| `league.book` | the loans, purchases, charges and credits of `league.economy`, written as postings on a double-entry ledger, and the standing of a member |
+
+It is the one module of the package that writes, and it writes only to the ledger it is given. Each
+event has a posting key of its own, so running an operation again moves nothing.
+
+```python
+import asyncio
+from datetime import date
+from cogno_praxis.league import book
+
+async def main():
+    ledger, kept = book.InMemoryTokenLedger(), []
+    usual = book.EconomyDefaults(loan=800, return_pct=25, repay_pct=40, due_days=45, price_pct=35,
+                                 min_title=2)
+    economy = book.economy_config({"economy": {"enabled": True}}, defaults=usual)
+    async def save_contract(**terms): kept.append(terms)
+    # the key of a credit names one event in the whole book, so it starts with the member
+    await book.post_credits(ledger, hero=7, credits=[book.Credit("7:work-1", 1_500, "2030-01-07")])
+    loan = await book.lend(ledger, save_contract, sponsor=7, protege=9, economy=economy, title=2,
+                           has_open_loan=False, in_debt=False, today=date(2030, 1, 7))
+    assert loan.lent and kept[0]["terms"].owed == 1_000
+    assert await ledger.balance(book.hero_account(7)) == 700
+
+asyncio.run(main())
+```
+
+What the application supplies:
+
+- the book: `token_ledger(acquire, scope)` over Postgres, in a scope apart from any book of money;
+- the numbers of the economy (`EconomyDefaults`), for the keys its `economy` block leaves out. A number
+  that makes no sense (a loan of 0, a percentage over 100, no days to repay) is refused when the object is
+  built. What the work of a course is worth still comes from the table of `league.economy`;
+- the key of each credit, which names one event in the whole book. When two members can earn the same
+  thing, the member goes in the key (`7:work-1`): with the same key the second member gets nothing and is
+  counted as booked;
+- a lock per member around each operation, on the member who pays. The ledger keeps one account from
+  going below zero, but «only the free balance may be spent» weighs two. When it is an advisory lock of
+  the same database, its key must differ from the one the ledger takes, `<scope>/<unit>/<account>`;
+- `save_contract`, awaited after a loan is in the book, which keeps the first terms it is given. It is
+  never called for a sponsor who is not in the posting;
+- the root member's account, or `None` when the league has no root;
+- `on_event(action, result, n)`, if it wants to log or count the writes. The hook gets closed words and
+  one number, never a member, a code or an amount;
+- a run from time to time that posts again what the ledger refused. A refusal is reported in the
+  result and to the hook, and is not raised.
+
+Two sponsors may lend to the same newcomer at the same moment, and the lock per member does not order
+them, because each one locks an account of their own. `lend` writes, reads the posting back and keeps the
+terms only for the sponsor whose leg is there; the other is told that the loan is already in the book. For
+that to hold, the store under the ledger guarantees three things:
+
+- **one posting per key, whole.** The legs of a posting go in one transaction, in the same order and under
+  a unique id made of the key and the leg's position, so a second loan waits for the first and adds none of
+  its legs. The Postgres store has the primary key (`scope`, `tx_id`) and `ON CONFLICT DO NOTHING` for this.
+  It does NOT raise for the second writer, which is why a `post` that returned proves nothing about who lent;
+- **committed when `post` returns.** `acquire` hands out a connection that is not inside a transaction of the
+  caller's, or the posting is only a savepoint that the others cannot see and that may still be undone;
+- **a read that sees it.** `posting(key)`, called after `post`, reads the committed rows: from the same
+  primary and not from a replica that lags, and under `READ COMMITTED`, not from an older snapshot.
+
+Stored forms, which do not change: the unit `TOKEN`; the accounts `heroi:<n>`, `divida:<n>`,
+`catalogo:<course>`, `criacao` and `dividas`; the posting keys `cria:`, `emp:`, `cob:`, `preco:` and
+`mestre:`; the memo `quitacao`; the words of an event; the `economy` block of the configuration; and the
+`EXTRATO-` code.

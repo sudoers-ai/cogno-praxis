@@ -1,8 +1,6 @@
 # Changelog
 
-## Unreleased — the voice prompts carry no emoji clause; `league`: public names, course tokens and the entry block; `scheduler`: the reader of the appointment listing
-## Unreleased — the voice prompts carry no emoji clause; `league`: public names, course tokens, the entry block, and stories, narrations and plays
-## Unreleased — the voice prompts carry no emoji clause; `league`: public names, course tokens, the entry block, stories, narrations, plays, exams and the practice lab
+## Unreleased — the voice prompts carry no emoji clause; `league`: public names, course tokens, the entry block, stories, narrations, plays, exams, the practice lab and the token book; `scheduler`: the reader of the appointment listing
 
 ### Added
 
@@ -54,6 +52,14 @@
   (`validate_answer_sheet`), and whose public view has nothing that depends on the answers, not even a
   fingerprint (`public_answer_sheet`); the rating in a short reply (`read_rating`) and the counts per
   stage (`summarize_lab`), which name nobody. `docs/LEAGUE.md` describes the three modules.
+- **`league.book`**: the token economy as postings on the bookkeeper's double-entry ledger
+  (`token_ledger` over Postgres, `InMemoryTokenLedger` for tests). `post_credits`, `lend`, `buy`,
+  `charge` and `raise_root_ceiling` each write one posting under a key that names the event, so a
+  repeat moves nothing; of two sponsors who lend to the same member at once, only the one in the posting
+  is given the terms; `standing` and `statement_code` say where a member is. The caller supplies the
+  numbers of the economy (`EconomyDefaults`, which refuses the ones that make no sense), the root account,
+  a `save_contract` that keeps the terms of a loan, a lock per member and, optionally, an `on_event` hook
+  that gets closed words and a count. The module logs nothing.
 - **`cogno_praxis.textfold`**: `fold`, the accent-and-case fold for comparing two texts.
 
 ### Changed
