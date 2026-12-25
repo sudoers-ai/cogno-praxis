@@ -488,6 +488,16 @@ async def test_a_send_nobody_knows_the_end_of_takes_its_place_in_the_day():
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("answer", [Delivery.REFUSED, Delivery.UNSURE])
+@pytest.mark.parametrize("options,tries", [({}, 2), ({"failed_counts": False}, 6)], ids=["default", "turned_off"])
+async def test_a_channel_that_fails_is_tried_as_often_as_the_day_of_the_group_takes(options, tries, answer):
+    channel, ledger = Channel(*[answer] * 6), Ledger()
+    sends = [(await _send(channel, ledger, _data(LAMP, TREE, per_day=2), **options))[0] for _ in range(6)]
+    assert [send.delivery for send in sends[:tries]] == [answer] * tries and len(ledger.lines) == tries
+    assert [send.reason for send in sends[tries:]] == ["group_full"] * (6 - tries)
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize("failed_counts,goes", [(True, TREE), (False, LAMP)])
 async def test_what_counts_for_the_day_counts_for_whose_turn_it_is(failed_counts, goes):
     before = [_line(LAMP, ok=False, day="2031-03-01"), _line(LAMP, ok=False, day="2031-03-02"),

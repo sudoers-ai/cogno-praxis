@@ -269,7 +269,7 @@ def least_sent(items: "Sequence[Mapping[str, Any]]", sent: "Iterable[Sent]", gro
 
     ``sent`` are the lines of :data:`~cogno_praxis.league.records.SENT_GALLERY`. A send that is not known to
     have arrived counts, because it may have. With ``failed_counts=False`` it does not, and an item whose
-    answer was lost can be the next one again."""
+    answer was lost can be the next one again, however often that happens."""
     active = [item for item in items if item.get("active", True) is True]
     if not active:
         return None
@@ -373,7 +373,9 @@ async def send_gallery_item(*, scope: str, channel: str, group: str, data: objec
     Two options are weaker, and are for an application that already works that way. ``repeat_unsure=True``
     sends the link after an image whose answer was lost, so the group may see the item twice.
     ``failed_counts=False`` leaves out of the group's day, and of the choice, every send that is not known to
-    have arrived, so a group may get more than its day takes.
+    have arrived. Then nothing limits the sends that fail: the ledger counts for the company's day only what was
+    delivered, so with a channel that is down every call tries again, and a group may get more than its day
+    takes when the answers were lost. An application that wants it has to say so.
 
     A :class:`~cogno_praxis.league.errors.LeagueDataError` for a call that does not say whose gallery it is,
     where it goes or in which zone the day is. Neither a channel nor a ledger that fails makes it raise."""
