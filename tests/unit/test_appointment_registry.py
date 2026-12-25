@@ -235,7 +235,9 @@ async def test_the_exact_line_is_pinned():
 
 @pytest.mark.parametrize("executions", [
     None, [], [None], [object()], [Read(None)], [Read("")], [Read("[CONFIRMED]")],
-    [Read("Free slots for Dr. Ulpiano Krusvel (pro_krusvel) on 2026-07-03: 10:00")]])
+    [Read("Free slots for Dr. Ulpiano Krusvel (pro_krusvel) on 2026-07-03: 10:00")]],
+    ids=["none", "empty", "none-item", "foreign-object", "read-none", "read-empty", "state-only",
+         "free-slots"])
 def test_what_is_no_listing_reads_as_nothing_and_never_raises(executions):
     assert appointments_from_reads(executions) == {}
 
