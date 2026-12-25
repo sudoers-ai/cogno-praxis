@@ -427,6 +427,27 @@ class SchedulerError(RuntimeError):
     """A recoverable domain error (unknown host, slot taken, past date, unknown id)."""
 
 
+# Two sentences a model may read. They name no role on purpose: a list of roles is an invitation to
+# pick the widest one. They say nothing about the appointment that was asked for either.
+_ROLE_MISSING = ("the host did not say who is asking: the caller's role is missing. The host passes it "
+                 "with every call; never fill it in yourself")
+_IDENTITY_MISSING = ("the host did not say who is asking: this role sees only its own appointments and "
+                     "no identity came with it")
+
+
+def _role_of(role: object) -> str:
+    """The role of whoever is asking, in capitals. A call that does not say it is REFUSED, never
+    widened: no role, a blank one and a value that is no text are all nobody's.
+
+    The blanks around a role are NOT taken off, so ``" ADMIN "`` is a role this vertical does not
+    know. Only ASCII is put in capitals: ``upper`` turns the dotless ``ı`` into ``I`` and the long
+    ``ſ`` into ``S``, which would read a word nobody configured as an oversight role."""
+    said = role if isinstance(role, str) else ""
+    if not said.strip():
+        raise SchedulerError(_ROLE_MISSING)
+    return said.upper() if said.isascii() else said
+
+
 class SchedulerService:
     def __init__(
         self,
@@ -828,18 +849,18 @@ class SchedulerService:
 
         - GUEST → only their own bookings (``guest_id == identity_id``)
         - EMPLOYEE → only their own host agenda (``host_id == identity_id``)
-        - SUPERVISOR / ADMIN / SECRETARY → everything in the scope (no id filter)
+        - SUPERVISOR / ADMIN / SECRETARY → everything in the scope, or the part of it that the
+          explicit ``host_id``/``guest_id``/``with_name`` name: a filter NARROWS what they see
+        - any other role → the narrowest view, the bookings of that ``identity_id``
 
         The host AUTHORISES (it assigns the ``identity_id`` + ``role``); the vertical just maps
-        role→column and the store filters. When ``role`` is omitted the explicit
-        ``host_id``/``guest_id``/``with_name`` filters pass through (internal / test use) — but
-        an AUTHENTICATED caller (an ``identity_id``) with no role and no explicit filter is
-        scoped to its OWN bookings, never the whole scope: a blank role must not widen
-        visibility. Only the standalone/demo path (no identity and no role) sees everything.
+        role→column and the store filters.
 
-        **A role that is scoped to its own rows, with no id, owns none**: a GUEST, an EMPLOYEE or an
-        unknown role whose ``identity_id`` is blank gets an empty list — never the bookings nobody
-        owns, never a professional's blocks (:mod:`cogno_praxis.authorship`).
+        **A call that does not say who is asking is REFUSED**, before the store is asked and before
+        anything is swept: one with no ``role``, whatever else it carries, and one whose role sees
+        only its own rows and whose ``identity_id`` is blank (:mod:`cogno_praxis.authorship`). An
+        empty list would read as «there is nothing on the agenda», which nobody looked up. The
+        filters of a role that sees only its own rows are ignored: they never widen it.
 
         By default only the LIVE agenda is returned — ``ACTIVE_STATUS`` (PENDING/CONFIRMED).
         Terminal rows (CANCELED/COMPLETED) are hidden so a stale cancellation never leaks into
@@ -851,29 +872,21 @@ class SchedulerService:
         AFTER the role visibility. Deterministic here — leaving it to the model ("only pending"
         as a prompt constraint over a mixed listing) is exactly what made the executor act on
         the wrong subset. An explicit terminal status (CANCELED/COMPLETED) implies history."""
-        self._sweep_expired()      # past-dated LIVE rows terminalize before ANY view resolves
-        if role is not None:
-            r = role.upper()
-            if r in OVERSIGHT_ROLES:
-                appts = self.store.list()         # unscoped oversight — all agendas in scope
-            elif not caller_id(identity_id):
-                appts = []                        # nobody owns nothing, and the store is not asked
-            elif r == EMPLOYEE_ROLE:
-                appts = self.store.list(host_id=identity_id)
-            else:
-                # a GUEST; and an unknown role → fail-safe to the same narrowest view (own
-                # bookings), never "see all"
-                appts = self.store.list(guest_id=identity_id)
-        elif identity_id and host_id is None and guest_id is None and with_name is None:
-            # Role OMITTED but the caller is AUTHENTICATED (an identity, no explicit filter).
-            # It must not fall through to the whole scope — an authenticated caller whose role
-            # arrived blank would otherwise see every agenda. Scope to their own bookings (the
-            # narrowest view, as the unknown-role branch does). The standalone/demo path (no
-            # identity AND no role) keeps full visibility below, and an explicit
-            # host_id/guest_id/with_name filter is still honoured there (internal/test use).
-            appts = self.store.list(guest_id=identity_id) if caller_id(identity_id) else []
+        r = _role_of(role)
+        if r not in OVERSIGHT_ROLES and not caller_id(identity_id):
+            raise SchedulerError(_IDENTITY_MISSING)
+        # Past-dated LIVE rows terminalize before ANY view resolves, and after the refusals: a
+        # refused call writes nothing.
+        self._sweep_expired()
+        if r in OVERSIGHT_ROLES:               # everything, or what an explicit filter leaves of it
+            asked = {"host_id": host_id, "guest_id": guest_id, "with_name": with_name}
+            appts = self.store.list(**{k: v for k, v in asked.items() if v is not None})
+        elif r == EMPLOYEE_ROLE:
+            appts = self.store.list(host_id=identity_id)
         else:
-            appts = self.store.list(host_id=host_id, guest_id=guest_id, with_name=with_name)
+            # a GUEST; and an unknown role → fail-safe to the same narrowest view (own
+            # bookings), never "see all"
+            appts = self.store.list(guest_id=identity_id)
         if status is not None and status.strip():
             s = status.strip().upper()
             if s not in VALID_STATUS:
@@ -994,15 +1007,14 @@ class SchedulerService:
         - GUEST may only touch their OWN booking (``guest_id``)
         - EMPLOYEE may only touch their OWN agenda (``host_id``)
         - SUPERVISOR / ADMIN / SECRETARY → unscoped oversight
+        - any other role touches nothing
 
-        When ``role`` is omitted (internal / test callers, or the demo guest with no stable id
-        — the host does not inject then) the check is skipped: the host is what authorises,
-        the same contract as ``list_appointments``. Visibility already hides other people's
-        rows; this is the second layer — a stale/leaked id can no longer mutate a row the
-        caller does not own."""
-        if role is None:
-            return
-        r = role.upper()
+        A call with no ``role`` is refused, never let through: the id of an appointment says
+        nothing about who is asking. The three writes ask :func:`_role_of` before they read the
+        row too, so such a call does not even learn that the id exists. Visibility already hides
+        other people's rows; this is the second layer — a stale/leaked id can no longer mutate a
+        row the caller does not own."""
+        r = _role_of(role)
         if r in OVERSIGHT_ROLES:
             return
         if r == GUEST_ROLE:
@@ -1047,6 +1059,7 @@ class SchedulerService:
         - **reviving checks the slot HERE**, not in the store. Only the Postgres adapter raises
           ``SlotTakenError``; the in-memory store overwrites blindly, so relying on the store
           meant the shipped default double-booked."""
+        _role_of(role)                         # who is asking, before the store is
         appt = self.store.get(appointment_id)
         if appt is None:
             raise SchedulerError(f"unknown appointment: {appointment_id}")
@@ -1175,6 +1188,7 @@ class SchedulerService:
           update_status, but the caller can now SAY "it was already canceled" so the model
           notices it acted on a stale id instead of narrating a fresh cancellation;
         - COMPLETED → ALLOWED, and the reason is recorded. See the note at the guard."""
+        _role_of(role)                         # who is asking, before the store is
         appt = self.store.get(appointment_id)
         if appt is None:
             raise SchedulerError(f"unknown appointment: {appointment_id}")
@@ -1224,6 +1238,7 @@ class SchedulerService:
         not the catalog's, which may have changed — and re-verifies the WHOLE interval fits and
         clears every other booking at the new time.
         """
+        _role_of(role)                         # who is asking, before the store is
         self._guard_service_id(service_id)
         appt = self.store.get(appointment_id)
         if appt is None:

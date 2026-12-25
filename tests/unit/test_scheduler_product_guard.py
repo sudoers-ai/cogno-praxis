@@ -56,9 +56,9 @@ def test_the_guard_also_covers_check_and_reschedule():
     with pytest.raises(SchedulerError):
         svc.check_availability("belmira", _DAY, service_id="product:shampoo_reparador")
     appt = svc.book("belmira", _DAY, "10:00", "Thessaly Vendrim")
-    with pytest.raises(SchedulerError):
+    with pytest.raises(SchedulerError, match="PRODUCT"):
         svc.reschedule(appt.appointment_id, _DAY, "11:00",
-                       service_id="product:shampoo_reparador")
+                       service_id="product:shampoo_reparador", role="ADMIN")
 
 
 def test_without_a_catalog_a_service_id_is_inert_and_booking_is_unchanged():

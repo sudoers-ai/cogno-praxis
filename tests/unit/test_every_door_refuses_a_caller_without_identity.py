@@ -115,8 +115,7 @@ VERTICALS: "dict[str, Vertical]" = {
     "scheduler": Vertical(
         build=_agenda, server=scheduler_server,
         marks=("Zilda", "Rute", "Otto", "congress", "09:00", "10:00", "11:00", "13:00"),
-        # No role at all is the standalone demo's call, which no identity scopes: a host sends one.
-        roles=("GUEST", "EMPLOYEE", "SOMETHING_NEW"),
+        roles=("", "   ", "GUEST", "EMPLOYEE", "SOMETHING_NEW"),
         calls={
             "book_appointment": [{"host_id": "dr_silva", "date": "2026-07-02", "time": "15:00",
                                   "with_name": "Cid"}],

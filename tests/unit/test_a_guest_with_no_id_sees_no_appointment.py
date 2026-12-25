@@ -50,10 +50,10 @@ def _ids(rows: "list[Appointment]") -> "set[str]":
 @pytest.mark.parametrize("include_history", [False, True])
 @pytest.mark.parametrize("role", SCOPED_ROLES)
 @pytest.mark.parametrize("blank", BLANKS)
-def test_a_scoped_caller_with_no_id_is_answered_an_empty_list(blank, role, include_history):
+def test_a_scoped_caller_with_no_id_is_refused(blank, role, include_history):
     svc, _ = _agenda()
-    assert svc.list_appointments(identity_id=blank, role=role,
-                                 include_history=include_history) == []
+    with pytest.raises(SchedulerError, match="no identity"):
+        svc.list_appointments(identity_id=blank, role=role, include_history=include_history)
 
 
 @pytest.mark.parametrize("filters", [{"with_name": "Zilda"}, {"host_id": "dr_silva"},
@@ -62,13 +62,15 @@ def test_a_scoped_caller_with_no_id_is_answered_an_empty_list(blank, role, inclu
                          ids=lambda f: "+".join(f"{k}={v}" for k, v in f.items()))
 def test_no_filter_widens_what_a_guest_with_no_id_sees(filters):
     svc, _ = _agenda()
-    assert svc.list_appointments(identity_id="", role="GUEST", **filters) == []
+    with pytest.raises(SchedulerError, match="no identity"):
+        svc.list_appointments(identity_id="", role="GUEST", **filters)
 
 
 @pytest.mark.parametrize("blank", ["   ", "\t\n"])
 def test_a_blank_id_with_no_role_is_not_the_whole_scope(blank):
     svc, _ = _agenda()
-    assert svc.list_appointments(identity_id=blank) == []
+    with pytest.raises(SchedulerError, match="role is missing"):
+        svc.list_appointments(identity_id=blank)
 
 
 @pytest.mark.parametrize("blank", BLANKS)
@@ -84,11 +86,12 @@ def test_a_guest_with_no_id_changes_no_row_that_has_no_owner(key, blank):
     assert (store.get(key).status, store.get(key).date) == (CONFIRMED, _DAY)
 
 
-async def test_the_tool_answers_that_guest_with_the_sentence_of_an_empty_agenda():
+async def test_the_tool_does_not_tell_that_guest_that_the_agenda_is_empty():
     svc, _ = _agenda()
-    said = repr(await build_server(svc).call_tool("list_appointments",
-                                                  {"identity_id": "", "role": "GUEST"}))
-    assert "No appointments found." in said
+    with pytest.raises(Exception) as refused:
+        await build_server(svc).call_tool("list_appointments", {"identity_id": "", "role": "GUEST"})
+    said = str(refused.value)
+    assert "no identity" in said and "No appointments found." not in said
     assert "Zilda" not in said and "09:00" not in said and "10:00" not in said
 
 
@@ -97,28 +100,24 @@ async def test_the_tool_answers_that_guest_with_the_sentence_of_an_empty_agenda(
 def test_a_guest_reads_and_changes_their_own_rows_a_blank_around_the_id_included(caller):
     svc, store = _agenda()
     assert _ids(svc.list_appointments(identity_id=caller, role="GUEST")) == {"ana", "old"}
-    assert _ids(svc.list_appointments(identity_id=caller)) == {"ana", "old"}
     assert svc.cancel("old", identity_id=caller, role="GUEST")[1] is True
     with pytest.raises(SchedulerError, match="not yours"):
         svc.cancel("bob", identity_id=caller, role="GUEST")
 
 
-# ── no role: what the host's guide says a call without one reads and changes ──────────────────
-@pytest.mark.parametrize("who, filters, theirs", [
-    ("", {}, {"nobodys", "block", "spaces", "ana", "old", "bob"}),            # the standalone demo
-    ("", {"guest_id": "g-ana"}, {"ana", "old"}),
-    ("g-ana", {}, {"ana", "old"}),
-    ("g-ana", {"host_id": "dr_silva"}, {"nobodys", "block", "spaces", "ana", "old", "bob"}),
-    ("g-ana", {"guest_id": "g-ana2"}, {"bob"}),
-    ("g-ana", {"with_name": "Zilda"}, {"nobodys"}),
+# ── no role: nobody said who is calling, so nothing is read and nothing changes ──────────────
+@pytest.mark.parametrize("who, filters", [
+    ("", {}), ("", {"guest_id": "g-ana"}), ("g-ana", {}), ("g-ana", {"host_id": "dr_silva"}),
+    ("g-ana", {"guest_id": "g-ana2"}), ("g-ana", {"with_name": "Zilda"}),
 ], ids=["nobody", "nobody, a guest", "a guest", "a guest, an agenda", "a guest, another one",
         "a guest, a name"])
-async def test_a_listing_without_a_role_is_scoped_by_the_id_only_when_no_filter_is_given(
-        who, filters, theirs):
+async def test_a_listing_without_a_role_is_refused_whatever_id_and_filter_are_given(who, filters):
     svc, store = _agenda()
-    assert _ids(svc.list_appointments(identity_id=who or None, **filters)) == theirs
-    said = repr(await build_server(svc).call_tool("list_appointments", {"identity_id": who, **filters}))
-    assert {key for key in store.appointments if key in said} == theirs
+    with pytest.raises(SchedulerError, match="role is missing"):
+        svc.list_appointments(identity_id=who or None, **filters)
+    with pytest.raises(Exception, match="role is missing") as refused:
+        await build_server(svc).call_tool("list_appointments", {"identity_id": who, **filters})
+    assert not [key for key in store.appointments if key in str(refused.value)]
 
 
 @pytest.mark.parametrize("tool, arguments, before, after", [
@@ -127,16 +126,19 @@ async def test_a_listing_without_a_role_is_scoped_by_the_id_only_when_no_filter_
     ("complete_appointment", {}, (CONFIRMED, "2026-06-30"), (COMPLETED, "2026-06-30")),
     ("reschedule_appointment", {"new_date": "2026-07-02", "new_time": "09:00"}, (CONFIRMED, _DAY),
      (CONFIRMED, "2026-07-02"))], ids=["cancel", "confirm", "complete", "reschedule"])
-async def test_a_change_without_a_role_does_not_ask_whose_the_row_is(tool, arguments, before, after):
-    """Only the host knows who is calling. The same call WITH the role is refused, and changes nothing."""
+async def test_a_change_without_a_role_is_refused_even_to_the_owner_of_the_row(
+        tool, arguments, before, after):
+    """Only the host knows who is calling. The same call WITH the role is the owner's, and goes."""
     svc, store = _agenda()
     row = store.get("bob")
     row.status, row.date = before
-    server, call = build_server(svc), {"appointment_id": "bob", "identity_id": "g-ana", **arguments}
-    with pytest.raises(Exception, match="not yours"):
-        await server.call_tool(tool, {**call, "role": "GUEST"})
-    assert (store.get("bob").status, store.get("bob").date) == before
-    await server.call_tool(tool, call)
+    server, call = build_server(svc), {"appointment_id": "bob", **arguments}
+    for who, role, said in (("g-ana2", {}, "role is missing"), ("g-ana", {}, "role is missing"),
+                            ("g-ana", {"role": "GUEST"}, "not yours")):
+        with pytest.raises(Exception, match=said):
+            await server.call_tool(tool, {**call, "identity_id": who, **role})
+        assert (store.get("bob").status, store.get("bob").date) == before
+    await server.call_tool(tool, {**call, "identity_id": "g-ana2", "role": "GUEST"})
     assert (store.get("bob").status, store.get("bob").date) == after
 
 

@@ -140,7 +140,7 @@ def test_auto_confirm_false_keeps_pending():
     svc = SchedulerService(store, today=lambda: _TODAY)
     appt = svc.book("dr_x", "2026-07-01", "09:00", "Zilda")
     assert appt.status == PENDING            # waits for the professional to accept
-    accepted, changed = svc.update_status(appt.appointment_id, "CONFIRMED")
+    accepted, changed = svc.update_status(appt.appointment_id, "CONFIRMED", role="ADMIN")
     assert accepted.status == CONFIRMED and changed is True
 
 
@@ -166,7 +166,7 @@ def test_book_is_idempotent_for_same_client():
     a = svc.book("dr_silva", "2026-07-01", "09:00", "Zilda")
     b = svc.book("dr_silva", "2026-07-01", "09:00", "Zilda")     # identical → returns existing
     assert b.appointment_id == a.appointment_id
-    assert len(svc.list_appointments()) == 1                   # not duplicated
+    assert len(svc.list_appointments(role="ADMIN")) == 1                   # not duplicated
     # a DIFFERENT client at the same slot still conflicts
     with pytest.raises(SchedulerError, match="already booked"):
         svc.book("dr_silva", "2026-07-01", "09:00", "Bob")
@@ -183,8 +183,8 @@ def test_list_appointments_filters():
     svc = _svc()
     svc.book("dr_silva", "2026-07-01", "09:00", "Zilda")
     svc.book("dr_silva", "2026-07-01", "10:00", "Bob")
-    assert len(svc.list_appointments()) == 2
-    assert len(svc.list_appointments(with_name="zilda")) == 1   # case-insensitive
+    assert len(svc.list_appointments(role="ADMIN")) == 2
+    assert len(svc.list_appointments(with_name="zilda", role="ADMIN")) == 1   # case-insensitive
 
 
 def test_list_appointments_hides_terminal_by_default():
@@ -194,23 +194,23 @@ def test_list_appointments_hides_terminal_by_default():
     live = svc.book("dr_silva", "2026-07-01", "09:00", "Zilda")
     gone = svc.book("dr_silva", "2026-07-01", "10:00", "Bob")
     done = svc.book("dr_silva", "2026-07-01", "11:00", "Cid")
-    svc.cancel(gone.appointment_id)
+    svc.cancel(gone.appointment_id, role="ADMIN")
     clock["d"] = date(2026, 7, 1)     # o dia chegou — só então "aconteceu" é verdade
-    svc.update_status(done.appointment_id, COMPLETED)
+    svc.update_status(done.appointment_id, COMPLETED, role="ADMIN")
 
-    active = svc.list_appointments()
+    active = svc.list_appointments(role="ADMIN")
     assert [a.appointment_id for a in active] == [live.appointment_id]   # only PENDING/CONFIRMED
     assert all(a.status in {PENDING, CONFIRMED} for a in active)
 
     # the escape hatch brings history back when explicitly requested
-    everything = svc.list_appointments(include_history=True)
+    everything = svc.list_appointments(include_history=True, role="ADMIN")
     assert len(everything) == 3
     assert {a.status for a in everything} == {CONFIRMED, CANCELED, COMPLETED}  # dr_silva auto-confirms
 
     # the filter also applies to the role-scoped path (a guest never sees their canceled row)
     svc.book("dr_silva", "2026-07-02", "09:00", "Zilda", guest_id="g-ana")
     canc = svc.book("dr_silva", "2026-07-02", "10:00", "Zilda", guest_id="g-ana")
-    svc.cancel(canc.appointment_id)
+    svc.cancel(canc.appointment_id, role="ADMIN")
     guest_view = svc.list_appointments(identity_id="g-ana", role="GUEST")
     assert all(a.status in {PENDING, CONFIRMED} for a in guest_view)
 
@@ -225,17 +225,17 @@ def test_list_appointments_expires_past_rows_by_financial_class():
     svc = SchedulerService(store, today=lambda: clock["d"])
 
     confirmed = svc.book("dr_x", "2026-07-01", "09:00", "Zilda")
-    svc.update_status(confirmed.appointment_id, CONFIRMED)                  # accepted booking
+    svc.update_status(confirmed.appointment_id, CONFIRMED, role="ADMIN")                  # accepted booking
     pending = svc.book("dr_x", "2026-07-01", "10:00", "Bob")               # stays PENDING
     block = svc.book("dr_x", "2026-07-01", "11:00", "")                    # nameless block
     future = svc.book("dr_x", "2026-07-10", "09:00", "Cid")
-    svc.update_status(future.appointment_id, CONFIRMED)
+    svc.update_status(future.appointment_id, CONFIRMED, role="ADMIN")
 
     clock["d"] = date(2026, 7, 5)     # 07-01 rows are now past; 07-10 is still upcoming
-    live = svc.list_appointments()    # the read triggers the sweep
+    live = svc.list_appointments(role="ADMIN")    # the read triggers the sweep
     assert [a.appointment_id for a in live] == [future.appointment_id]
 
-    everything = {a.appointment_id: a for a in svc.list_appointments(include_history=True)}
+    everything = {a.appointment_id: a for a in svc.list_appointments(include_history=True, role="ADMIN")}
     assert everything[confirmed.appointment_id].status == COMPLETED        # billable
     assert everything[pending.appointment_id].status == CANCELED           # never accepted
     assert everything[pending.appointment_id].cancel_reason == "expired"
@@ -244,7 +244,7 @@ def test_list_appointments_expires_past_rows_by_financial_class():
     assert everything[future.appointment_id].status == CONFIRMED           # untouched
 
     # the bookkeeper's revenue query sees exactly the one real completed consultation
-    completed = svc.list_appointments(status="COMPLETED")
+    completed = svc.list_appointments(status="COMPLETED", role="ADMIN")
     assert [a.appointment_id for a in completed] == [confirmed.appointment_id]
 
 
@@ -260,8 +260,8 @@ def test_sweep_is_idempotent_and_leaves_bad_dates_alone():
     store.get(bad.appointment_id).date = "not-a-date"                      # corrupt the row
 
     clock["d"] = date(2026, 7, 5)
-    svc.list_appointments()
-    svc.list_appointments()                                                # sweep twice
+    svc.list_appointments(role="ADMIN")
+    svc.list_appointments(role="ADMIN")                                                # sweep twice
     assert store.get(good.appointment_id).status == COMPLETED             # stable, not re-flipped
     assert store.get(bad.appointment_id).status == CONFIRMED              # bad date left as-is
 
@@ -269,7 +269,7 @@ def test_sweep_is_idempotent_and_leaves_bad_dates_alone():
 def test_cancel_frees_the_slot():
     svc = _svc()
     appt = svc.book("dr_silva", "2026-07-01", "09:00", "Zilda")
-    cancelled, changed = svc.cancel(appt.appointment_id, reason="patient request")
+    cancelled, changed = svc.cancel(appt.appointment_id, reason="patient request", role="ADMIN")
     assert changed
     assert cancelled.status == CANCELED
     assert cancelled.cancel_reason == "patient request"
@@ -278,7 +278,7 @@ def test_cancel_frees_the_slot():
 
 def test_cancel_unknown_raises():
     with pytest.raises(SchedulerError, match="unknown appointment"):
-        _svc().cancel("nope")
+        _svc().cancel("nope", role="ADMIN")
 
 
 # ── Gap 2: cancel now guards status like its siblings (reschedule / update_status) ──
@@ -297,8 +297,8 @@ def test_cancel_completed_records_a_reason_instead_of_refusing():
     svc, clock = _clocked(_TODAY)
     appt = svc.book("dr_silva", "2026-07-01", "09:00", "Zilda")
     clock["d"] = date(2026, 7, 1)
-    svc.update_status(appt.appointment_id, COMPLETED)
-    canceled, changed = svc.cancel(appt.appointment_id, reason="paciente faltou")
+    svc.update_status(appt.appointment_id, COMPLETED, role="ADMIN")
+    canceled, changed = svc.cancel(appt.appointment_id, reason="paciente faltou", role="ADMIN")
     assert changed and canceled.status == CANCELED
     assert canceled.cancel_reason == "paciente faltou"
 
@@ -309,9 +309,9 @@ def test_cancel_already_canceled_is_idempotent_noop():
     fresh cancellation off a stale id."""
     svc = _svc()
     appt = svc.book("dr_silva", "2026-07-01", "09:00", "Zilda")
-    _, first = svc.cancel(appt.appointment_id)
+    _, first = svc.cancel(appt.appointment_id, role="ADMIN")
     assert first is True
-    again, changed = svc.cancel(appt.appointment_id)
+    again, changed = svc.cancel(appt.appointment_id, role="ADMIN")
     assert changed is False and again.status == CANCELED
 
 
@@ -358,13 +358,16 @@ def test_oversight_role_can_touch_any_row():
     assert changed is True
 
 
-def test_role_omitted_skips_ownership_check():
-    """Internal/test callers (and the host's demo-guest edge) pass no role → no ownership gate,
-    exactly like ``list_appointments``. Visibility is what limits which ids they could have."""
+def test_a_call_without_a_role_changes_nothing():
+    """The id of an appointment says nothing about who is asking: with no role the call is refused,
+    whatever identity comes with it, and the row stays as it was."""
     svc = _two_host_svc()
     appt = svc.book("dr_silva", "2026-07-01", "09:00", "Zilda", guest_id="g-ana")
-    _, changed = svc.cancel(appt.appointment_id)     # no identity_id/role → allowed
-    assert changed is True
+    status = appt.status
+    for who in (None, "g-ana", "dr_silva"):
+        with pytest.raises(SchedulerError, match="role is missing"):
+            svc.cancel(appt.appointment_id, identity_id=who)
+    assert svc.store.get(appt.appointment_id).status == status
 
 
 def test_unknown_role_is_denied_failsafe():
@@ -377,9 +380,9 @@ def test_unknown_role_is_denied_failsafe():
 def test_update_status_lifecycle():
     svc, clock = _clocked(_TODAY)
     appt = svc.book("dr_silva", "2026-07-01", "09:00", "Zilda")
-    assert svc.update_status(appt.appointment_id, "confirmed")[0].status == CONFIRMED
+    assert svc.update_status(appt.appointment_id, "confirmed", role="ADMIN")[0].status == CONFIRMED
     clock["d"] = date(2026, 7, 1)     # só se completa o que já aconteceu
-    assert svc.update_status(appt.appointment_id, "COMPLETED")[0].status == COMPLETED
+    assert svc.update_status(appt.appointment_id, "COMPLETED", role="ADMIN")[0].status == COMPLETED
     # a COMPLETED appointment frees the slot again. Read through the STORE, not
     # check_availability: with the clock on the appointment's own day, the availability API
     # refuses it outright ("scheduling starts from tomorrow") — a booking policy, not the fact
@@ -395,9 +398,9 @@ def test_update_status_noop_is_idempotent_and_flagged():
     store.hosts["dr_x"] = Host("dr_x", "Dr. X", "GP", auto_confirm=False)   # books PENDING
     svc = SchedulerService(store, today=lambda: _TODAY)
     appt = svc.book("dr_x", "2026-07-01", "09:00", "Zilda")
-    first, changed = svc.update_status(appt.appointment_id, CONFIRMED)
+    first, changed = svc.update_status(appt.appointment_id, CONFIRMED, role="ADMIN")
     assert changed is True and first.status == CONFIRMED
-    again, changed2 = svc.update_status(appt.appointment_id, CONFIRMED)
+    again, changed2 = svc.update_status(appt.appointment_id, CONFIRMED, role="ADMIN")
     assert changed2 is False and again.status == CONFIRMED   # unchanged, no error
 
 
@@ -411,8 +414,8 @@ def test_update_status_past_appointment_cannot_go_active():
     appt = svc.book("dr_x", "2026-07-01", "09:00", "Zilda")       # future at booking time
     clock["d"] = date(2026, 7, 2)                                # ...now it is in the past
     with pytest.raises(SchedulerError, match="past"):
-        svc.update_status(appt.appointment_id, CONFIRMED)
-    done, changed = svc.update_status(appt.appointment_id, COMPLETED)   # closing out stays OK
+        svc.update_status(appt.appointment_id, CONFIRMED, role="ADMIN")
+    done, changed = svc.update_status(appt.appointment_id, COMPLETED, role="ADMIN")   # closing out stays OK
     assert done.status == COMPLETED and changed is True
 
 
@@ -423,31 +426,31 @@ def test_list_appointments_status_filter():
     svc = SchedulerService(store, today=lambda: _TODAY)
     pend = svc.book("dr_x", "2026-07-01", "09:00", "Zilda")                 # PENDING
     conf, _ = svc.update_status(svc.book("dr_x", "2026-07-01", "10:00", "Bob").appointment_id,
-                                CONFIRMED)
+                                CONFIRMED, role="ADMIN")
     gone = svc.book("dr_x", "2026-07-01", "11:00", "Cid")
-    svc.cancel(gone.appointment_id)                                       # CANCELED (terminal)
+    svc.cancel(gone.appointment_id, role="ADMIN")                                       # CANCELED (terminal)
 
-    only_pending = svc.list_appointments(status="pending")                # case-insensitive
+    only_pending = svc.list_appointments(status="pending", role="ADMIN")                # case-insensitive
     assert [a.appointment_id for a in only_pending] == [pend.appointment_id]
-    only_conf = svc.list_appointments(status=CONFIRMED)
+    only_conf = svc.list_appointments(status=CONFIRMED, role="ADMIN")
     assert [a.appointment_id for a in only_conf] == [conf.appointment_id]
     # an explicit terminal status implies history (no include_history needed)
-    assert [a.appointment_id for a in svc.list_appointments(status="CANCELED")] \
+    assert [a.appointment_id for a in svc.list_appointments(status="CANCELED", role="ADMIN")] \
         == [gone.appointment_id]
     with pytest.raises(SchedulerError, match="invalid status filter"):
-        svc.list_appointments(status="WHATEVER")
+        svc.list_appointments(status="WHATEVER", role="ADMIN")
 
 
 def test_update_status_invalid_raises():
     svc = _svc()
     appt = svc.book("dr_silva", "2026-07-01", "09:00", "Zilda")
     with pytest.raises(SchedulerError, match="invalid status"):
-        svc.update_status(appt.appointment_id, "MAYBE")
+        svc.update_status(appt.appointment_id, "MAYBE", role="ADMIN")
 
 
 def test_update_status_unknown_appointment_raises():
     with pytest.raises(SchedulerError, match="unknown appointment"):
-        _svc().update_status("nope", "CONFIRMED")
+        _svc().update_status("nope", "CONFIRMED", role="ADMIN")
 
 
 def test_book_today_or_past_raises():
@@ -585,7 +588,7 @@ def test_resolve_date_english_month_names():
 def test_reschedule_moves_slot_keeps_id():
     svc = _svc()
     a = svc.book("dr_silva", "2026-07-01", "09:00", "Zilda")
-    moved = svc.reschedule(a.appointment_id, "2026-07-01", "11:00")
+    moved = svc.reschedule(a.appointment_id, "2026-07-01", "11:00", role="ADMIN")
     assert moved.appointment_id == a.appointment_id          # same appointment
     assert (moved.date, moved.time) == ("2026-07-01", "11:00")
     free = svc.check_availability("dr_silva", "2026-07-01")
@@ -597,34 +600,34 @@ def test_reschedule_to_taken_slot_errors_with_alternatives():
     a = svc.book("dr_silva", "2026-07-01", "09:00", "Zilda")
     svc.book("dr_silva", "2026-07-01", "11:00", "Bob")
     with pytest.raises(SchedulerError, match="already booked. Free slots"):
-        svc.reschedule(a.appointment_id, "2026-07-01", "11:00")
+        svc.reschedule(a.appointment_id, "2026-07-01", "11:00", role="ADMIN")
 
 
 def test_reschedule_same_slot_is_noop():
     svc = _svc()
     a = svc.book("dr_silva", "2026-07-01", "09:00", "Zilda")
-    same = svc.reschedule(a.appointment_id, "2026-07-01", "09:00")
+    same = svc.reschedule(a.appointment_id, "2026-07-01", "09:00", role="ADMIN")
     assert same.appointment_id == a.appointment_id
 
 
 def test_reschedule_unknown_raises():
     with pytest.raises(SchedulerError, match="unknown appointment"):
-        _svc().reschedule("nope", "2026-07-01", "11:00")
+        _svc().reschedule("nope", "2026-07-01", "11:00", role="ADMIN")
 
 
 def test_reschedule_past_date_raises():
     svc = _svc()
     a = svc.book("dr_silva", "2026-07-01", "09:00", "Zilda")
     with pytest.raises(SchedulerError, match="starts from tomorrow"):
-        svc.reschedule(a.appointment_id, _TODAY.isoformat(), "11:00")
+        svc.reschedule(a.appointment_id, _TODAY.isoformat(), "11:00", role="ADMIN")
 
 
 def test_reschedule_canceled_appointment_raises():
     svc = _svc()
     a = svc.book("dr_silva", "2026-07-01", "09:00", "Zilda")
-    svc.cancel(a.appointment_id)
+    svc.cancel(a.appointment_id, role="ADMIN")
     with pytest.raises(SchedulerError, match="only an active"):
-        svc.reschedule(a.appointment_id, "2026-07-01", "11:00")
+        svc.reschedule(a.appointment_id, "2026-07-01", "11:00", role="ADMIN")
 
 
 def test_block_whole_day_removes_all_slots():
@@ -691,8 +694,8 @@ def test_block_does_not_appear_as_client_booking():
     svc = _svc()
     svc.block_schedule("dr_silva", "2026-07-01", start_time="09:00")
     # a block carries no client name → filtering by a real name never returns it
-    assert svc.list_appointments(with_name="Zilda") == []
-    blocks = [a for a in svc.list_appointments() if a.is_block]
+    assert svc.list_appointments(with_name="Zilda", role="ADMIN") == []
+    blocks = [a for a in svc.list_appointments(role="ADMIN") if a.is_block]
     assert len(blocks) == 1
 
 
@@ -781,7 +784,7 @@ def test_a_future_appointment_cannot_be_COMPLETED():
     svc, _clock = _clocked(_TODAY)
     appt = svc.book("dr_silva", "2026-07-01", "09:00", "Odete")
     with pytest.raises(SchedulerError, match="in the future"):
-        svc.update_status(appt.appointment_id, COMPLETED)
+        svc.update_status(appt.appointment_id, COMPLETED, role="ADMIN")
     assert svc.store.get(appt.appointment_id).status == CONFIRMED   # untouched
     assert "09:00" not in svc.check_availability("dr_silva", "2026-07-01")   # still taken
 
@@ -792,9 +795,9 @@ def test_a_CANCELED_appointment_cannot_be_COMPLETED():
     asymmetry was the bug."""
     svc, _clock = _clocked(_TODAY)
     appt = svc.book("dr_silva", "2026-07-01", "09:00", "Odete")
-    svc.cancel(appt.appointment_id)
+    svc.cancel(appt.appointment_id, role="ADMIN")
     with pytest.raises(SchedulerError, match="CANCELED"):
-        svc.update_status(appt.appointment_id, COMPLETED)
+        svc.update_status(appt.appointment_id, COMPLETED, role="ADMIN")
     assert svc.store.get(appt.appointment_id).status == CANCELED
 
 
@@ -808,7 +811,7 @@ def test_a_schedule_BLOCK_cannot_be_COMPLETED():
                        description="Congresso")
     block = next(a for a in svc.store.list() if a.is_block)
     with pytest.raises(SchedulerError, match="BLOCK"):
-        svc.update_status(block.appointment_id, COMPLETED)
+        svc.update_status(block.appointment_id, COMPLETED, role="ADMIN")
     assert "09:00" not in svc.check_availability("dr_silva", "2026-07-01")   # still blocked
 
 
@@ -820,10 +823,10 @@ def test_reviving_a_canceled_row_never_double_books_its_old_slot():
     is not a rule, so the check moved into the service."""
     svc, _clock = _clocked(_TODAY)
     ana = svc.book("dr_silva", "2026-07-01", "09:00", "Zilda")
-    svc.cancel(ana.appointment_id)
+    svc.cancel(ana.appointment_id, role="ADMIN")
     svc.book("dr_silva", "2026-07-01", "09:00", "Bia")
     with pytest.raises(SchedulerError, match="booked by someone else"):
-        svc.update_status(ana.appointment_id, CONFIRMED)
+        svc.update_status(ana.appointment_id, CONFIRMED, role="ADMIN")
     live = [a for a in svc.store.list() if a.status == CONFIRMED and a.time == "09:00"]
     assert [a.with_name for a in live] == ["Bia"]
 
@@ -856,11 +859,11 @@ def test_COMPLETED_can_be_CORRECTED_but_not_quietly_canceled():
     svc, clock = _clocked(_TODAY)
     appt = svc.book("dr_silva", "2026-07-01", "09:00", "Odete")
     clock["d"] = date(2026, 7, 1)
-    svc.update_status(appt.appointment_id, COMPLETED)
-    corrigido, changed = svc.update_status(appt.appointment_id, CONFIRMED)
+    svc.update_status(appt.appointment_id, COMPLETED, role="ADMIN")
+    corrigido, changed = svc.update_status(appt.appointment_id, CONFIRMED, role="ADMIN")
     assert changed and corrigido.status == CONFIRMED      # errou a linha? dá para voltar
-    svc.update_status(appt.appointment_id, COMPLETED)
-    cancelado, changed = svc.cancel(appt.appointment_id, reason="não compareceu")
+    svc.update_status(appt.appointment_id, COMPLETED, role="ADMIN")
+    cancelado, changed = svc.cancel(appt.appointment_id, reason="não compareceu", role="ADMIN")
     assert changed and cancelado.status == CANCELED
     assert cancelado.cancel_reason == "não compareceu", "sem motivo seria justamente 'quietly'"
 
@@ -878,15 +881,15 @@ def test_a_consultation_the_system_expired_can_still_be_billed():
     appt = svc.book("dr_silva", "2026-07-01", "09:00", "Odete")
     assert appt.status == PENDING
     clock["d"] = date(2026, 7, 2)
-    svc.list_appointments()                       # dispara o sweep
+    svc.list_appointments(role="ADMIN")                       # dispara o sweep
     assert svc.store.get(appt.appointment_id).status == CANCELED
-    done, changed = svc.update_status(appt.appointment_id, COMPLETED)
+    done, changed = svc.update_status(appt.appointment_id, COMPLETED, role="ADMIN")
     assert changed and done.status == COMPLETED
     # …e um cancelamento de VERDADE (alguém pediu) segue barrado
     outro = svc.book("dr_silva", "2026-07-03", "09:00", "Bia")
-    svc.cancel(outro.appointment_id, "cliente desistiu")
+    svc.cancel(outro.appointment_id, "cliente desistiu", role="ADMIN")
     with pytest.raises(SchedulerError, match="did not happen"):
-        svc.update_status(outro.appointment_id, COMPLETED)
+        svc.update_status(outro.appointment_id, COMPLETED, role="ADMIN")
 
 def test_the_whole_DOCTOR_flow_still_runs_end_to_end():
     """THE control arm. Every guard above forbids something; this proves they forbid only
@@ -895,15 +898,15 @@ def test_the_whole_DOCTOR_flow_still_runs_end_to_end():
     svc, clock = _clocked(_TODAY, auto_confirm=False)
     appt = svc.book("dr_silva", "2026-07-01", "09:00", "Odete")
     assert appt.status == PENDING
-    _, changed = svc.update_status(appt.appointment_id, CONFIRMED)
+    _, changed = svc.update_status(appt.appointment_id, CONFIRMED, role="ADMIN")
     assert changed
     clock["d"] = date(2026, 7, 1)                       # the day arrives
-    done, changed = svc.update_status(appt.appointment_id, COMPLETED)
+    done, changed = svc.update_status(appt.appointment_id, COMPLETED, role="ADMIN")
     assert changed and done.status == COMPLETED
     # …and a cancel-then-change-of-mind still works when the slot is free.
     other = svc.book("dr_silva", "2026-07-02", "10:00", "João")
-    svc.cancel(other.appointment_id)
-    revived, changed = svc.update_status(other.appointment_id, CONFIRMED)
+    svc.cancel(other.appointment_id, role="ADMIN")
+    revived, changed = svc.update_status(other.appointment_id, CONFIRMED, role="ADMIN")
     assert changed and revived.status == CONFIRMED
 
 
@@ -992,7 +995,7 @@ def _swept_past_row():
                           date=(today - timedelta(days=1)).isoformat(), time="09:00",
                           with_name="Isolde", status="CONFIRMED"))
     svc = SchedulerService(store, today=lambda: today)
-    svc.list_appointments(host_id="dr_silva")
+    svc.list_appointments(host_id="dr_silva", role="ADMIN")
     assert store.get("a1").status == COMPLETED, "premise: the sweep completes it on its own"
     return svc
 
@@ -1004,7 +1007,7 @@ def test_there_is_no_refusal_left_to_name_a_way_out_of():
     desvio: o desvio dela corria contra a varredura. O teste vira o inverso — não pode
     sobrar recusa aqui, nem a mensagem que a explicava."""
     svc = _swept_past_row()
-    appt, changed = svc.cancel("a1", reason="no-show")
+    appt, changed = svc.cancel("a1", reason="no-show", role="ADMIN")
     assert changed and appt.status == CANCELED
     assert appt.cancel_reason == "no-show"
 
@@ -1016,11 +1019,11 @@ def test_a_no_show_can_actually_be_corrected_end_to_end():
     ordering and must NOT be read as "the path works" — reading it that way is exactly what let
     me declare #79 finished."""
     svc = _swept_past_row()
-    svc.update_status("a1", CONFIRMED)                     # undo the automatic completion
-    appt, changed = svc.cancel("a1", reason="no-show")
+    svc.update_status("a1", CONFIRMED, role="ADMIN")                     # undo the automatic completion
+    appt, changed = svc.cancel("a1", reason="no-show", role="ADMIN")
     assert appt.status == CANCELED and changed
     assert svc.store.get("a1").cancel_reason == "no-show"
-    svc.list_appointments(host_id="dr_silva")
+    svc.list_appointments(host_id="dr_silva", role="ADMIN")
     assert svc.store.get("a1").status == CANCELED, "CANCELED is terminal — the sweep leaves it"
 
 
@@ -1036,9 +1039,9 @@ def test_the_sweep_undoes_the_undo():
     the old code survived, and a test that walks only that order is what let me call the path
     done twice."""
     svc = _swept_past_row()
-    svc.update_status("a1", CONFIRMED)                     # the professional undoes it
-    svc.list_appointments(host_id="dr_silva")              # …and ANYTHING lists
-    svc.cancel("a1", reason="no-show")
+    svc.update_status("a1", CONFIRMED, role="ADMIN")                     # the professional undoes it
+    svc.list_appointments(host_id="dr_silva", role="ADMIN")              # …and ANYTHING lists
+    svc.cancel("a1", reason="no-show", role="ADMIN")
     # The OUTCOME, not one route to it: whether the sweep stops re-completing, or `cancel`
     # learns to accept a COMPLETED row, either fix ends here. Asserting the intermediate
     # CONFIRMED instead would pin one implementation and reject the other.
@@ -1134,10 +1137,9 @@ def test_set_auto_confirm_persists_through_the_store():
     assert store.get_host("dr_x").auto_confirm is False
 
 
-def test_blank_role_with_identity_scopes_to_own_bookings():
-    """An authenticated caller whose role arrives blank (None at the service) and who passes no
-    explicit filter must see ONLY their own bookings, never every agenda in the scope. The
-    standalone/demo path (no identity, no role) keeps full visibility."""
+def test_a_blank_role_is_refused_even_with_an_identity():
+    """An authenticated caller whose role arrived blank is not read as anybody: neither the whole
+    scope, nor what a filter names, nor the bookings of that id."""
     store = InMemoryAppointmentStore()
     store.hosts["dr_a"] = Host("dr_a", "Dr. A", "GP")
     store.hosts["dr_b"] = Host("dr_b", "Dr. B", "GP")
@@ -1145,17 +1147,16 @@ def test_blank_role_with_identity_scopes_to_own_bookings():
     svc.book("dr_a", "2026-07-01", "09:00", "Zilda", guest_id="g-ana")
     svc.book("dr_b", "2026-07-02", "09:00", "Bia", guest_id="g-bia")
 
-    # prove: identity present + blank role + no filter → own bookings only (not the whole agenda)
-    mine = svc.list_appointments(identity_id="g-ana", role=None)
+    for call in ({"identity_id": "g-ana"}, {}, {"host_id": "dr_b"}):
+        for role in (None, "", "  "):
+            with pytest.raises(SchedulerError, match="role is missing"):
+                svc.list_appointments(role=role, **call)
+
+    # control: the same identity WITH its role reads its own, and an oversight role the rest
+    mine = svc.list_appointments(identity_id="g-ana", role="GUEST")
     assert {a.with_name for a in mine} == {"Zilda"}
-
-    # control: the demo path (no identity, no role) still sees the whole scope
-    everyone = svc.list_appointments()
-    assert {a.with_name for a in everyone} == {"Zilda", "Bia"}
-
-    # and an explicit filter without a role is still honoured (internal/test use)
-    only_b = svc.list_appointments(host_id="dr_b")
-    assert {a.with_name for a in only_b} == {"Bia"}
+    assert {a.with_name for a in svc.list_appointments(role="ADMIN")} == {"Zilda", "Bia"}
+    assert {a.with_name for a in svc.list_appointments(role="ADMIN", host_id="dr_b")} == {"Bia"}
 
 
 @pytest.mark.parametrize("expr", ["July 7th to July 8th, 2026", "from July 7 to July 8",

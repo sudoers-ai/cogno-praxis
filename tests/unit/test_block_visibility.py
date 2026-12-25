@@ -46,7 +46,7 @@ async def test_block_then_list_loses_block_semantics():
 
     # 3) Now ask for the agenda, exactly like "traga minha agenda".
     listed = _text(await mcp.call_tool("list_appointments", {
-        "host_id": "dr_heitor"}))
+        "host_id": "dr_heitor", "role": "ADMIN"}))
 
     print("\n----- list_appointments output -----\n" + listed + "\n------------------------------------")
 

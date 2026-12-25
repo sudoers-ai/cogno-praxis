@@ -71,7 +71,7 @@ async def _printed(*rows: Appointment, **arguments) -> str:
     for row in rows:
         store.add(row)
     mcp = build_server(SchedulerService(store, today=lambda: _TODAY))
-    out = await mcp.call_tool("list_appointments", arguments)
+    out = await mcp.call_tool("list_appointments", {"role": "ADMIN", **arguments})
     return out[1]["result"]
 
 

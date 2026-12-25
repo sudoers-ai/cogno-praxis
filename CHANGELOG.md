@@ -88,6 +88,23 @@ by which a privileged change waits for the administrator's decision. No tool rea
   that gets closed words and a count. The module logs nothing.
 - **`cogno_praxis.textfold`**: `fold`, the accent-and-case fold for comparing two texts.
 
+### Changed (breaking) — `scheduler`: a call says who is asking
+
+- **`list_appointments`, `cancel`, `update_status` and `reschedule`, and the five tools over them, refuse
+  a call with no `role`**, before the store is asked. Until now a missing role was not scoped by one: a
+  filter, or nothing at all, listed the whole agenda, and the id of an appointment was enough to change
+  it. `None`, a blank and a value that is no text are the same missing role.
+- **A role that sees only its own rows, with a blank `identity_id`, is refused a listing** instead of
+  being answered an empty one, which reads as an agenda somebody looked at.
+- **An oversight role may narrow a listing** by `host_id`, `guest_id` and `with_name`, which it used to
+  have ignored. A role the vertical does not know still reads its own bookings and changes nothing; a
+  word that only becomes a known role in capitals (`"adm\u0131n"`) is one of those.
+- A refused call no longer closes the appointments of the past, which a listing does before it answers.
+- **What a host has to do**: send `role` (and `identity_id`) with those five tools.
+  `examples/as_caller.py` is a wrapper that does it and hides the fields from the model; the two demos
+  use it. A script of your own that calls the service names a role: `role="ADMIN"` reads everything.
+  See `docs/HOST_INTEGRATION.md`, «Whose rows a call may touch».
+
 ### Changed
 
 - The bookkeeper's search and the scheduler's name checker fold through `cogno_praxis.textfold.fold`

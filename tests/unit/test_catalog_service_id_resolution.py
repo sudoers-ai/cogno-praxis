@@ -95,7 +95,7 @@ def test_check_availability_accepts_a_service_by_name_or_slug():
 def test_reschedule_accepts_a_service_by_name():
     svc = _svc(_service("Coloração", "service:coloracao"), _product("Shampoo", "product:shampoo"))
     appt = svc.book("belmira", _DAY, "10:00", "Thessaly Vendrim", service_id="service:coloracao")
-    moved = svc.reschedule(appt.appointment_id, _DAY, "11:00", service_id="Coloração")
+    moved = svc.reschedule(appt.appointment_id, _DAY, "11:00", service_id="Coloração", role="ADMIN")
     assert moved.time == "11:00"
-    with pytest.raises(SchedulerError):                       # a product by name is still refused
-        svc.reschedule(appt.appointment_id, _DAY, "12:00", service_id="Shampoo")
+    with pytest.raises(SchedulerError, match="PRODUCT"):      # a product by name is still refused
+        svc.reschedule(appt.appointment_id, _DAY, "12:00", service_id="Shampoo", role="ADMIN")

@@ -170,8 +170,8 @@ def same_person(a: Any, b: Any) -> bool:
 
     A shared FIRST NAME is not an identity: «Ana» is not «Ana Beatriz Quostral», and reading the
     subset as the same person would let a visitor own a stranger's booking and move it. It matters
-    because this vertical skips its own identity-based ownership check when the host injects no
-    stable role (an anonymous visitor), and then this name check may be the only layer. The cost
+    because a host may ask this before it holds a write, to say who the appointment belongs to: the
+    vertical's own ownership check runs later, when the write does. The cost
     is a person whose DISPLAY name is a short form of their booking name («Teodulo» and «Teodulo
     Varnisk»): they are treated as NOT the owner and get a refusal instead of a write over a
     guessed identity, which is the safe side. Empty on either side is False."""

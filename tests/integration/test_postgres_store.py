@@ -51,10 +51,10 @@ def test_full_scheduler_flow_through_postgres():
     assert appt.status == "CONFIRMED"                       # dr_silva auto_confirms
     assert "09:00" not in svc.check_availability("dr_silva", "2026-07-01")
 
-    moved = svc.reschedule(appt.appointment_id, "2026-07-01", "11:00")
+    moved = svc.reschedule(appt.appointment_id, "2026-07-01", "11:00", role="ADMIN")
     assert moved.time == "11:00" and moved.appointment_id == appt.appointment_id
 
-    svc.cancel(appt.appointment_id)
+    svc.cancel(appt.appointment_id, role="ADMIN")
     assert "11:00" in svc.check_availability("dr_silva", "2026-07-01")
     store.close()
 
@@ -151,7 +151,7 @@ def test_purge_identity_removes_host_and_guest_rows():
     removed = store.purge_identity("dr_gone")
     assert removed == 2                                     # host-side + guest-side rows
     assert {h.host_id for h in store.list_hosts()} == {"dr_stays"}
-    left = svc.list_appointments(host_id="dr_stays")
+    left = svc.list_appointments(host_id="dr_stays", role="ADMIN")
     assert [a.guest_id for a in left] == ["bia_id"]         # unrelated booking untouched
     assert store.purge_identity("") == 0
     store.close()
@@ -279,11 +279,11 @@ def test_slot_constraint_still_allows_rebook_and_history():
     assert svc.book("h1", "2026-07-01", "10:00", "Zilda",
                     guest_id="g_ana").appointment_id == first.appointment_id
 
-    svc.cancel(first.appointment_id, reason="freed")
+    svc.cancel(first.appointment_id, reason="freed", role="ADMIN")
     second = svc.book("h1", "2026-07-01", "10:00", "Bob", guest_id="g_bob")
     assert second.appointment_id != first.appointment_id
 
-    svc.cancel(second.appointment_id, reason="freed again")
+    svc.cancel(second.appointment_id, reason="freed again", role="ADMIN")
     third = svc.book("h1", "2026-07-01", "10:00", "Carol", guest_id="g_carol")
     with psycopg.connect(DSN) as c:
         rows = c.execute(
@@ -333,18 +333,18 @@ def test_every_write_path_reports_a_slot_race_in_domain_terms():
                           time="10:00", with_name="Bob", status="CONFIRMED"))
     _hidden_from_scan(store, "rival1")
     with pytest.raises(SchedulerError, match="already booked"):
-        svc.reschedule(mine.appointment_id, "2026-07-01", "10:00")
+        svc.reschedule(mine.appointment_id, "2026-07-01", "10:00", role="ADMIN")
 
     # update_status reviving a CANCELED appointment whose slot was retaken
     store = _drop_and_store("clinic")
     store.add_host(Host("h1", "Dr. House", auto_confirm=True))
     svc = SchedulerService(store, today=lambda: _TODAY)
     old = svc.book("h1", "2026-07-02", "09:00", "Zilda", guest_id="g_ana")
-    svc.cancel(old.appointment_id, reason="freed")
+    svc.cancel(old.appointment_id, reason="freed", role="ADMIN")
     store.add(Appointment(appointment_id="rival2", host_id="h1", date="2026-07-02",
                           time="09:00", with_name="Carol", status="CONFIRMED"))
     with pytest.raises(SchedulerError, match="now booked by someone else"):
-        svc.update_status(old.appointment_id, "CONFIRMED")
+        svc.update_status(old.appointment_id, "CONFIRMED", role="ADMIN")
 
     # block_schedule racing a client booking
     store = _drop_and_store("clinic")
@@ -387,7 +387,7 @@ def _swept_past_row_pg(scope: str):
                           date=(_TODAY - timedelta(days=1)).isoformat(), time="09:00",
                           with_name="Isolde", status="CONFIRMED"))
     svc = SchedulerService(store, today=lambda: _TODAY)
-    svc.list_appointments(host_id="dr_silva")
+    svc.list_appointments(host_id="dr_silva", role="ADMIN")
     assert store.get("ontem1").status == "COMPLETED", "premissa: a varredura conclui sozinha"
     return svc, store
 
@@ -409,8 +409,8 @@ def test_the_automatic_completion_is_written_to_postgres_not_just_in_memory():
 def test_undo_then_cancel_round_trips_through_postgres():
     """O caminho do não-comparecimento, com as duas chamadas coladas — a ordem que funciona."""
     svc, store = _swept_past_row_pg("undo_ok")
-    svc.update_status("ontem1", "CONFIRMED")
-    svc.cancel("ontem1", reason="no-show")
+    svc.update_status("ontem1", "CONFIRMED", role="ADMIN")
+    svc.cancel("ontem1", reason="no-show", role="ADMIN")
     with psycopg.connect(DSN) as c:
         row = c.execute("SELECT status, cancel_reason FROM appointments "
                         "WHERE scope=%s AND appointment_id=%s", ("undo_ok", "ontem1")).fetchone()
@@ -424,9 +424,9 @@ def test_the_sweep_undoes_the_undo_in_postgres_too():
     manter contra Postgres pela mesma razão de antes: "é artefato da store de memória?" é
     pergunta legítima neste arquivo."""
     svc, store = _swept_past_row_pg("undo_race")
-    svc.update_status("ontem1", "CONFIRMED")
-    svc.list_appointments(host_id="dr_silva")
-    svc.cancel("ontem1", reason="no-show")
+    svc.update_status("ontem1", "CONFIRMED", role="ADMIN")
+    svc.list_appointments(host_id="dr_silva", role="ADMIN")
+    svc.cancel("ontem1", reason="no-show", role="ADMIN")
     # O RESULTADO, não uma rota até ele — ver a nota no unitário equivalente.
     assert store.get("ontem1").status == "CANCELED", "o não-comparecimento não ficou registrado"
 
@@ -548,7 +548,7 @@ def test_a_reschedule_and_a_booking_onto_overlapping_intervals_yield_exactly_one
         svc = SchedulerService(s, today=lambda: _TODAY, catalog=_DURATION_CATALOG)
         barrier.wait()
         try:
-            done.append(svc.reschedule(moving.appointment_id, "2026-07-01", "10:00"))
+            done.append(svc.reschedule(moving.appointment_id, "2026-07-01", "10:00", role="ADMIN"))
         except SchedulerError as exc:
             refused.append(str(exc))
         finally:

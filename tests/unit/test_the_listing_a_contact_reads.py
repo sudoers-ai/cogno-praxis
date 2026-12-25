@@ -80,7 +80,7 @@ async def test_two_days_group_under_a_bold_header_that_carries_BOTH_date_forms()
     await _book(mcp, "dr_a", "2026-07-01", "09:00", "Contacto Um")
     await _book(mcp, "dr_a", "2026-07-01", "10:00", "Contacto Dois")
     await _book(mcp, "dr_b", "2026-07-02", "09:00", "Contacto Três")
-    out = _text(await mcp.call_tool("list_appointments", {}))
+    out = _text(await mcp.call_tool("list_appointments", {"role": "ADMIN"}))
 
     heads = [ln for ln in out.splitlines() if ln.startswith("*")]
     assert heads == ["*quarta-feira, 1 de julho de 2026 (2026-07-01)*",
@@ -92,7 +92,7 @@ async def test_two_days_group_under_a_bold_header_that_carries_BOTH_date_forms()
 async def test_one_appointment_gets_no_header_line_and_still_names_its_day():
     mcp = _sched()
     await _book(mcp, "dr_a", "2026-07-01", "09:00", "Contacto Um")
-    out = _text(await mcp.call_tool("list_appointments", {}))
+    out = _text(await mcp.call_tool("list_appointments", {"role": "ADMIN"}))
     assert "\n" not in out and not out.startswith("- ")
     assert "quarta-feira" in out and "2026-07-01" in out and "09:00" in out
 
@@ -102,7 +102,7 @@ async def test_the_appointment_id_survives_because_a_guard_greps_for_it():
     mcp = _sched()
     booked = await _book(mcp, "dr_a", "2026-07-01", "09:00", "Contacto Um")
     appt_id = booked.split()[1].rstrip(":")
-    out = _text(await mcp.call_tool("list_appointments", {}))
+    out = _text(await mcp.call_tool("list_appointments", {"role": "ADMIN"}))
     assert appt_id in out
     assert out.rstrip().endswith(appt_id), "and it goes LAST, after the facts a person reads"
 
@@ -110,7 +110,7 @@ async def test_the_appointment_id_survives_because_a_guard_greps_for_it():
 async def test_the_status_bracket_survives_because_the_grounding_rules_grep_for_it():
     mcp = _sched()
     await _book(mcp, "dr_a", "2026-07-01", "09:00", "Contacto Um")     # dr_a auto-confirms? no
-    out = _text(await mcp.call_tool("list_appointments", {}))
+    out = _text(await mcp.call_tool("list_appointments", {"role": "ADMIN"}))
     assert PENDING_MARK_RE.search(out) or CONFIRMED_MARK_RE.search(out)
     assert "[PENDING]" in out or "[CONFIRMED]" in out
 
@@ -120,7 +120,7 @@ async def test_an_empty_listing_is_the_exact_sentence_the_grounding_rule_matches
 
     The sentence now has ONE definition — ``render_block``'s ``empty`` — where it used to be a
     literal in the tool AND a regex in the rules."""
-    out = _text(await _sched().call_tool("list_appointments", {}))
+    out = _text(await _sched().call_tool("list_appointments", {"role": "ADMIN"}))
     assert out == "No appointments found."
     assert LIST_EMPTY_RE.match(out.strip())
 
@@ -129,7 +129,7 @@ async def test_a_field_that_was_not_chosen_does_not_reach_the_contact():
     """The negative twin at the vertical: an internal note is on the row and is not a column."""
     mcp = _sched()
     await _book(mcp, "dr_a", "2026-07-01", "09:00", "Contacto Um", notes=_PRIVATE_NOTE)
-    out = _text(await mcp.call_tool("list_appointments", {}))
+    out = _text(await mcp.call_tool("list_appointments", {"role": "ADMIN"}))
     assert "Contacto Um" in out
     assert _PRIVATE_NOTE not in out
 
@@ -143,7 +143,7 @@ async def test_a_row_whose_date_cannot_be_read_keeps_its_date_and_is_not_swallow
     booked = await _book(mcp, "dr_a", "2026-07-01", "09:00", "Contacto Um")
     appt_id = booked.split()[1].rstrip(":")
     store.appointments[appt_id].date = "não é uma data"
-    out = _text(await mcp.call_tool("list_appointments", {}))
+    out = _text(await mcp.call_tool("list_appointments", {"role": "ADMIN"}))
     assert "não é uma data" in out and appt_id in out
 
 
@@ -211,8 +211,8 @@ async def test_the_day_headers_come_out_in_date_order_even_after_a_reschedule():
     await _book(mcp, "dr_a", "2026-07-02", "09:00", "Contacto Dois")
     await mcp.call_tool("reschedule_appointment",
                         {"appointment_id": appt_id, "new_date": "2026-07-06",
-                         "new_time": "11:00"})
-    out = _text(await mcp.call_tool("list_appointments", {"include_history": True}))
+                         "new_time": "11:00", "role": "ADMIN"})
+    out = _text(await mcp.call_tool("list_appointments", {"include_history": True, "role": "ADMIN"}))
     heads = [ln for ln in out.splitlines() if ln.startswith("*")]
     assert heads == ["*quinta-feira, 2 de julho de 2026 (2026-07-02)*",
                      "*segunda-feira, 6 de julho de 2026 (2026-07-06)*"]

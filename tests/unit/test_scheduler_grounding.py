@@ -278,9 +278,9 @@ def test_server_result_markers_match_the_rules():
         return "\n".join(b.text for b in res[0] if getattr(b, "type", None) == "text")
 
     async def run():
-        empty = _text(await mcp.call_tool("list_appointments", {}))
+        empty = _text(await mcp.call_tool("list_appointments", {"role": "ADMIN"}))
         assert LIST_EMPTY_RE.match(empty)                       # "No appointments found."
-        empty_f = _text(await mcp.call_tool("list_appointments", {"status": "PENDING"}))
+        empty_f = _text(await mcp.call_tool("list_appointments", {"status": "PENDING", "role": "ADMIN"}))
         assert LIST_EMPTY_RE.match(empty_f)                     # status-filtered variant
         avail = _text(await mcp.call_tool("check_availability",
                                           {"host_id": "dr_x", "date": "2026-07-01"}))
@@ -291,13 +291,13 @@ def test_server_result_markers_match_the_rules():
         assert booked.startswith(BOOKED_PREFIX) and PENDING_MARK_RE.search(booked)
         appt_id = booked.split()[1].rstrip(":")
         upd = _text(await mcp.call_tool("confirm_appointment",
-                                        {"appointment_id": appt_id}))
+                                        {"appointment_id": appt_id, "role": "ADMIN"}))
         assert CONFIRMED_MARK_RE.search(upd)                    # "is now CONFIRMED"
-        listed = _text(await mcp.call_tool("list_appointments", {}))
+        listed = _text(await mcp.call_tool("list_appointments", {"role": "ADMIN"}))
         assert CONFIRMED_MARK_RE.search(listed)                 # "[CONFIRMED]"
         # status-filtered empty on a NON-empty agenda → the recovery-hint variant (the
         # 2026-07-13 lockstep break: this suffix matched NO marker and blinded rule 1b).
-        hint = _text(await mcp.call_tool("list_appointments", {"status": "PENDING"}))
+        hint = _text(await mcp.call_tool("list_appointments", {"status": "PENDING", "role": "ADMIN"}))
         assert LIST_FILTERED_EMPTY_RE.match(hint)
         assert not LIST_EMPTY_RE.match(hint)                    # the two variants stay disjoint
     asyncio.run(run())

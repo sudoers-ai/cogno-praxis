@@ -291,19 +291,19 @@ def test_every_undoable_tool_really_undoes():
     """Each claim in `_UNDOABLE`, performed rather than believed."""
     svc = _sched()
     a = svc.book("dr_silva", _FUT, "09:00", "Zilda")           # book → cancel
-    svc.cancel(a.appointment_id)
+    svc.cancel(a.appointment_id, role="ADMIN")
     assert "09:00" in svc.check_availability("dr_silva", _FUT)
 
     svc = _sched()                                            # block → cancel
     blocks = svc.block_schedule("dr_silva", _FUT, start_time="09:00")
     assert "09:00" not in svc.check_availability("dr_silva", _FUT)
-    svc.cancel(blocks[0].appointment_id)
+    svc.cancel(blocks[0].appointment_id, role="ADMIN")
     assert "09:00" in svc.check_availability("dr_silva", _FUT)
 
     svc = _sched()                                            # confirm → cancel
     a = svc.book("dr_silva", _FUT, "09:00", "Zilda")
-    svc.update_status(a.appointment_id, "CONFIRMED")
-    assert svc.cancel(a.appointment_id)[0].status == "CANCELED"
+    svc.update_status(a.appointment_id, "CONFIRMED", role="ADMIN")
+    assert svc.cancel(a.appointment_id, role="ADMIN")[0].status == "CANCELED"
 
     svc = _sched()                                            # set_auto_confirm → flip back
     before = svc.store.get_host("dr_silva").auto_confirm
@@ -370,8 +370,8 @@ def test_undoing_a_completion_reaches_the_PAST_too(days_back):
     the professional closes out yesterday's attendances, and marking the wrong row was then
     permanent, through a verb the confirmation gate never holds."""
     svc = _past_row(days_back)
-    assert svc.update_status("x1", "COMPLETED")[0].status == "COMPLETED"
-    assert svc.update_status("x1", "CONFIRMED")[0].status == "CONFIRMED"
+    assert svc.update_status("x1", "COMPLETED", role="ADMIN")[0].status == "COMPLETED"
+    assert svc.update_status("x1", "CONFIRMED", role="ADMIN")[0].status == "CONFIRMED"
 
 
 @pytest.mark.parametrize("start,target", [
@@ -387,7 +387,7 @@ def test_the_past_rule_still_refuses_everything_else(start, target):
     from cogno_praxis.scheduler import SchedulerError
 
     with pytest.raises(SchedulerError, match="past"):
-        _past_row(1, status=start).update_status("x1", target)
+        _past_row(1, status=start).update_status("x1", target, role="ADMIN")
 
 
 def test_the_expired_exemption_does_not_compose_into_a_past_revival():
@@ -403,6 +403,6 @@ def test_the_expired_exemption_does_not_compose_into_a_past_revival():
 
     svc = _past_row(1, status="CANCELED")
     svc.store.get("x1").cancel_reason = "expired"          # como a varredura a deixa
-    assert svc.update_status("x1", "COMPLETED")[0].status == "COMPLETED"
+    assert svc.update_status("x1", "COMPLETED", role="ADMIN")[0].status == "COMPLETED"
     with pytest.raises(SchedulerError, match="past"):
-        svc.update_status("x1", "CONFIRMED")
+        svc.update_status("x1", "CONFIRMED", role="ADMIN")
