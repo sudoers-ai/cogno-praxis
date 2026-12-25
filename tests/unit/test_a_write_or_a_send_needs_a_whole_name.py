@@ -155,7 +155,8 @@ def test_a_cell_that_may_be_hers_is_a_question_and_not_an_empty_day(door, what, 
     asked = "Ana Edel Vendrim"
     svc = _svc([cell, _MARIANA], tab=tab)
     said = _refused(door, svc, asked)
-    assert said.startswith(f'The schedule writes "{cell}", which may be {asked} or somebody else. '
+    whom = ", ".join([asked, *(name for name, _mail in tab)])     # somebody declared it may be too is named
+    assert said.startswith(f'The schedule writes "{cell}", which may be {whom} or somebody else. '
                            f"Nothing was {nothing}. ASK the user")
     assert f'professor="{asked} ({cell})"' in said
     if door is not _send:                                    # nobody has an address for her

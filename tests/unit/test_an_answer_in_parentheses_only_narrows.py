@@ -66,7 +66,18 @@ def _svc(cells, tab, subjects=()) -> CoordinatorService:
 
 
 def _act(svc, door: str, asked: str, **more) -> "set[str]":
-    """The subjects of the classes ``door`` acted on for ``professor=asked``."""
+    """The subjects of the classes ``door`` acted on for ``professor=asked``, on a copy of the sheets.
+    A refusal is raised, and no cell moved."""
+    before = svc.store._sheets
+    svc = CoordinatorService(copy.deepcopy(svc.store), _CFG, today=lambda: date(2026, 11, 1))
+    try:
+        return _done(svc, door, asked, **more)
+    except CoordinatorError:
+        assert svc.store._sheets == before
+        raise
+
+
+def _done(svc, door: str, asked: str, **more) -> "set[str]":
     if door == "pay":
         est = svc.estimate_professor_pay(professor=asked, period="novembro", **_SUP)
         return {line.subject for group in est.groups for line in group.lines}
@@ -80,11 +91,9 @@ def _act(svc, door: str, asked: str, **more) -> "set[str]":
 
 
 def _refused(svc, door: str, asked: str, **more) -> str:
-    """What the door says instead of acting; no cell of the sheets moves."""
-    before = copy.deepcopy(svc.store._sheets)
+    """What the door says instead of acting."""
     with pytest.raises(CoordinatorError) as refusal:
         _act(svc, door, asked, **more)
-    assert svc.store._sheets == before
     return str(refusal.value)
 
 
@@ -204,16 +213,72 @@ def test_no_cell_however_written_moves_a_class_that_does_not_carry_her_name(door
             if asked in seen:
                 continue
             seen.add(asked)
-            sheets = copy.deepcopy(svc.store._sheets)
             try:
                 done = _act(svc, door, asked)
             except CoordinatorError as refusal:
                 todo += _calls(str(refusal))
                 continue
-            finally:
-                svc.store._sheets = sheets
             acted += 1
             for subject in done:
                 cell = subjects[subject]
                 assert _may_be(cell, her) or cell.split() == asked.split(), (asked, cell)
     assert acted > 20
+
+
+# ── two people one cell could be ─────────────────────────────────────────────────────────────
+@pytest.mark.parametrize("door", _DOORS)
+def test_the_question_about_a_cell_names_everybody_on_the_sheets_it_could_be(door):
+    r = random.Random(5)
+    for _ in range(24):
+        first, middle, last = (_one(r, some) for some in _HER)
+        cell = _one(r, [first, last, f"{first} {last}", f"Prof. {first} {last}"])
+        her = f"{first} {middle} {last}"
+        other = f"{first} {'Edel' if middle == 'Souto' else 'Souto'} {last}"
+        third = f"{_one(r, _TITLED)} {first} Osmir {last}"
+        him = _name(r, _HIM)
+        there = [name for name in (other, third) if r.random() < .6]
+        tab = sorted([*_tab(her, him), *((name, "") for name in there)], key=lambda _row: r.random())
+        said = _refused(_svc([cell, him], tab), door, her)
+        named = re.search(r"which may be (.+?) or somebody else\. Nothing was", said)[1].split(", ")
+        assert named[0] == her and sorted(named[1:]) == sorted(there), said
+        assert ("ASK the user which of them it is: if it is " + her in said) is bool(there)
+        assert _calls(said)[0] == f"{her} ({cell})"
+        assert _act(_svc([cell, him], tab), door, _calls(said)[0]) == {"Tema aaa"}
+
+
+@pytest.mark.parametrize("door", _DOORS)
+@pytest.mark.parametrize("mails, one_person", [
+    (("um@example.com", "dois@example.com"), False), (("um@example.com", "um@example.com"), True),
+    (("um@example.com", ""), True), (("", "dois@example.com"), True)])
+def test_no_answer_joins_two_people_the_tab_gives_two_addresses(door, mails, one_person):
+    r = random.Random(6)
+    for _ in range(12):
+        her, him = _name(r, _HER), _name(r, _HIM)
+        titles = _one(r, [("Prof.", "Dra."), ("Me.", "Profa."), ("Prof.", "Profa.")])
+        pair = [f"{title} {her}" for title in titles]
+        svc = _svc([*pair, him], [*zip(pair, mails), (him, "him@example.com")])
+        said = _refused(svc, door, her)
+        assert any(all(name in call for name in pair) for call in _calls(said)) is one_person, said
+        for asked in (f"{her} ({'; '.join(pair)})", f"{her} ({'; '.join(pair[::-1])})"):
+            if one_person and door in ("pay", "calendar"):
+                assert _act(svc, door, asked) == {"Tema aaa", "Tema bbb"}
+            else:                               # …and the two writes ask which of the two classes it is
+                assert ("Tema aaa" in _refused(svc, door, asked)) is one_person
+        # Each of them is still reached, by the name with its title.
+        for i, name in enumerate(pair):
+            if mails[i] or door != "calendar":
+                assert _act(svc, door, name) == {f"Tema {chr(97 + i) * 3}"}
+
+
+@pytest.mark.parametrize("door", _DOORS)
+def test_the_one_with_no_title_is_not_joined_to_another_address_either(door):
+    r = random.Random(7)
+    for _ in range(12):
+        her = _name(r, _HER)
+        titled = f"{_one(r, _TITLED)} {her}"
+        svc = _svc([her, titled], [(her, "um@example.com"), (titled, "dois@example.com")])
+        said = _refused(svc, door, her)
+        assert _calls(said) == [f"{her} ({her})"]
+        assert _act(svc, door, f"{her} ({her})") == {"Tema aaa"}
+        assert "Tema" not in _refused(svc, door, f"{her} ({titled})")
+        assert _act(svc, door, titled) == {"Tema bbb"}
