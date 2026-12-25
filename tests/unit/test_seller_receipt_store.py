@@ -6,6 +6,7 @@ Every id and file here is invented.
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
@@ -137,3 +138,13 @@ async def test_the_sweep_reads_the_clock_when_no_moment_is_given_and_nothing_wit
 
 def test_the_in_memory_store_is_the_port():
     assert isinstance(InMemoryOrderReceiptStore(), OrderReceiptStore)
+
+
+async def test_the_oldest_file_comes_first_whatever_its_id():
+    store = InMemoryOrderReceiptStore()
+    for rid, days in (("x1", 2), ("x2", 3), ("x3", 1)):
+        await store.put(_receipt(rid, created_at=NOW + timedelta(days=days)))
+    rows = await store.list_for_order("tenant-a", "R1")
+    assert [r.receipt_id for r in rows] == ["x3", "x1", "x2"]
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        rows[0].content = ""          # type: ignore[misc]

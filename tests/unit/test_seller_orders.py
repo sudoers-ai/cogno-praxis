@@ -283,3 +283,10 @@ async def test_a_claim_is_stamped_once_and_moves_no_status():
 def test_the_in_memory_store_is_the_port_and_the_module_exports_what_it_names():
     assert isinstance(InMemoryOrderStore(), OrderStore)
     assert all(hasattr(orders, name) for name in orders.__all__)
+
+
+async def test_the_newest_order_comes_first_whatever_its_id():
+    store = InMemoryOrderStore()
+    for order_id, ref, days in (("o-1", "R1", 2), ("o-2", "R2", 3), ("o-3", "R3", 1)):
+        await store.create(_order(order_id=order_id, ref=ref, created_at=T0 + timedelta(days=days)))
+    assert [o.order_id for o in await store.list("tenant-a")] == ["o-2", "o-1", "o-3"]

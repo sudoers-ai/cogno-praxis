@@ -413,14 +413,27 @@ async def test_deleting_the_main_image_promotes_the_oldest_one_left():
     main = await store.add_bounded(_image(created_at=t0 + timedelta(days=5)), 4)
     newer = await store.add_bounded(_image(created_at=t0 + timedelta(days=2)), 4)
     older = await store.add_bounded(_image(created_at=t0 + timedelta(days=1)), 4)
-    # older still, and another item's, and another tenant's: neither is promoted
+    # Each deletion promotes within its own item and tenant, asked after EACH one: at the end two
+    # promotions in the wrong place would hide each other.
+    rows = [main, newer, older]
+
+    def mains() -> "set[str]":
+        return {r.image_id for r in rows if r.is_main}
+
+    want = {main.image_id}
     for item, tenant in (("service:b", T), ("service:a", "tenant-b")):
         first = await store.add_bounded(_image(item, tenant=tenant, created_at=t0), 4)
-        await store.add_bounded(_image(item, tenant=tenant, created_at=t0), 4)
+        left = await store.add_bounded(_image(item, tenant=tenant, created_at=t0), 4)
+        rows.append(left)
+        assert mains() == want
         await store.delete(tenant, first.image_id)
+        want.add(left.image_id)
+        assert mains() == want
     assert await store.delete("tenant-b", main.image_id) is None
     gone = await store.delete(T, main.image_id)
     assert gone is not None and gone.image_id == main.image_id
+    rows.remove(main)
+    assert mains() == want - {main.image_id} | {older.image_id}
     assert [(m.image_id, m.is_main) for m in await store.list_meta(T)
             if m.item_id == "service:a"] == [(older.image_id, True), (newer.image_id, False)]
     await store.delete(T, newer.image_id)                                     # not the main
