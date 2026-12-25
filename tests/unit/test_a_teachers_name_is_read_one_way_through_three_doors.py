@@ -6,9 +6,10 @@ than the sheet writes («Belmira Souto Toledano»). The listing had learned both
 the faculty record still matched a plain substring, so one name listed two classes, had no record,
 and was «no professor matching» when somebody asked what she is owed.
 
-The three doors now ask the same question of every spelling of a person. What each does with two
-people is its own: the listing and the record show both, each row with its name, and the estimate
-refuses and names them, because one figure cannot be about two people.
+The three doors now find the same people by the same reading. What each does with them is its own:
+the listing and the record show rows, each with its name. The estimate is ONE figure, so it answers
+only for a name that identifies one person — with two it refuses and names them, and a name that
+only resembles somebody's (a word more, a word skipped, a word cut) is a question, never a sum.
 
 The address a calendar is mailed to is NOT one of the doors: it keeps the stricter match.
 
@@ -69,19 +70,103 @@ def _one_belmira() -> CoordinatorService:
                 [(_BELMIRA, "belmira@example.com"), (_OTHER, "valdrana@example.com")])
 
 
-# ── one person, four ways to write her ───────────────────────────────────────────────────────
+def _refusal(svc: CoordinatorService, name: str) -> str:
+    with pytest.raises(CoordinatorError) as refused:
+        _pay(svc, name)
+    return str(refused.value)
+
+
+def _asks(asked: str, candidate: str) -> str:
+    """The estimate's question, whole: a model reads this sentence."""
+    return (f'No professor matching "{asked}" in the schedule or the faculty records — nothing to '
+            f"estimate under that name. Did you mean {candidate}? ASK the user, and call again "
+            f"with that name only if they confirm it.")
+
+
+# ── one person, three ways to write her ──────────────────────────────────────────────────────
 @pytest.mark.parametrize("asked", [
     _BELMIRA,                          # the control: the sheet's own spelling
     f"Professor {_BELMIRA}",
     f"Professora {_BELMIRA}",
-    "Belmira Souto Toledano",          # one word more than the sheet writes
-    "Profa. belmira souto TOLEDANO",
+    "Profa. belmira TOLEDANO",
 ])
 def test_the_three_doors_find_the_same_person(asked):
     svc = _one_belmira()
     assert _listing(svc, asked) == [_BELMIRA, _BELMIRA]
     assert _record(svc, asked) == [_BELMIRA]
     assert _pay(svc, asked) == (_BELMIRA, 2)
+
+
+# ── a name that only resembles hers: the rows are shown, the figure is asked about ───────────
+@pytest.mark.parametrize("asked", ["Belmira Souto Toledano", "Profa. belmira souto TOLEDANO"])
+def test_a_word_more_than_the_sheet_writes_shows_her_rows_and_asks_before_a_figure(asked):
+    svc = _one_belmira()
+    assert _listing(svc, asked) == [_BELMIRA, _BELMIRA]
+    assert _record(svc, asked) == [_BELMIRA]
+    assert _refusal(svc, asked) == _asks(asked, _BELMIRA)
+    # The way out of the question: the name it proposes is an answer.
+    assert _pay(svc, _BELMIRA) == (_BELMIRA, 2)
+
+
+@pytest.mark.parametrize("asked", [
+    "Quirina Valtor",                  # a word skipped
+    "Professora Quirina",              # a title and one word
+    "Professora Valtor",
+    "irina Osmir",                     # a word cut
+])
+def test_part_of_a_name_that_is_not_a_run_of_its_words_is_asked_about(asked):
+    full = "Quirina Osmir Valtor"
+    svc = _svc([full, _OTHER], [(full, ""), (_OTHER, "")])
+    assert _refusal(svc, asked) == _asks(asked, full)
+
+
+@pytest.mark.parametrize("asked", ["Quirina", "Valtor", "Quirina Osmir", "osmir  VALTOR"])
+def test_words_that_stand_together_in_one_name_still_answer(asked):
+    full = "Quirina Osmir Valtor"
+    svc = _svc([full, _OTHER], [(full, ""), (_OTHER, "")])
+    assert _pay(svc, asked) == (full, 1)
+
+
+def test_another_middle_name_is_another_person():
+    # The timetable writes her short, the tab in full: «Quirina Edel Valtor» fits the SHORT
+    # spelling only, and that spelling is hers.
+    full, short = "Quirina Osmir Valtor", "Quirina Valtor"
+    svc = _svc([short, _OTHER, short], [(full, "quirina@example.com"), (_OTHER, "")])
+    asked = "Quirina Edel Valtor"
+    assert _refusal(svc, asked).startswith(f'No professor matching "{asked}"')
+    assert full not in _refusal(svc, asked)
+    assert _record(svc, asked) == []
+    for hers in (full, short, f"Professora {full}", f"Professora {short}"):
+        assert _pay(svc, hers) == (full, 2)
+        assert _record(svc, hers) == [full]
+
+
+# ── the spacing of a cell is no part of a name ───────────────────────────────────────────────
+_SPACED = ["Belmira  Toledano", "Belmira\tToledano", "Belmira\u00a0Toledano",
+           " Belmira \u00a0 Toledano\t", "BELMIRA \t Toledano "]
+
+
+@pytest.mark.parametrize("cell", _SPACED)
+@pytest.mark.parametrize("asked", [_BELMIRA, f"Professora {_BELMIRA}", *_SPACED])
+def test_a_cell_spaced_otherwise_is_still_her_and_not_the_longer_name(cell, asked):
+    longer = "Belmira Souto Toledano"            # somebody else: the sheet has both
+    svc = _svc([longer, cell, longer, _BELMIRA],
+               [(cell, "um@example.com"), (longer, "dois@example.com")])
+    est = svc.estimate_professor_pay(professor=asked, period="novembro", **_SUPERVISOR)
+    assert " ".join(est.professor.split()).casefold() == _BELMIRA.casefold()
+    assert int(est.hours) // 4 == 2                       # both ways the timetable spaces her
+    assert est.variants == ()                             # a spacing is not another spelling
+    assert [" ".join(name.split()).casefold() for name in _record(svc, asked)] == [
+        _BELMIRA.casefold()]
+    assert _pay(svc, longer) == (longer, 2)
+
+
+def test_one_person_spaced_in_two_ways_is_one_block_of_the_faculty():
+    svc = _svc(["Belmira  Toledano", _BELMIRA, "Otelo  Brisalvo", "Otelo Brisalvo"],
+               [("Belmira\tToledano", "um@example.com"), (_BELMIRA, "")])
+    fac = svc.estimate_faculty_pay(period="novembro", **_SUPERVISOR)
+    assert [int(e.hours) // 4 for e in fac.estimates] == [2, 2]
+    assert [e.maybe_same for e in fac.estimates] == [(), ()]
 
 
 @pytest.mark.parametrize("asked", [
@@ -138,6 +223,15 @@ def test_a_full_name_still_answers_for_its_owner(asked, who):
     assert _record(svc, asked) == [who]
 
 
+def test_part_of_one_name_is_not_picked_over_another_that_it_shortens():
+    # «Quirina Valtor» stands whole inside the first name and shortens the second. It is NEITHER
+    # name in full, so standing inside one of them is no ground to choose it.
+    one, two = "Quirina Valtor Osmir", "Quirina Edel Valtor"
+    svc = _svc([one, two, _OTHER], [(one, ""), (two, ""), (_OTHER, "")])
+    said = _refusal(svc, "Quirina Valtor")
+    assert '"Quirina Valtor" matches 2 professors' in said and one in said and two in said
+
+
 def test_a_full_name_the_sheet_writes_with_a_title_is_still_full():
     svc = _svc(["Prof. Belmira Toledano", "Belmira Souto Toledano"], [])
     assert _pay(svc, "Belmira Toledano") == ("Prof. Belmira Toledano", 1)
@@ -156,6 +250,18 @@ def test_the_calendars_destination_keeps_the_stricter_match(asked):
     svc = _one_belmira()
     assert svc.calendar_recipient(professor=asked, **_SUPERVISOR) == ("", "")
     assert svc.calendar_recipient(professor=_BELMIRA, **_SUPERVISOR)[0] == "belmira@example.com"
+
+
+def test_a_label_that_only_resembles_her_name_is_not_her_address():
+    # She has no address on the tab, and the registry knows a colleague with a word more. Read as
+    # the doors above read a name, the colleague's label would be hers and the calendar would go.
+    colleague = [{"label": "Belmira Souto Toledano", "email": "colega@example.com"}]
+    svc = _svc([_BELMIRA, _OTHER], [(_BELMIRA, ""), (_OTHER, "")])
+    assert svc.calendar_recipient(professor=_BELMIRA, identity_directory=colleague,
+                                  **_SUPERVISOR) == ("", "")
+    hers = [*colleague, {"label": _BELMIRA, "email": "belmira@example.com"}]
+    assert svc.calendar_recipient(professor=_BELMIRA, identity_directory=hers,
+                                  **_SUPERVISOR)[0] == "belmira@example.com"
 
 
 # ── one call, one read of the tab ────────────────────────────────────────────────────────────

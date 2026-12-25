@@ -222,10 +222,18 @@ closed word. `docs/LEAGUE.md` describes them, and its examples and the README's 
   as a whole word, so two names that differ by those letters are two people again and a booking no
   longer resolves to the other's agenda. A title glued to the name («drotavio») is part of the word:
   it resolves to nobody and the caller asks. `tests/unit/test_an_agenda_title_is_a_whole_word.py`.
-- **`coordinator/service.py`**: the pay estimate and the faculty record read a teacher's name as the
-  listing does (the title dropped, a word more or less), over every spelling of the person. A title
-  alone is nobody at the three doors, two possible teachers are never picked between, and the address
-  a calendar is mailed to keeps its stricter match (docs/COORDINATOR.md).
+- **`coordinator/service.py`**: the pay estimate and the faculty record find a teacher by the
+  listing's reading (the title dropped, a word more or less, whatever the spacing of the cell), and
+  the address a calendar is mailed to keeps its stricter match (docs/COORDINATOR.md). What a caller
+  sees change:
+  - two possible teachers: the estimate refuses and names them; the record shows both;
+  - a name that only resembles the one candidate's (a longer one, a skipped or a cut word, a title
+    with part of a name) no longer finds nobody, nor pays the shorter record: the estimate asks «Did
+    you mean …?» and answers when called again with that name. The record and the listing show the
+    row, under its own name;
+  - a different middle name is a different person, also where the timetable writes the short form;
+  - a title alone is nobody at the three doors. The cost: a surname that is also a title («Mestre»),
+    asked for alone, finds nobody.
   `tests/unit/test_a_teachers_name_is_read_one_way_through_three_doors.py`.
 
 ### Security

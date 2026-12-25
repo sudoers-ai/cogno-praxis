@@ -302,12 +302,23 @@ matched a plain substring. So «Professor Belmira Toledano» and «Belmira Souto
 classes, had no faculty record, and were «No professor matching…» when the coordination asked what
 she is owed. The three doors now ask `_professor_designates`:
 
-| door | asked of | two people fit |
-|---|---|---|
-| `get_professor_schedule` (`_visible`) | each class's professor cell | both, each line with its name |
-| `estimate_professor_pay` (`_resolve_professor`) | every spelling of each person (`_people_designated` over `_professor_groups`) | refused, both named: one figure cannot be about two people |
-| `get_professor_info` | every spelling of each person the professors tab declares (`_declared_people`) | both, each record with its name |
+| door | asked of | two people fit | the name only resembles one person's |
+|---|---|---|---|
+| `get_professor_schedule` (`_visible`) | each class's professor cell | both, each line with its name | shown, each line with its name |
+| `estimate_professor_pay` (`_resolve_professor`) | each person (`_people_designated` over `_professor_groups`) | refused, both named: one figure cannot be about two people | asked: «Did you mean …?» |
+| `get_professor_info` | each person the professors tab declares (`_declared_people`) | both, each record with its name | shown, each record with its name |
 
+- **A figure needs a name that identifies** (`_identifies`): whole words that stand together in one
+  spelling of the person («Toledano», «Belmira Toledano»), or the same name once the titles are
+  dropped. A word more, a word skipped, a word cut or a title with part of a name may be a colleague
+  the sheets do not hold, so the estimate's refusal names the candidate and asks. The name it
+  proposes is then an answer.
+- **The person is asked, not their short spelling.** With «Belmira Toledano» on the timetable for a
+  declared «Belmira Souto Toledano», «Belmira Quintar Toledano» fits the short spelling only: it is
+  another name, and the estimate and the record find nobody. The listing reads each cell alone, so it
+  still shows the row, under the declared name.
+- **The spacing of a cell is no part of a name** (`_spelled`): two spaces, a tab or a non-breaking
+  space make neither a second person nor a second block in the faculty's estimate.
 - **One spelling designated is the whole person.** The record door answers with every row the tab
   keeps of them, under whichever spelling.
 - **A full name answers for its owner.** «Belmira Toledano» is also a short way to write «Belmira

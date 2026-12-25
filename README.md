@@ -80,7 +80,9 @@ Three things about it are worth knowing before you wire it:
   host authenticated); the tenant's professors tab; and — for the coordination only, when the
   tab has no address — the host's **registry of identities** (`identity_directory`, injected by
   the host as `[{"label", "email"}]`). The registry label that counts is the one that designates
-  that professor by the same match `professor=<name>` is resolved with, exactly one person. Two
+  that professor, and exactly that one person, by a plain folded substring — stricter than the
+  reading `professor=<name>` gets from the listing, which drops a title and reads a word more or
+  less. Two
   labels for that professor with different addresses are refused (naming the labels, never an
   address); nobody in the registry is the refusal of before. When the address came from the
   registry, the proposal's line says so: `→ <address> (from the Cogno registry — the professors
