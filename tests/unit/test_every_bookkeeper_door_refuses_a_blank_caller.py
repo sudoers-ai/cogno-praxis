@@ -160,25 +160,71 @@ def test_somebody_removes_their_own_entry():
     assert set(store.txs) == set(_SEEDED) - {"emp-out"}
 
 
-def test_an_id_is_the_same_id_with_blanks_around_it():
-    svc, _ = _book()
-    svc.add_outcome("paper boat", 9, " emp-1 ")
+@pytest.mark.parametrize("record", ["add_income", "add_outcome"])
+def test_an_id_is_recorded_without_the_blanks_around_it(record):
+    svc, store = _book()
+    tx = getattr(svc, record)("paper boat", 9, " emp-1 ")
+    assert store.txs[tx.tx_id].identity_id == "emp-1"
     assert [t["description"] for t in svc.search("paper", "emp-1", "EMPLOYEE")] == ["paper boat"]
+
+
+@pytest.mark.parametrize("caller", ["emp-1", "emp-1 ", " emp-1"])
+def test_an_entry_stored_with_a_blank_around_its_author_is_still_that_persons(caller):
+    svc, store = _book()
+    store.add(Transaction(tx_id="old", kind=OUTCOME, identity_id="emp-1 ", description="tin kite",
+                          amount=7.0, tx_date="2026-07-02", created_at="z"))
+    assert [t["tx_id"] for t in svc.search("tin kite", caller, "EMPLOYEE")] == ["old"]
+    assert svc.get_summary(caller, "EMPLOYEE")["outcome_count"] == 2
+    assert svc.remove_by_search("tin kite", caller, confirm_tx_id="old").committed
+    assert "old" not in store.txs
+
+
+def test_ids_that_differ_in_case_are_two_people():
+    svc, store = _book()
+    assert _descriptions(svc.search("", "EMP-1", "EMPLOYEE")) == set()
+    svc.add_outcome("glass acorn", 4, "EMP-1")
+    assert [t["description"] for t in svc.search("glass", "EMP-1", "EMPLOYEE")] == ["glass acorn"]
+    assert svc.search("glass", "emp-1", "EMPLOYEE") == []
+    assert not svc.remove_by_search("walnut", "EMP-1", confirm_tx_id="emp-out").committed
+    assert "emp-out" in store.txs
+
+
+# ── the dates of a read narrow it, and never widen it ───────────────────────────────────────
+@pytest.mark.parametrize("dates, counted", [
+    ({}, (2, 3)), ({"date_from": "2026-07-02"}, (1, 1)), ({"date_to": "2026-07-01"}, (1, 2)),
+    ({"date_from": "2026-07-01", "date_to": "2026-07-01"}, (1, 2)),
+    ({"date_from": "2026-08-01"}, (0, 0))], ids=["all", "from", "to", "one day", "none"])
+def test_a_summary_between_dates_counts_the_callers_entries_of_those_days(dates, counted):
+    svc, store = _book()
+    for tx_id, author, kind, day in (("in-2", "emp-1", INCOME, "2026-07-02"),
+                                     ("out-1", "emp-1 ", OUTCOME, "2026-07-01"),
+                                     ("out-2", "emp-1", OUTCOME, "2026-07-02"),
+                                     ("ghost-2", "", OUTCOME, "2026-07-02"),
+                                     ("other-2", "emp-2", INCOME, "2026-07-02")):
+        store.add(Transaction(tx_id=tx_id, kind=kind, identity_id=author, description=tx_id,
+                              amount=2.0, tx_date=day, created_at=tx_id))
+    mine = svc.get_summary("emp-1", "EMPLOYEE", **dates)
+    assert (mine["income_count"], mine["outcome_count"]) == counted
+    for blank in BLANKS:
+        nobody = svc.get_summary(blank, "EMPLOYEE", **dates)
+        assert (nobody["income_count"], nobody["outcome_count"]) == (0, 0)
+        assert (nobody["total_income"], nobody["total_outcome"]) == (0, 0)
 
 
 # ── the stores ──────────────────────────────────────────────────────────────────────────────
 class _Connection:
-    """Answers no rows and remembers what it was asked."""
+    """Answers the rows it was given and remembers what it was asked."""
 
     def __init__(self) -> None:
         self.asked: "list[tuple[str, tuple]]" = []
+        self.rows: "list[tuple]" = []
 
     def execute(self, sql: str, params: tuple = ()) -> "_Connection":
         self.asked.append((sql, params))
         return self
 
     def fetchall(self) -> list:
-        return []
+        return self.rows
 
 
 def _postgres() -> "tuple[Any, _Connection]":
@@ -213,8 +259,19 @@ def test_the_stores_read_no_filter_and_an_id_as_before():
     postgres.list()
     postgres.list(identity_id="emp-1")
     (everything, scope_only), (scoped, params) = conn.asked
-    assert "identity_id =" not in everything and scope_only == ("acme",)
-    assert "identity_id = %s" in scoped and params == ("acme", "emp-1")
+    assert "identity_id," in everything and "(identity_id" not in everything
+    assert scope_only == ("acme",)
+    assert "strpos(identity_id, %s) > 0" in scoped and params == ("acme", "emp-1")
+
+
+def test_the_postgres_store_answers_the_rows_of_that_person_and_no_others():
+    """The table narrows by containment, so what it hands back holds other people too."""
+    postgres, conn = _postgres()
+    conn.rows = [(f"tx-{i}", OUTCOME, author, "x", 1, date(2026, 7, 1), "", "", "")
+                 for i, author in enumerate(["emp-1", "emp-1 ", "emp-10", "EMP-1", "temp-1", ""])]
+    assert [t.identity_id for t in postgres.list(identity_id=" emp-1")] == ["emp-1", "emp-1 "]
+    assert conn.asked[-1][1] == ("acme", "emp-1")
+    assert len(postgres.list()) == 6                        # no filter: every row, as before
 
 
 # ── the tools ───────────────────────────────────────────────────────────────────────────────

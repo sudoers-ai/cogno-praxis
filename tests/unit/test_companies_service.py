@@ -344,6 +344,40 @@ def test_the_read_view_and_the_write_gate_apply_ONE_blank_id_rule():
     assert wrote == expected
 
 
+# ── the blanks around an id are not part of it: neither in the row nor in the caller ──
+@pytest.mark.parametrize("caller", ["lead-1", "lead-1 ", " lead-1", "\tlead-1\n"])
+def test_a_registration_records_the_author_without_the_blanks_around_the_id(caller):
+    svc = _svc()
+    assert svc.register("Acme", identity_id=caller).created_by_user_id == "lead-1"
+    assert svc.store.get("acme").created_by_user_id == "lead-1"
+
+
+@pytest.mark.parametrize("caller", ["lead-1", "lead-1 "])
+@pytest.mark.parametrize("stored", ["lead-1 ", " lead-1"])
+def test_a_company_stored_with_a_blank_around_its_author_is_still_that_persons(stored, caller):
+    svc = _svc()
+    svc.store.upsert(Company(company_id="acme", name="Acme", cnpj="", created_by_user_id=stored))
+    assert [c.name for c in svc.list_visible(identity_id=caller, role="GUEST")] == ["Acme"]
+    assert [c.name for c in svc.search("acme", identity_id=caller, role="GUEST")] == ["Acme"]
+    svc.update("acme", segment="varejo", identity_id=caller, role="GUEST")
+    svc.register("Acme", guidelines="tom formal", identity_id=caller)
+    token = svc.delete("acme", identity_id=caller, role="GUEST").proposal.confirm_token
+    assert svc.delete("acme", identity_id=caller, role="GUEST", confirm_token=token).removed
+    assert svc.list_companies() == []
+
+
+def test_ids_that_differ_in_case_are_two_people():
+    svc = _svc()
+    svc.register("Acme", identity_id="EMP-1")
+    assert svc.list_visible(identity_id="emp-1", role="GUEST") == []
+    for write in (lambda: svc.register("Acme", segment="x", identity_id="emp-1"),
+                  lambda: svc.update("acme", segment="x", identity_id="emp-1", role="GUEST"),
+                  lambda: svc.delete("acme", identity_id="emp-1", role="GUEST")):
+        with pytest.raises(CompanyError):
+            write()
+    assert [c.name for c in svc.list_visible(identity_id="EMP-1", role="GUEST")] == ["Acme"]
+
+
 # ── registering a name already on file is a WRITE to that row — decided by the same rule ──
 #
 #  The key is the accent-folded NAME, so `register` over a name that exists is not a new

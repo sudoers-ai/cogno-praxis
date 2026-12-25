@@ -25,7 +25,7 @@ import time
 from dataclasses import dataclass
 from typing import Any, Callable, Optional
 
-from cogno_praxis.authorship import recorded_by
+from cogno_praxis.authorship import caller_id, recorded_by
 from cogno_praxis.companies.confirmations import (
     DEFAULT_CONFIRMATION_TTL_S,
     ConfirmationStore,
@@ -222,7 +222,7 @@ class CompanyService:
                       cnpj=(clean or (prior.cnpj if prior is not None else "")),
                       segment=((segment or "").strip()
                                or (prior.segment if prior is not None else "")),
-                      visual_identity=brand, created_by_user_id=identity_id,
+                      visual_identity=brand, created_by_user_id=caller_id(identity_id),
                       created_at=now, updated_at=now)
         try:
             return self.store.upsert(row)

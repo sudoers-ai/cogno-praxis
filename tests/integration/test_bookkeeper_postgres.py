@@ -77,6 +77,23 @@ def test_a_blank_id_lists_and_removes_no_entry_of_the_table():
     store.close()
 
 
+def test_an_entry_stored_with_a_blank_around_its_author_is_still_that_persons():
+    store = _fresh_store("acme")
+    svc = BookkeeperService(store, today=lambda: _TODAY)
+    kept = svc.add_outcome("signed", 30, " emp-1 ")
+    assert store.get(kept.tx_id).identity_id == "emp-1"         # recorded without the blanks
+    for author in ("emp-1 ", "\temp-1", "emp-10", "EMP-1"):      # rows written before, and neighbours
+        old = svc.add_outcome("older", 5, "someone")
+        with psycopg.connect(DSN, autocommit=True) as c:
+            c.execute("UPDATE bookkeeper_transactions SET identity_id = %s WHERE tx_id = %s",
+                      (author, old.tx_id))
+    assert {t.identity_id for t in store.list(identity_id="emp-1")} == {"emp-1", "emp-1 ", "\temp-1"}
+    assert svc.get_summary("emp-1 ", "EMPLOYEE")["outcome_count"] == 3
+    assert [t.identity_id for t in store.list(identity_id="EMP-1")] == ["EMP-1"]
+    assert svc.get_summary("emp-1", "EMPLOYEE", date_from="2026-07-11")["outcome_count"] == 0
+    store.close()
+
+
 def test_scope_isolates_tenants():
     a = _fresh_store("tenant-a")
     b = PgBookkeeperStore(DSN, "tenant-b")            # same tables, different scope

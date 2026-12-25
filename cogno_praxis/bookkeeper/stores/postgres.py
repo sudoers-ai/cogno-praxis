@@ -16,7 +16,7 @@ from typing import Any, Optional
 
 import psycopg
 
-from cogno_praxis.authorship import caller_id
+from cogno_praxis.authorship import caller_id, recorded_by
 from cogno_praxis.bookkeeper.engine import LEG, resolve_date
 from cogno_praxis.bookkeeper.ledger import (
     Leg,
@@ -161,7 +161,9 @@ class PgBookkeeperStore:
             sql += " AND kind = %s"
             params.append(kind)
         if identity_id is not None:
-            sql += " AND identity_id = %s"
+            # The table only narrows: a row whose author CONTAINS the id, so one stored with a blank
+            # around it is among them. `recorded_by` decides, below, as it does in every store.
+            sql += " AND strpos(identity_id, %s) > 0"
             params.append(caller_id(identity_id))
         if date_from is not None:
             sql += " AND tx_date >= %s"
@@ -170,8 +172,10 @@ class PgBookkeeperStore:
             sql += " AND tx_date <= %s"
             params.append(date_to)
         sql += " ORDER BY tx_date DESC, created_at DESC"
-        rows = self._conn.execute(sql, tuple(params)).fetchall()
-        return [_tx(r) for r in rows]
+        found = [_tx(r) for r in self._conn.execute(sql, tuple(params)).fetchall()]
+        if identity_id is None:
+            return found
+        return [t for t in found if recorded_by(t.identity_id, identity_id)]
 
 
 # ── the double-entry ledger, async, over the host's pool ────────────────────────────────────

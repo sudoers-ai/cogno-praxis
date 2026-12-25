@@ -278,8 +278,10 @@ A caller with no id (`""`, whitespace, `None`) recorded nothing (`cogno_praxis/a
 one rule this vertical and `companies` read). `get_summary` counts no entry for them, `search` finds
 none and `remove_by_search` proposes and deletes none; an entry recorded with no author is read by
 an oversight role only. `BookkeeperStore.list(identity_id=None)` is the port's "no filter" and a
-blank string is nobody's, so a store of your own lists nothing for it. An id is compared, and
-recorded, without the blanks around it. Every public method of the service that takes a caller is
+blank string is nobody's, so a store of your own lists nothing for it. The blanks around an id are
+not part of it, in the caller or in the row: an entry stored as `"emp-1 "` is `emp-1`'s, so a store
+of your own compares with `authorship.recorded_by`. Nothing else is folded, and `EMP-1` is not
+`emp-1`. Every public method of the service that takes a caller is
 enumerated by `tests/unit/test_every_bookkeeper_door_refuses_a_blank_caller.py`.
 
 See `docs/HOST_INTEGRATION.md` for the scheduler's wiring; the bookkeeper mirrors it. The full

@@ -76,7 +76,8 @@ class BookkeeperStore(Protocol):
     def get(self, tx_id: str) -> Optional[Transaction]: ...
     def remove(self, tx_id: str) -> None: ...
     # `identity_id=None` is "no filter" (the oversight read); a BLANK one is nobody's, so it lists
-    # nothing — never the rows whose author was not recorded (`cogno_praxis.authorship`).
+    # nothing — never the rows whose author was not recorded. The blanks around an id are not part of
+    # it, in the argument or in the row (`cogno_praxis.authorship.recorded_by`).
     def list(self, *, kind: Optional[str] = None, identity_id: Optional[str] = None,
              date_from: Optional[str] = None, date_to: Optional[str] = None) -> list[Transaction]: ...
 

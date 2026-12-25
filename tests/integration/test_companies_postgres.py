@@ -84,6 +84,17 @@ def test_an_upsert_never_replaces_the_recorded_author_IN_POSTGRES():
     _an_upsert_never_replaces_the_recorded_author(_fresh_store("acme"))
 
 
+def test_a_company_stored_with_a_blank_around_its_author_is_still_that_persons():
+    store = _fresh_store("acme")
+    svc = CompanyService(store)
+    assert svc.register("Acme", identity_id=" u1 ").created_by_user_id == "u1"
+    with psycopg.connect(DSN, autocommit=True) as c:                        # a row written before
+        c.execute("UPDATE tenant_companies SET created_by_user_id = 'u1 '")
+    assert [c.name for c in svc.list_visible(identity_id="u1", role="GUEST")] == ["Acme"]
+    assert svc.list_visible(identity_id="U1", role="GUEST") == []
+    assert svc.update("acme", segment="varejo", identity_id="u1", role="GUEST").changes
+
+
 def test_the_scope_isolates_tenants():
     a = CompanyService(_fresh_store("acme"))
     b = CompanyService(PgCompanyStore(DSN, "initech"))

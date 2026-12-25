@@ -148,9 +148,12 @@ by which a privileged change waits for the administrator's decision. No tool rea
 - **`bookkeeper`: a caller with no identity is the author of nothing.** With a blank `identity_id`
   (`""`, whitespace or `None`) and a role that is not an oversight one, `get_summary` counts no
   entry, `search` finds none and `remove_by_search` proposes and deletes none, and both stores list
-  nothing for a blank id. An oversight role still reads the whole book. An id is compared, and
-  recorded, without the blanks around it. The rule is `cogno_praxis.authorship`
-  (`caller_id`, `recorded_by`), which `companies` now reads too, with the answers it already gave.
+  nothing for a blank id. An oversight role still reads the whole book. The rule is
+  `cogno_praxis.authorship` (`caller_id`, `recorded_by`), which `companies` now reads too.
+- **`bookkeeper`, `companies`: the blanks around an id are not part of it, on either side.** Every
+  door records an author without them, and a row already stored with one is still read, changed and
+  removed by the person it names. Nothing else is folded: `EMP-1` and `emp-1` are two people. A
+  store of your own compares the same way (`recorded_by(row_author, identity_id)`).
 - **`bookkeeper.server`: importing the module opens nothing.** The server is built only when the
   module is run (`python -m cogno_praxis.bookkeeper.server`), as the scheduler's and the companies
   vertical's already were. The module-level `mcp` is gone: `build_server(service)` is the way to one.
