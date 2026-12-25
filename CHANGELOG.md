@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased — the voice prompts carry no emoji clause; `league`: public names, course tokens, the entry block, stories, narrations, plays, exams, the practice lab and the token book; `scheduler`: the reader of the appointment listing; `admin`: administrative changes awaiting a decision; `seller`: orders
+## Unreleased — the voice prompts carry no emoji clause; `league`: public names, course tokens, the entry block, stories, narrations, plays, exams, the practice lab and the token book; `scheduler`: the reader of the appointment listing; `admin`: administrative changes awaiting a decision; `seller`: orders and payment receipts
 
 ### Added — `admin`: administrative changes awaiting a decision
 
@@ -105,7 +105,14 @@ by which a privileged change waits for the administrator's decision. No tool rea
 - **`cogno_praxis.seller.orders`**: `Order`, `OrderEvent`, `PaidByCustomer`, the `OrderStore` port
   and `InMemoryOrderStore`, with `transition_reason` and `valid_ref`. The total is a `Decimal` and
   nothing else enters; the status moves are a closed table with a closed set of refusal reasons;
-  only `staff` re-opens an order marked `paid` by mistake; every move writes one event.
+  only `staff` re-opens an order marked `paid` by mistake; every move writes one event. An
+  `order_id` or a `ref` already used in the tenant is a `ValueError`.
+- **`cogno_praxis.seller.receipts`** and **`cogno_praxis.seller.receipt_store`**: the file a
+  contact sends to show they paid. A closed list of types and a size ceiling
+  (`classify_receipt`), the order it is filed against (`open_charge_for_receipt`), the retention
+  (`receipt_expired`), and the `OrderReceiptStore` port with an in-memory store whose per-order cap
+  is one atomic step. The three sentences are `ReceiptPhrases`, which the caller writes; the
+  library has no default for them and refuses a table with no text in its default language.
 
 ## 0.1.20 — `league`: the `AFIL-` sponsor code
 

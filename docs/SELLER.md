@@ -35,3 +35,29 @@ call them, the audit of WHO did something, and every sentence a person reads.
 
 A persistent adapter implements `OrderStore` and calls `transition_reason` for its verdict, so it
 and `InMemoryOrderStore` cannot disagree about a move.
+
+## Payment receipts (`seller.receipts`, `seller.receipt_store`)
+
+A receipt is **evidence for the team, not a payment**. These modules never read what the file says
+(no amount, no payee, no date) and never move an order; somebody on the team does.
+
+| Question | Function | Answer |
+|---|---|---|
+| Is this file a receipt at all? | `receipt_is_supported(mime)` | JPEG, PNG, WebP or PDF, and nothing else |
+| Which order is it for? | `open_charge_for_receipt(orders, now)` | the contact's most recent order in `charge_sent` whose charge went out at most `RECEIPT_WINDOW_DAYS` (3) days ago; `None` means the file is not a receipt and the host treats it as any other |
+| Keep it? | `classify_receipt(mime=, size=)` | yes, `unsupported` or `too_large` (over `MAX_RECEIPT_BYTES`, 5 MB); the type is decided first |
+| Is there room? | `OrderReceiptStore.put` | the prior count, or `None` at the cap (`MAX_RECEIPTS_PER_ORDER`, 3). Counting and writing are ONE step, so of two files sent at once only one gets `0` |
+| May it be deleted? | `receipt_expired(order, now)` | only when the order is `paid` or `cancelled` and that was more than `RECEIPT_RETENTION_DAYS` (90) ago |
+
+The limits are defaults, each with a parameter. The MIME is what the channel declared: a host that
+shows a file back serves it under the same closed list, never as HTML.
+
+`ReceiptPhrases` holds the three sentences a person may read, by language: the contact's `stored`
+and `refused` (one sentence whatever the reason) and the team's `room_notice`, with `{contact}` and
+`{ref}`. The library ships **no default**: a host that sends them writes them. A table with no text
+in `default_language`, a blank code or an unknown placeholder raises `ValueError` when the object
+is built.
+
+`content` is the base64 of the bytes, so a cipher that takes text encrypts it unchanged. A
+persistent adapter encrypts that column; the in-memory store keeps it in plaintext. The sweep is
+`purge_expired_receipts`; scheduling it is the host's.

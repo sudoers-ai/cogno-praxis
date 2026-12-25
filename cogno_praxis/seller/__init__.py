@@ -19,7 +19,9 @@ There is no MCP server here and no tool.
 Beside the prompts the package holds what a sale leaves behind, as rules a host imports in process
 and drives itself (``docs/SELLER.md``) — nothing here is offered to a model:
 
-* :mod:`cogno_praxis.seller.orders` — the order, its closed status moves and the trail of them.
+* :mod:`cogno_praxis.seller.orders` — the order, its closed status moves and the trail of them;
+* :mod:`cogno_praxis.seller.receipts` and :mod:`cogno_praxis.seller.receipt_store` — the file a
+  contact sends to show they paid: what counts as one, what is kept and for how long.
 
 One of the three commercial personas built on the CLOSER mould (SDR → CLOSER → SELLER →
 AFTERSALES); they change role, not mechanics.

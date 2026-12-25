@@ -512,6 +512,8 @@ host's.
 | Module | What it is |
 |---|---|
 | **`seller.orders`** | the order a charge is raised against: an exact `Decimal` total (a float is refused at construction), the closed table of status moves, the staff-only undo of a mistaken `paid`, one event per move, and the `OrderStore` port with its in-memory store |
+| **`seller.receipts`** | the pure rules over the file a contact sends to show they paid: the closed list of types and the size ceiling, the open order it is filed against, the retention that never reaches an open order. It reads no amount and moves no order. The three sentences a person reads are the caller's (`ReceiptPhrases`, no default) |
+| **`seller.receipt_store`** | the `OrderReceiptStore` port, its in-memory store with an atomic per-order cap, and the deadline sweep |
 
 See [`docs/SELLER.md`](docs/SELLER.md).
 
@@ -669,8 +671,8 @@ Every `.md` of this repository.
   administrator persona: its
   two tools, why the tool surface is read from the source, the closed rules of a change's size, and
   the three-layer summary. Wiring it into a host is the host's.
-- [`docs/SELLER.md`](docs/SELLER.md) — what a sale leaves behind: the order and its moves; the
-  library's half and the host's.
+- [`docs/SELLER.md`](docs/SELLER.md) — what a sale leaves behind: the order and its moves, the
+  payment receipts; the library's half and the host's.
 - [`docs/BOOKKEEPER_PLAN.md`](docs/BOOKKEEPER_PLAN.md) — **historical.** The approved plan that
   ported the bookkeeper, in three phases across this repository and the host. It names files in
   other repositories and a count of tools that has since grown; `docs/BOOKKEEPER.md` is the
