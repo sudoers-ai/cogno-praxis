@@ -169,6 +169,8 @@ def test_a_malformed_document_is_refused_whole_by_a_closed_word(reason):
     (only("Attic", *BASE, POINT, head="Exam: whole path"), "no_course", 2),
     (only("Attic", *BASE, POINT, "Course: Ana", head="Exam: whole path"), "bad_course", 2),
     (only("Attic", *BASE, POINT, "Course: kite_making"), "bad_course", 2),
+    ("Course: liga\n", "bad_course", 0), ("Course: _exit\n", "bad_course", 0),     # reserved: no course has them
+    (only("Attic", *BASE, POINT, "Course: _exit", head="Exam: whole path"), "bad_course", 2),
     (only("Attic", *BASE, *OPTIONS), "bad_answer", 2), (only("Attic", *BASE, "Answer: A"), "bad_options", 2),
     (only("Attic", *BASE, *OPTIONS, "E) e", "Answer: A"), "bad_options", 2),
     (only("Attic", *BASE, *OPTIONS, "- A) other", "Answer: A"), "repeated_line", 11),
@@ -180,7 +182,8 @@ def test_a_malformed_document_is_refused_whole_by_a_closed_word(reason):
     ("Question: Which one?", "no_level", 1), ("Course: a\n\nDifficulty: plain", "no_level", 3),
     ("Exam: other\nCourse: a\nLevel: Attic", "bad_kind", 0)],
     ids=["two_kinds", "two_courses", "two_exams", "a_long_course", "no_own_course", "a_bad_own_course",
-         "one_course_too_many", "no_answer", "no_options", "five_options", "an_option_twice", "two_answers",
+         "one_course_too_many", "the_leagues_own_word", "the_last_exams_word", "a_question_of_the_last_exam",
+         "no_answer", "no_options", "five_options", "an_option_twice", "two_answers",
          "a_letter_out_of_range", "no_difficulty", "two_things_wrong", "four_criteria", "an_empty_field", "nothing", "no_level",
          "no_level_after_a_blank", "a_kind_nobody_knows"])
 def test_the_other_ways_to_be_malformed(text, reason, line):

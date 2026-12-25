@@ -68,7 +68,8 @@ __all__ = [
 # Two rules, on purpose: a room's course may have a hyphen, and rows with one exist. Use them with
 # ``fullmatch``, because ``match`` with a ``$`` would let a line break through at the end.
 
-#: A course of the path, or of a document.
+#: The shape of a course of the path, or of a document. Two words of this shape are reserved, so whether one is
+#: a course is asked of :func:`cogno_praxis.league.tokens.is_course`.
 COURSE_ID_RE = re.compile(r"[a-z0-9_]{1,64}")
 #: The course of a room.
 ROOM_COURSE_ID_RE = re.compile(r"[a-z0-9_-]{1,64}")

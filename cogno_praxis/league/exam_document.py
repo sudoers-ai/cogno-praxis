@@ -72,7 +72,7 @@ from cogno_praxis.league.question_bank import (
     _whole,
     _written,
 )
-from cogno_praxis.league.records import COURSE_ID_RE
+from cogno_praxis.league.tokens import is_course
 from cogno_praxis.textfold import fold
 
 __all__ = [
@@ -444,7 +444,7 @@ def _which(head: "Mapping[str, str]", grammar: ExamGrammar) -> "tuple[str, Optio
         return EXIT, None
     if "course" not in head:
         raise ExamDocumentRefused("no_course")
-    if not COURSE_ID_RE.fullmatch(head["course"]):
+    if not is_course(head["course"]):
         raise ExamDocumentRefused("bad_course")
     return RELEASE, head["course"]
 
@@ -458,7 +458,7 @@ def _course_of(block: _Block, course: "Optional[str]") -> str:
     its = course if course is not None else own
     if its is None:
         raise ExamDocumentRefused("no_course", block.line)
-    if not COURSE_ID_RE.fullmatch(its):
+    if not is_course(its):
         raise ExamDocumentRefused("bad_course", block.line)
     return its
 

@@ -44,6 +44,7 @@ from typing import Any, Optional, Union
 from cogno_praxis.league.keys import LEVELS
 from cogno_praxis.league.ports import Events
 from cogno_praxis.league.records import COURSE_ID_RE
+from cogno_praxis.league.tokens import is_course
 from cogno_praxis.textfold import fold
 
 __all__ = [
@@ -611,7 +612,7 @@ async def load_banks(store: Any, scope: str, persona: str, *, grammar: BankGramm
         if fresh:
             raw = await shelf.original(document_id, version)
             bank = parse_bank(raw.decode("utf-8-sig", "replace"), grammar, name=grammar.shown_name(title))
-            if bank is None or not COURSE_ID_RE.fullmatch(bank.course):
+            if bank is None or not is_course(bank.course):
                 shelf.refuse("no_course" if bank is None else "bad_course")
                 continue
             if cache is not None:

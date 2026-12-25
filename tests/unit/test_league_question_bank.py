@@ -419,8 +419,11 @@ async def test_a_document_only_others_open_is_read(profiles):
     (document(TITLE, version=None), "", "no_served_version"), (document(TITLE, version="3"), "", "no_served_version"),
     (document(TITLE), "## Roof\n", "no_course"),
     (document(TITLE), bank_text(question("G-1"), course="Ana, room 7"), "bad_course"),
-    (document(TITLE), bank_text(question("G-1"), course="c" * 65), "bad_course")],
-    ids=["not_served", "no_version", "a_version_that_is_no_number", "no_course", "a_name", "too_long"])
+    (document(TITLE), bank_text(question("G-1"), course="c" * 65), "bad_course"),
+    (document(TITLE), bank_text(question("G-1"), course="liga"), "bad_course"),
+    (document(TITLE), bank_text(question("G-1"), course="_exit"), "bad_course")],
+    ids=["not_served", "no_version", "a_version_that_is_no_number", "no_course", "a_name", "too_long",
+         "the_leagues_own_word", "the_last_exams_word"])
 async def test_a_document_that_cannot_be_used_is_told_and_left_out(doc, text, reason):
     events, other = Heard(), (document("Example questions: kites", id="d2"),
                               bank_text(question("G-1"), course="kite_making"))

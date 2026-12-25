@@ -38,7 +38,6 @@ from typing import TYPE_CHECKING, Any, Optional
 from cogno_praxis.league.keys import TITLE_DECISION_BASE
 from cogno_praxis.league.phrasebook import Phrasebook, phrase_defects
 from cogno_praxis.league.promotion import MAX_TITLE
-from cogno_praxis.league.records import COURSE_ID_RE
 from cogno_praxis.league.texts import (
     BAD_TYPE,
     FILE_MISSING,
@@ -61,6 +60,7 @@ from cogno_praxis.league.texts import (
     wording_gaps,
     wording_problems,
 )
+from cogno_praxis.league.tokens import is_course
 from cogno_praxis.textfold import fold
 
 if TYPE_CHECKING:
@@ -279,7 +279,7 @@ class _League:
             if not set(_COURSE_KEYS) <= set(entry):
                 continue
             course, steps = entry["id"], entry["steps"]
-            if not isinstance(course, str) or not COURSE_ID_RE.fullmatch(course):
+            if not is_course(course):
                 self._bad("courses", BAD_TYPE)
                 continue
             if type(steps) is not int or steps < 0:
