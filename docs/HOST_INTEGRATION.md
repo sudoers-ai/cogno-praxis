@@ -391,4 +391,6 @@ balance), reads every clock and passes the time in as `now`, and decides which o
 persona may reach and whether to surface any of them as its own tool. The package keeps no state
 and opens no connection; each function treats its input as text from a stranger and returns a
 refusal rather than raising, so a forged code is a value the host branches on, never an exception.
-The `league` package docstring is the module map; the README lists the seven modules.
+The `league` package docstring is the module map. The engine modules, which run the league around
+those codes, are imported by path and described, with what the host supplies to each, in
+[`LEAGUE.md`](LEAGUE.md).

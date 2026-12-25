@@ -20,6 +20,16 @@ parsing — no database, no network, no model, no registered tool, no stored sta
 * :mod:`cogno_praxis.league.registry` — the public-registry rules, the minor bands and exit states.
 * :mod:`cogno_praxis.league.promotion` — the title-promotion rules: the per-title requirement, the
   sponsor ceiling and the one verdict that grants a title.
+
+The engine modules run the league around those codes. They are imported by path and are not
+re-exported here, because their verbs only say what they do next to the module's name:
+
+* :mod:`cogno_praxis.league.errors` — the one refusal their validators raise.
+* :mod:`cogno_praxis.league.story` — the shape of a story, its versions and its calls.
+* :mod:`cogno_praxis.league.narration` — the shape of a narrated scene and its recorded versions.
+* :mod:`cogno_praxis.league.rotation` — which parts of a call go out next to a group.
+* :mod:`cogno_praxis.league.play` — a story's calls on a schedule.
+* :mod:`cogno_praxis.league.private_link` — the link from a room to the private chat.
 """
 
 from cogno_praxis.league.coins import (

@@ -390,6 +390,46 @@ code is a value the host can branch on.
 | **`league.coins`** | reproduces the companion app's integer coin formula, so the app's preview and the Cogno's award agree coin for coin; the rate for a level comes from the opening code the Cogno emitted for it |
 | **`league.grade`** | the work grade and the final grade, exact until a single rounding rule, from a `Rubric` and a `GradeConfig` the caller supplies (the weights belong to the discipline, not to the library) |
 | **`league.sponsor`** | the sponsor-chain rules and the gates they open, and the short `AFIL-XXXX-XXXX` sponsor code a member hands a newcomer to name them as its sponsor — eight Crockford-base32 symbols, no check digit (existence and single use are the host's record), and deliberately NOT surfaced from free text by `league.scan` |
+| **`league.story`**, **`league.narration`**, **`league.rotation`**, **`league.play`**, **`league.private_link`** | telling a story to a group: the shape of a story and of its recorded narrations, with a tolerant reader and a strict gate each; which part of a call goes out next, read back from the references of the past sends; a story on a schedule; and the link that opens the private chat. Imported by module path; a save they refuse raises `league.errors.LeagueDataError` with a closed word. See [`docs/LEAGUE.md`](docs/LEAGUE.md) |
+
+The engine modules in use, each with invented data (these examples run as tests):
+
+```python
+from datetime import datetime
+from types import SimpleNamespace
+from cogno_praxis.league import narration, play, private_link, rotation, story
+
+# league.story: the gate of a save, and the story a group belongs to
+tale = story.validate_story({"n": 1, "title": "The Lighthouse", "versions": [
+    {"n": 1, "group": "room-a", "calls": [
+        {"id": "call-1", "title": "The first lamp", "opening": "The keeper was gone.",
+         "narration": {"text": "The lamp was still warm.", "audio": {"scene": "scene-1"}}},
+        {"id": "call-2", "title": "The stairs", "opening": "Somebody had swept them."}]}]})
+calls = tale["versions"][0]["calls"]
+assert story.story_by_group([tale]) == {"room-a": 1}
+
+# league.narration: a scene and the versions of it that were recorded
+scenes = narration.read_narrations([{"id": "scene-1", "title": "The first lamp", "versions": [
+    {"n": 1, "text": "The lamp was still warm.", "voice": "voice_a", "audio": {"sha256": "a" * 64}}]}])
+assert narration.next_version_n(scenes[0]) == 2
+
+# league.rotation: what goes out next, from the references of the sends already made
+sent = SimpleNamespace(ref=rotation.make_call_ref(1, 1, "call-1", "t", "-", "-", "-", "room-a"),
+                       day="2030-01-07")
+assert rotation.plan_call(calls[0], [sent], 1, 1, "room-a", scenes)["narration"] == "audio"
+
+# league.play: the same story on a schedule. The usual settings are the application's
+usual = {"time": "17:45", "jitter_min": 20, "days": ["sat"], "from_call": "", "on_end": "wait", "tone": ""}
+settings = play.validate_settings({"days": ["wed", "mon"]}, call_ids=["call-1", "call-2"], defaults=usual)
+assert play.schedule_rule(settings) == "weekly mon,wed 17:45 ~20"
+left = play.remaining_calls(calls, [("call-1", "2030-01-07")], from_call="", started_on="2030-01-07",
+                            on_end=settings["on_end"], n=3)
+assert play.preview(settings, left, datetime(2030, 1, 8, 8, 0), 3)[0]["date"] == "2030-01-09"
+
+# league.private_link: the way from the room to the private chat
+assert private_link.private_link("telegram", {"private": {"tg": "@example_bot"}}, "room a") == (
+    "https://t.me/example_bot?start=liga_room-a")
+```
 
 See [`docs/HOST_INTEGRATION.md` §9](docs/HOST_INTEGRATION.md).
 

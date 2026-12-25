@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased — the voice prompts carry no emoji clause; `league`: public names, course tokens and the entry block; `scheduler`: the reader of the appointment listing
+## Unreleased — the voice prompts carry no emoji clause; `league`: public names, course tokens, the entry block, and stories, narrations and plays
 
 ### Added
 
@@ -30,6 +31,16 @@
   (`cogno_praxis/league/entry.py`): read the `entry` block of the league configuration. The switch
   fails closed (only a boolean `True` is on); the opening's fields carry the names
   `make_opening_code` takes.
+- **`league.story`, `league.narration`, `league.rotation`, `league.play`, `league.private_link`**
+  and **`league.errors`**: the pure rules for telling a story to a group. A story and a narration
+  each have a tolerant reader (`read_stories`, `read_narrations`), a writer (`dump_*`) and strict
+  gates (`validate_*`) that raise `LeagueDataError` with a closed word. `plan_call` picks the
+  format, message, link and poll least sent to a group from the references of its past sends
+  (`make_call_ref`), so no counter is stored; `next_call`, `schedule_rule` and `preview` put a
+  story on a schedule, with the caller's own settings, none of which has a default;
+  `private_link` builds the link from a room to the private chat. The modules are imported by path, not from
+  `cogno_praxis.league`. They send nothing, store nothing and read no clock. `docs/LEAGUE.md`
+  describes them; its examples and the README's run as tests.
 
 ### Changed
 
