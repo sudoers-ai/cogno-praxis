@@ -37,6 +37,7 @@ __all__ = [
     "appointments_from_reads",
     "host_id_for_name",
     "listing_cell",
+    "listing_id",
     "professional_name",
     "same_person",
 ]
@@ -52,19 +53,33 @@ _LIST_TOOL = "list_appointments"
 _BREAKS_RE = re.compile(f"[{re.escape(_SEP)}\n\r\x0b\x0c\x1c-\x1e\x85\u2028\u2029]")
 _STATUS_IN_TEXT_RE = re.compile(rf"\[({'|'.join(VALID_STATUS)})\]", re.IGNORECASE)
 _DATE_IN_TEXT_RE = re.compile(r"(?<!\()\(+(\d{4}-\d{2}-\d{2})\)+")
+# An appointment's id is 8 hex digits (``SchedulerService.book``), and a longer run of them holds one.
+_ID_IN_TEXT_RE = re.compile(r"[0-9a-f]{8,}", re.IGNORECASE)
 
 
-def listing_cell(value: Any) -> str:
-    """A name or a note as ONE cell of the listing: text that cannot pass for the line's grammar.
+def listing_id(value: Any) -> str:
+    """An id of the host's own catalogue as ONE cell of the listing.
 
     The separator and every line break become a space, ``[CONFIRMED]`` and the other statuses take
     parentheses, and ``(2026-07-20)`` loses its own. Any other text comes back with the same bytes,
-    but for the spaces at its ends. Pure."""
+    but for the spaces at its ends, so the id printed is the one a later call has to pass. Pure."""
     text = str(value or "").strip()
     flat = _BREAKS_RE.sub(" ", text)
     if flat != text:
         flat = " ".join(flat.split())
     return _DATE_IN_TEXT_RE.sub(r"\1", _STATUS_IN_TEXT_RE.sub(r"(\1)", flat))
+
+
+def listing_cell(value: Any) -> str:
+    """A name or a note as ONE cell of the listing: text that cannot pass for the line's grammar.
+
+    What :func:`listing_id` does, and one thing more: a run of eight or more hex digits is hyphenated
+    in fours. Eight of them are the shape of an appointment's id, and a host lets a write through when
+    its id was in a read of the turn, so a name that carried one would vouch for an appointment nobody
+    listed. The digits stay: ``5c7d19f2`` is printed ``5c7d-19f2``, and a telephone in a note reads
+    ``9988-7766``. Pure."""
+    return _ID_IN_TEXT_RE.sub(
+        lambda run: "-".join(run[0][i:i + 4] for i in range(0, len(run[0]), 4)), listing_id(value))
 
 
 def _row(cells: "list[str]") -> "tuple[str, dict[str, str]] | None":

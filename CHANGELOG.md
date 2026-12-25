@@ -37,7 +37,10 @@ by which a privileged change waits for the administrator's decision. No tool rea
   back, in every channel and both header languages.
 - **`listing_cell(value)`** (same module): a name, a professional or a block's note as one cell of
   that listing. The separator and a line break become a space, a bracketed status takes parentheses
-  and a parenthesised ISO date loses them; any other text is printed with the bytes it had before.
+  and a parenthesised ISO date loses them. A run of eight or more hex digits, the shape of an
+  appointment's id, is hyphenated in fours, so a name or a note never puts in a listing an id it did
+  not read. Any other text is printed with the bytes it had before. **`listing_id(value)`** is the same
+  without the hyphens, for the professional's id when a row has no name for them.
 - **`professional_name`**, **`host_id_for_name`** and **`same_person`** (same module): whether two
   names already written down are the same one, over the host's directory of professionals, both read
   as `listing_cell` prints them. The whole name decides; a shared first name never does, and two
