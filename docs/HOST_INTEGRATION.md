@@ -298,6 +298,18 @@ passes their rows. Two things are yours:
 `CoordinatorService.email_context` is gone: nothing reads a persona's data into an e-mail but the
 persona, through its tools, in the turn.
 
+**The professor a coordinator names.** The pay estimate, the swap, the answer to an invitation and the
+calendar act on a whole name only, and otherwise return an error that is a question. What a host has to
+know (the rules are in `docs/COORDINATOR.md`, «A write or a send needs a whole name»):
+
+- **The answer comes back inside `professor`**: «Ana Souto Vendrim (Ana Vendrim)», or an e-mail address
+  of hers in the parentheses. Pass the argument on as it came; do not look it up in a directory first.
+- **`confirm_swap` has two more optional arguments**, `turma` and `discipline`, for a date on which that
+  professor has two classes.
+- **Send `role` with every call.** `estimate_professor_pay` for one's own pay refuses a call without it.
+- **The questions show names, and one of them e-mail addresses**, to an oversight role only: the reply
+  belongs to whoever asked, not to a room.
+
 **The calendar's registry (P5, 2026-10-22).** `preview_schedule_to_calendar` and
 `send_schedule_to_calendar` take a parameter the model must never see: `identity_directory`,
 `[{"label": <the identity's display name>, "email": <its address>}, …]` — your registry of

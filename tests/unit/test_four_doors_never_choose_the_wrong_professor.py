@@ -33,6 +33,7 @@ from collections import Counter
 from datetime import date
 
 from cogno_praxis.coordinator import (
+    CoordinatorAccessError,
     CoordinatorConfig,
     CoordinatorError,
     CoordinatorService,
@@ -166,21 +167,21 @@ class _World:
         return _one(r, days or [day for day, _cell, _whose in self.rows] or ["02/11/2026"])
 
 
-def _act(world: _World, door: str, asked: str, day: str) -> "tuple[list, str]":
+def _act(world: _World, door: str, asked: str, day: str, caller=_SUP) -> "tuple[list, str]":
     """``(the rows acted on, the address mailed)``, or the refusal raised."""
     svc = world.service()
     if door == "pay":
-        est = svc.estimate_professor_pay(professor=asked, period="novembro", **_SUP)
+        est = svc.estimate_professor_pay(professor=asked, period="novembro", **caller)
         return [world.row_of(line.subject) for g in est.groups for line in g.lines], ""
     if door == "swap":
         src, _dst = svc.confirm_swap(professor=asked, original_date=day, new_date="20/11/2026",
-                                     **_SUP)
+                                     **caller)
         return [world.row_of(src.subject)], ""
     if door == "record":
         entry, _state, _changed = svc.record_class_response(professor=asked, class_date=day,
-                                                            answer="ACCEPTED", **_SUP)
+                                                            answer="ACCEPTED", **caller)
         return [world.row_of(entry.subject)], ""
-    plan = svc.preview_schedule_to_calendar(sender=RecordingCalendarSender(), professor=asked, **_SUP)
+    plan = svc.preview_schedule_to_calendar(sender=RecordingCalendarSender(), professor=asked, **caller)
     return [world.row_of(event.summary) for event in plan.events], plan.recipient
 
 
@@ -273,6 +274,33 @@ def test_no_question_comes_back_to_its_own_answer():
                     calls += [(call, depth + 1, said) for call in written]
                     calls += [(name, 0, said) for name in others]
     assert questions > 1000 and deepest >= 2
+
+
+def test_who_is_not_the_coordination_learns_no_name_and_no_address():
+    r, attempts, own = random.Random(_SEED + 2), 0, 0
+    for _ in range(12):
+        world = _World(r)
+        me = _one(r, world.people)["written"]
+        everybody = {w for p in world.people for w in _bare(p["name"])} - set(_bare(me))
+        for i, asked in [(0, ""), (0, f"{me} (Ana)"), *world.requests(r)]:
+            for role in ("EMPLOYEE", "GUEST", ""):
+                for door in _DOORS:
+                    attempts += 1
+                    caller = {"role": role, "identity_label": me}
+                    try:
+                        rows, _address = _act(world, door, asked, world.day_for(i, r), caller)
+                    except CoordinatorError as refusal:
+                        said = str(refusal)
+                        # Another's name is refused as such, in the same words whoever it is.
+                        assert not asked or asked.casefold() == me.casefold() or isinstance(
+                            refusal, CoordinatorAccessError), said
+                        assert "@" not in said and "ASK the user whe" not in said, said
+                        assert not everybody & set(re.findall(r"\w+", said.casefold())), said
+                    else:
+                        assert all(_bare(cell) == _bare(me) or set(_bare(cell)) <= set(_bare(me))
+                                   or set(_bare(me)) <= set(_bare(cell)) for _d, cell, _w in rows)
+                        own += bool(rows)
+    assert attempts > 3000 and own > 50
 
 
 def test_two_namesakes_nothing_tells_apart_are_asked_about_once_each_has_an_address():
