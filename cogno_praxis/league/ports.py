@@ -25,7 +25,7 @@ from typing import Any, NewType, Protocol
 __all__ = ["RoomText", "Now", "Events", "Delivery", "Sender", "EconomyPort", "outcome_of"]
 
 #: A text that may be read by a whole room. Only :func:`cogno_praxis.league.texts.room_text` makes one, after
-#: it has checked that no code in it belongs to one person.
+#: it has checked that no code in it belongs to one person and that it invites nobody to a group.
 RoomText = NewType("RoomText", str)
 #: The time, with its zone. No module of the package reads the clock itself.
 Now = Callable[[], datetime]

@@ -18,8 +18,8 @@ hole in it does not start instead of answering with one::
   stops a reply: the package's goes out in its place, and :data:`~cogno_praxis.league.ports.Events` hears
   :data:`TEXT_BROKEN` with the key and a closed code, never with the text.
 * **A text for a whole room is a type of its own**, :data:`~cogno_praxis.league.ports.RoomText`, and
-  :func:`room_text` is the only one who makes it. A code that opens a level for one person does not get
-  through, wherever in the text it came from, and the wording of a room text has no invitation to a group.
+  :func:`room_text` is the only one who makes it. Neither a code that opens a level for one person nor the
+  invitation to a group gets through, wherever in the text it came from.
 """
 
 from __future__ import annotations
@@ -215,8 +215,8 @@ _OPENING = re.compile("OS-", re.IGNORECASE)
 
 
 class RoomTextRefused(ValueError):
-    """The text carries a code that belongs to one person, or it cannot be checked. The message never shows
-    it."""
+    """The text carries a code that belongs to one person or the invitation to a group, or it cannot be
+    checked. The message never shows it."""
 
 
 def _has_personal_code(text: str) -> bool:
@@ -242,11 +242,14 @@ def _has_personal_code(text: str) -> bool:
 
 def room_text(text: str) -> RoomText:
     """``text`` as one a whole room may read. :class:`RoomTextRefused` when it carries the opening code of one
-    person: anybody there could use it."""
+    person, or the invitation to a group (:func:`has_group_invite`): anybody there could use it. It is the
+    filled text that is read, so it does not matter which field brought it."""
     if not isinstance(text, str) or len(text) > MAX_ROOM_TEXT:
         raise RoomTextRefused("the text cannot be checked")
     if _has_personal_code(text):
         raise RoomTextRefused("the text carries a code that belongs to one person")
+    if has_group_invite(text):
+        raise RoomTextRefused("the text carries the invitation to a group")
     return RoomText(text)
 
 
@@ -412,10 +415,11 @@ class Texts:
             raise ValueError(f"{key} is not a text for a room")
         own = await self._own_wording(spec, scope, language)
         if own is not None:
+            said = _filled(spec, own, fields)
             try:
-                return room_text(_filled(spec, own, fields))
+                return room_text(said)
             except RoomTextRefused:
-                self._broken(scope, spec, PERSONAL_CODE)
+                self._broken(scope, spec, GROUP_INVITE if has_group_invite(said) else PERSONAL_CODE)
         return room_text(_filled(spec, self._packaged(spec, language), fields))
 
     def packaged(self, key: str, language: str, /, **fields: str) -> str:

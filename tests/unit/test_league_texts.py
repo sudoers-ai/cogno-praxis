@@ -7,8 +7,10 @@ import datetime as dt
 
 import pytest
 
+from cogno_praxis.league import pack
 from cogno_praxis.league import texts as T
 from cogno_praxis.league.keys import LEVELS, make_opening_code
+from cogno_praxis.league.private_link import private_link
 from cogno_praxis.league.texts import PackRefused, Problem, RoomTextRefused, Texts, TextSpec, room_text
 from tests.unit._league_marker import MarkerWords, marker_texts, marker_wording, says
 
@@ -431,6 +433,52 @@ async def test_a_value_with_the_code_of_one_person_stops_the_room_text_even_with
     assert await texts.room(SCOPE, "lamp.hall", "en", name="Bo", code=WHOLE_CLASS) == f"Bo {WHOLE_CLASS}"
     with pytest.raises(RoomTextRefused):
         await texts.room(SCOPE, "lamp.hall", "en", name=ONE_PERSON, code=WHOLE_CLASS)
+
+
+INVITES = ("https://chat.whatsapp.com/Example0", "t.me/+example", "https://telegram.me/joinchat/example",
+           "TG://join?invite=example", private_link("telegram", {"private": {"tg": "+example"}}, "entry"))
+
+
+@pytest.mark.parametrize("invite", INVITES)
+def test_the_invitation_to_a_group_never_becomes_a_room_text(invite):
+    with pytest.raises(RoomTextRefused) as refused:
+        room_text(f"a {invite} b")
+    assert "example" not in (str(refused.value) + repr(refused.value)).lower()
+
+
+def test_a_link_to_the_private_chat_is_not_an_invitation():
+    for channel in ("telegram", "whatsapp"):
+        link = private_link(channel, {"private": {"wa": "+1 555 0100", "tg": "@example_bot"}}, "entry")
+        assert link and room_text(link) == link
+
+
+def _room_specs() -> "list[TextSpec]":
+    """Every room text there is: the ones of this file, the shared ones and those of each part."""
+    parts = [spec for part in pack.PARTS for spec in pack._texts_of(part) or ()]
+    return [spec for spec in dict.fromkeys((*SPECS, *T.SHARED_TEXTS, *parts)) if spec.audience == "room"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("invite", INVITES)
+async def test_no_field_of_a_room_text_carries_an_invitation(invite):
+    specs = _room_specs()
+    assert HALL in specs
+    texts = marker_texts(specs)
+    for spec in specs:
+        fields = dict.fromkeys(spec.fields, "x")
+        assert await texts.room(SCOPE, spec.key, "en", **fields) == says(spec.key, **fields)
+        for name in spec.fields:
+            with pytest.raises(RoomTextRefused):
+                await texts.room(SCOPE, spec.key, "en", **{**fields, name: invite})
+
+
+@pytest.mark.asyncio
+async def test_a_company_wording_that_makes_an_invitation_of_a_value_gives_way_to_the_package():
+    heard = Heard()
+    texts = marker_texts(SPECS, own=Own(lamp_hall__en="{name} https://t.me/{code}"), events=heard)
+    assert await texts.room(SCOPE, "lamp.hall", "en", name="Bo", code="+x") == says(
+        "lamp.hall", name="Bo", code="+x")
+    assert heard == [("text_broken", {"scope": SCOPE, "key": "lamp.hall", "code": "group_invite"})]
 
 
 # ── the page that edits them ─────────────────────────────────────────────────────────────────────────
