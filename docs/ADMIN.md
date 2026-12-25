@@ -12,8 +12,8 @@ here:
   what does it touch, how big is it) and its three-layer summary (`summary.py`).
 
 Beside it, and not reachable from its server, the package owns the machinery by which an
-administrative change WAITS FOR A DECISION: the record and its one lifecycle. A host calls it in
-process; no tool offers it to a model. See
+administrative change WAITS FOR A DECISION: the record and its one lifecycle, and the keyword a
+large decision needs. A host calls it in process; no tool offers it to a model. See
 [Administrative changes awaiting a decision](#administrative-changes-awaiting-a-decision).
 
 Running a change, opening its pull request, merging it and applying it are not here. Neither is the
@@ -227,11 +227,13 @@ no-I/O rule as the rest of the package.
 | Module | What it owns |
 |---|---|
 | `admin.changes` | the record of a change, its closed lifecycle (`apply_transition`, the one definition), the `ChangeLog` port and its in-memory twin, the canonical JSON |
+| `admin.decision_keyword` | the keyword a large decision needs: the comparison, how strong the configured one is, which decisions need it, and the mask that takes it out of a text |
 
 ### What the host passes in
 
 | What | Where | Without it |
 |---|---|---|
+| the configured keyword (`secret`) | `check_decision_keyword`, `keyword_strength`, `carries_decision_keyword`, `mask_decision_keyword` | **no default**: the call is a `TypeError`. `None` or a blank says "not configured": every large decision is refused, and nothing is masked |
 | the fields a configuration request may set (`allowed`) | `ConfigChange`, `ConfigChange.from_json` | **no default**: the call is a `TypeError`. An empty list refuses every field |
 | who decides (`by`) | `transition` | required: it must be the record's `actor` |
 | the stores | the `ChangeLog` port | an in-memory twin; a persistent adapter is the host's |
@@ -262,6 +264,32 @@ no-I/O rule as the rest of the package.
 `ChangeClassification` is what a record keeps (the size, the reasons and WHO said so). It is not
 `impact.Classification`, which is what the classifier answers and names nobody; a record refuses
 the second.
+
+### The keyword (`admin.decision_keyword`)
+
+- **Fail-closed.** No keyword configured refuses every large decision, and a classification that is
+  absent or unreadable counts as large (`requires_keyword`).
+- **Constant-time.** Both sides are reduced to a SHA-256 digest and compared with
+  `hmac.compare_digest`, so the time depends neither on where they differ nor on their length.
+- **It never leaves.** The answer is a boolean and a reason of a closed list. Nothing logs, returns
+  or quotes either value.
+- **Its strength is a class** (`keyword_strength`): `weak_short` (under 16 characters),
+  `weak_digits_only`, `weak_single_word`, `weak_low_entropy`, `keyword_not_configured` or `ok`.
+  A host asks at start-up and before a decision, and refuses to approve or
+  adjust with a weak one; refusing a request only lowers the risk and may go through.
+- **The mask** (`mask_decision_keyword`) removes every whole-word occurrence, however it was written:
+  another case, full-width letters, an accent, any punctuation around it, another dash or a minus
+  sign, another run of spaces between the words of a phrase, a line break inside a word or between
+  two, or a character no screen shows inside it (a format character, a combining or enclosing mark, a
+  variation selector, a control, a filler). It leaves no marker. It reads the text again until nothing is left to remove, at most `MAX_MASK_PASSES` = 8
+  times, and then returns the empty string: `carries_decision_keyword` of the result is always
+  False. The guard on the comment of a decision reads the text the same way.
+
+**Where the host masks.** Every text a person typed passes the mask before a model, a store, a log
+or another person reads it: the message of a turn, a relayed message, the text of a request. A
+visible refusal is shown only to somebody who can be the administrator: to anybody else it would be
+an oracle, a way to test guesses message by message, so their message is masked and answered as if
+the word had never been there.
 
 ## Wiring it into a host is the host's job
 

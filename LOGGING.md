@@ -88,6 +88,7 @@ the narrator and the three commercial personas (SDR, SELLER, AFTERSALES) log not
 - `cogno_praxis`
 - `cogno_praxis.admin`
 - `cogno_praxis.admin.changes`
+- `cogno_praxis.admin.decision_keyword`
 - `cogno_praxis.admin.impact`
 - `cogno_praxis.admin.server`
 - `cogno_praxis.admin.service`

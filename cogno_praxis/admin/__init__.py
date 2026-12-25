@@ -9,8 +9,9 @@ Two halves that do not touch each other:
   the package (``service.py``), plus two pure rule modules: the size of a proposed change
   (``impact.py``) and the three-layer summary of it (``summary.py``);
 * **the decision machinery** a host calls in process, never a tool: the record of a change and its
-  one lifecycle (``changes.py``). It keeps no secret and opens no connection: the list of fields a
-  change may touch and the database adapter are the host's.
+  one lifecycle (``changes.py``) and the keyword a large decision needs (``decision_keyword.py``). It keeps
+  no secret and opens no connection: the keyword, the list of fields a change may touch and the
+  database adapter are the host's.
 
 Running a change, merging it and applying it are not here; wiring either half into a host is the
 host's (``docs/ADMIN.md``).
@@ -23,6 +24,13 @@ from cogno_praxis.admin.changes import (
     ChangeRequest,
     ConfigChange,
     InMemoryChangeLog,
+)
+from cogno_praxis.admin.decision_keyword import (
+    carries_decision_keyword,
+    check_decision_keyword,
+    keyword_strength,
+    mask_decision_keyword,
+    requires_keyword,
 )
 from cogno_praxis.admin.impact import (
     MAX_SMALL_DIFF_LINES,
@@ -70,4 +78,9 @@ __all__ = [
     "ChangeRequest",
     "ConfigChange",
     "InMemoryChangeLog",
+    "carries_decision_keyword",
+    "check_decision_keyword",
+    "keyword_strength",
+    "mask_decision_keyword",
+    "requires_keyword",
 ]

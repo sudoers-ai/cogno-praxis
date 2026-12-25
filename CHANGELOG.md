@@ -12,6 +12,13 @@ by which a privileged change waits for the administrator's decision. No tool rea
   `ChangeRecord`, `ChangeClassification`, `ConfigChange` and `canonical_json`. Only the requester
   decides, a decision is taken once, and a size only escalates. `ConfigChange` takes the list of
   fields a request may set (`allowed`), which has no default.
+- **`cogno_praxis.admin.decision_keyword`**: `check_decision_keyword` (constant-time, refuses when none is
+  configured), `keyword_strength`, `requires_keyword`, and `carries_decision_keyword` /
+  `mask_decision_keyword`, which find the keyword in a text and take it out, whatever its case,
+  width, accents, separators, the punctuation around it or the characters no screen shows inside it.
+  The mask reads the text again until nothing is left (`MAX_MASK_PASSES`). A keyword of only
+  punctuation is none (`only_punctuation`). The keyword is the `secret` parameter, which has no
+  default.
 
 ### Added
 
