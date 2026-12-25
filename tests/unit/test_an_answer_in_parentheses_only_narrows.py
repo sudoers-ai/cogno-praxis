@@ -431,3 +431,27 @@ def test_a_class_with_something_beside_the_name_is_asked_about_and_never_left_ou
             assert _act(svc, door, yes) == ({"Tema aaa", "Tema bbb"} if others else {"Tema aaa"})
             if others:
                 assert _act(svc, door, no[0]) == {"Tema bbb"}
+
+
+# ── the address the user confirmed is the one mailed, or none is ─────────────────────────────
+def test_a_calendar_never_goes_to_an_address_other_than_the_one_confirmed():
+    r, sent = random.Random(15), 0
+    one, two, three = "um@example.com", "dois@example.com", "tres@example.com"
+    for _ in range(24):
+        her = _name(r, _HER)
+        boxes = sorted([one, _one(r, ["{}; {}", "{}, {}", "{};{};"]).format(two, three)], key=lambda _box: r.random())
+        svc = _svc([her], [(her, box) for box in boxes])
+        for told in ([one], [two], [three], [one, two], [two, three]):
+            asked = f"{her} ({'; '.join(told)})"
+            if one in told:
+                plan = svc.preview_schedule_to_calendar(sender=RecordingCalendarSender(), professor=asked, **_SUP)
+                assert plan.recipient == one
+                sent += 1
+            else:                                   # it stands in a cell with another: neither is chosen
+                assert "is not ONE valid e-mail address" in _refused(svc, "calendar", asked)
+        # Two addresses confirmed, each on a row of its own: which one is still a question.
+        svc = _svc([her], [(her, one), (her, two)])
+        said = _refused(svc, "calendar", f"{her} ({one}; {two})")
+        assert "2 e-mail addresses" in said and "which address is right" in said
+        assert _calls(said) == [f"{her} ({one})"]
+    assert sent == 48

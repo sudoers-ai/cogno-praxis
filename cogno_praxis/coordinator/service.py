@@ -3202,6 +3202,8 @@ class CoordinatorService:
 
         A name that is only PART of somebody's, or that two people carry, never yields an address:
         where there is one to send to, this RAISES :class:`CoordinatorError` naming who it could be.
+        An address the caller confirmed («Ana Vendrim (ana@example.com)») is the only one it can
+        yield: where that one stands in a cell with others, the cell is refused as not one address.
         """
         if not identity_label.strip():
             raise CoordinatorAccessError(_NO_IDENTITY)
@@ -3245,8 +3247,14 @@ class CoordinatorService:
             if oversight and not same:
                 raise _ask_whose(asked, near, what="calendar", nothing="sent", tab=faculty)
             told = {a.casefold() for a in asked.addresses}
-            return next((a for a in found if a.casefold() in told), found[0]), RECIPIENT_FROM_SHEET
-        if refused:
+            # An address the caller confirmed is the one mailed, or nothing is: never another in its place.
+            sent = {a.casefold(): a for a in found if not told or a.casefold() in told}
+            if len(told) > 1 and len(sent) > 1:
+                raise _ask_which_mailbox(replace(asked, addresses=()), [(a,) for a in sent.values()],
+                                         nothing="sent")
+            if sent:
+                return next(iter(sent.values())), RECIPIENT_FROM_SHEET
+        if refused or asked.addresses:
             # `reason`, `path` and `source` are LITERALS (the host's spelling, LOGGING.md):
             # only the count is a value, and the cell never is.
             _log.warning("stage=coordinator event=email_refused reason=invalid_recipient "
