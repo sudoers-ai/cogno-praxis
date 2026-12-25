@@ -154,6 +154,25 @@ def test_a_crooked_configuration_is_no_path(data):
     assert course_path(data) is None
 
 
+def test_a_path_that_a_reserved_word_switched_off_is_said():
+    heard = []
+
+    def read(data):
+        heard.clear()
+        assert course_path(data, scope="scope-1", events=lambda *event: heard.append(event)) == course_path(data)
+        return heard
+
+    assert read(config(courses=[KNOTS, "liga"])) == [
+        ("path_reserved", {"scope": "scope-1", "course": "liga", "n": 1})]
+    assert read(config(courses=["_exit", KNOTS, "liga", "_exit"])) == [
+        ("path_reserved", {"scope": "scope-1", "course": "liga", "n": 1}),
+        ("path_reserved", {"scope": "scope-1", "course": "_exit", "n": 2})]
+    # a path that is right, one that is off and one that is wrong in another way say nothing
+    for quiet in (CONFIG, config(courses=[KNOTS, "liga"], enabled=False), config(courses=[KNOTS, "First Knots"]),
+                  config(courses="liga"), None):
+        assert read(quiet) == []
+
+
 # ── what a request names ─────────────────────────────────────────────────────────────────────────────
 
 ALL = PathRequest

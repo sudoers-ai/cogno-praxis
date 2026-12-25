@@ -40,10 +40,12 @@ from typing import Optional, TypeGuard
 from cogno_praxis.league.entry import EntryOpening, entry_opening_from_mapping, policy_from_mapping
 from cogno_praxis.league.issuer import deadline_days, entry_key, for_round, issue_personal
 from cogno_praxis.league.keys import LEVELS
+from cogno_praxis.league.ports import Events
 from cogno_praxis.league.tokens import (
     CREDIT,
     OPENING,
     REASON_WORK,
+    RESERVED_COURSES,
     LeagueToken,
     TokenStore,
     is_course,
@@ -51,7 +53,7 @@ from cogno_praxis.league.tokens import (
 from cogno_praxis.textfold import fold
 
 __all__ = [
-    "CODE", "NEEDS_DELIVERY", "NEEDS_CERTIFICATE", "DONE",
+    "CODE", "NEEDS_DELIVERY", "NEEDS_CERTIFICATE", "DONE", "PATH_RESERVED",
     "Rate", "CoursePath", "PathRequest", "PathStep", "Citation", "PathWords",
     "course_path", "course_names", "read_citation", "read_request", "resembles_path",
     "path_key", "finished_courses", "next_step", "step_code", "open_next",
@@ -62,6 +64,9 @@ CODE = "code"
 NEEDS_DELIVERY = "needs_delivery"
 NEEDS_CERTIFICATE = "needs_certificate"
 DONE = "done"
+#: What :data:`~cogno_praxis.league.ports.Events` hears of a path that is on and has a reserved word among its
+#: courses: which one, and how many times.
+PATH_RESERVED = "path_reserved"
 
 
 @dataclass(frozen=True)
@@ -139,14 +144,23 @@ def _rate(block: object) -> "Optional[Rate]":
     return Rate(hours, minutes, hint_pct)
 
 
-def course_path(data: object) -> "Optional[CoursePath]":
+def course_path(data: object, *, scope: str = "",
+                events: "Optional[Events]" = None) -> "Optional[CoursePath]":
     """The path in a league's configuration, or ``None`` when there is none. ``enabled`` must be the boolean
     ``True``, ``courses`` a list of distinct ids (:func:`~cogno_praxis.league.tokens.is_course`), ``levels``
-    the four levels with whole numbers in range, and ``done_at`` one of them. It never raises."""
+    the four levels with whole numbers in range, and ``done_at`` one of them. It never raises.
+
+    One reserved word (:data:`~cogno_praxis.league.tokens.RESERVED_COURSES`) among the courses switches the whole
+    path off, and a member only sees that no code comes. ``events`` hears :data:`PATH_RESERVED` for each of those
+    words, with ``scope``: give both where the configuration is loaded."""
     block = data.get("path") if isinstance(data, Mapping) else None
     if not isinstance(data, Mapping) or not isinstance(block, Mapping) or block.get("enabled") is not True:
         return None
     courses, levels, done_at = block.get("courses"), block.get("levels"), block.get("done_at")
+    if events is not None and isinstance(courses, list):
+        for word in RESERVED_COURSES:
+            if word in courses:
+                events(PATH_RESERVED, {"scope": scope, "course": word, "n": courses.count(word)})
     if (not isinstance(courses, list) or not courses or not all(is_course(course) for course in courses)
             or len(set(courses)) != len(courses)):
         return None

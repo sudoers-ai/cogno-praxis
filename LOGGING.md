@@ -222,6 +222,7 @@ text of a document or the message of an exception.
 | `bank_failed` | `league.question_bank` | `persona`, `op` (`list_documents` or `get_original`), `error` (a class name, or `NoBytes`) | a read failed, and `BankUnavailable` was raised |
 | `exam_document_refused` | `league.exam_document` | `persona`, `reason` (one of `EXAM_REASONS`), `line` (0 for the whole document) | an exam's document was left out |
 | `exam_document_failed` | `league.exam_document` | `persona`, `op`, `error`, as in `bank_failed` | a read failed, and `BankUnavailable` was raised |
+| `path_reserved` | `league.path` | `course` (`liga` or `_exit`), `n` (how many times it is in the list) | the path is on and one of its courses has a reserved word, so there is no path |
 | `term_step` | `league.deadline` | `step` (`reopen`), `result` (`ok`), `n` (1) | a member who was out came back and a new round began |
 | `sponsor_code` | `league.sponsor_codes` | `outcome` (`generated`, `limit`, `not_allowed`, `collision`, `linked`, `not_found`, `already`) | a code was asked for or redeemed |
 | `chain_unreadable` | `league.registry_file` | `error` (a class) | a chain of sponsors could not be read, so the member is not a hero |
