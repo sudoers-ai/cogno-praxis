@@ -175,13 +175,16 @@ closed word. `docs/LEAGUE.md` describes them, and its examples and the README's 
   - a title that differs is a difference: «Dra. Ana Vendrim» does not act for «Prof. Ana Vendrim», and
     where the sheets hold both, the title asked decides and the bare name asks;
   - a class the timetable writes under a shorter spelling is asked about, never taken, however well it
-    fits a declared name. The question gives the call for each answer: `professor="Ana Souto Vendrim
-    (Ana Vendrim)"` says the short spelling is hers, `professor="Ana Souto Vendrim (Ana Souto
-    Vendrim)"` that it is not;
+    fits a declared name. The question names everybody on the sheets the cell could be, and gives the
+    call for each answer: `professor="Ana Souto Vendrim (Ana Vendrim)"` says the short spelling is hers,
+    `professor="Ana Souto Vendrim (Ana Souto Vendrim)"` that it is not;
+  - what stands in the parentheses only chooses among the spellings that may be that professor's:
+    «Ana Souto Vendrim (Otelo)» is refused and asked about, and a cell that names two people is one cell;
   - one name with two e-mail addresses on the professors tab, on two rows, may be two people: the door
     shows both addresses to the coordination and asks. `professor="Ana Vendrim (ana@example.com)"`
     says which one a calendar goes to, `professor="Ana Vendrim (Ana Vendrim)"` that it is one person.
-    A professor whose own name holds two is told so, and shown neither;
+    A professor whose own name holds two is told so, and shown neither. Two names with different
+    addresses are never joined by an answer;
   - the pay estimate needs the whole name too. «Toledano» alone asked for one Toledano and answered with
     her remuneration; it is a question now, and so is a class the timetable writes short, which was
     summed and named under the block;
@@ -191,13 +194,18 @@ closed word. `docs/LEAGUE.md` describes them, and its examples and the README's 
     question gives the call that settles it;
   - with two classes of that professor on the date, `confirm_swap` moved the first on the sheet; it lists
     them and asks. `turma` and `discipline`, new and optional on the tool and on the service, say which;
+    the discipline by its whole name, so «Orgânica» does not move «Inorgânica»;
   - «No class found» is not said about a day whose class may be that professor's: a cell with fewer
     words of the name, with another title, or with two professors («Ana Vendrim / Otelo Brisalvo»)
     is asked about, as a class written short is;
-  - a refusal repeats at most 100 characters of the name asked, on one line and with no control
-    character;
+  - a refusal repeats at most 100 characters of the name asked and of each cell of the sheets, on one
+    line and with no control character;
   - `record_class_response` from the coordination with no `professor` asks whose class it is.
-  `tests/unit/test_a_write_or_a_send_needs_a_whole_name.py`; on generated faculties,
+  - **What a host has to do**: pass `professor` on as it came, and confirm with the user before an answer
+    in parentheses is used. A question writes out the call that answers it, and nothing a door receives
+    says whether the user was asked. See `docs/HOST_INTEGRATION.md`, «The professor a coordinator names».
+  `tests/unit/test_a_write_or_a_send_needs_a_whole_name.py`,
+  `tests/unit/test_an_answer_in_parentheses_only_narrows.py`; on generated faculties,
   `tests/unit/test_four_doors_never_choose_the_wrong_professor.py`.
 - **`coordinator/service.py`: one's own pay is read by one rule for every role.** A coordinator
   registered as «Ana» who asked what they earn was given the classes of «Mariana»: the oversight role

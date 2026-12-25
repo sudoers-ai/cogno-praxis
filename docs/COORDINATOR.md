@@ -362,9 +362,24 @@ it. They now ask `_by_whole_name`:
   would be written the same way. The door names the spelling and gives the call for each answer:
   «Ana Souto Vendrim (Ana Vendrim)» — the name, and in parentheses the spellings of the sheets that
   are hers, separated by «;» — or «Ana Souto Vendrim (Ana Souto Vendrim)» when no other one is
-  (`_said_spellings`). A swap and an answer ask only when that person has no class on the date under
+  (`_read_name`). The second stands for every whole name of hers, also where the sheets add a title
+  («Me. Ana Souto Vendrim»). Where the cell could be somebody else on the sheets too, the question names
+  them (`_others_written_so`): with a declared «Ana Edel Vendrim», «Ana Vendrim» may be either, and
+  whoever answers has to know. A swap and an answer ask only when that person has no class on the date under
   her whole name. The cost is one question where a timetable writes names short; writing the name in
   full on the timetable, or the short one on the professors tab beside the same address, ends it.
+- **The parentheses only narrow** (`_spellings_of`). They are read off a spreadsheet and typed by a
+  model, so they choose among the spellings a question about that very name could offer — her whole
+  names, the cells that may be hers, an address the tab holds under her name and title — and bring in
+  nothing else. «Ana Souto Vendrim (Otelo)» and «Fulana (Otelo)» are refused and asked about
+  (`_ask_again`), in the same words whether the sheets hold an Otelo or not, and Otelo's class stays.
+  A cell that names two people is ONE cell: it is written in the call without its «;», which stands
+  between two cells there, and read whole before anything is split.
+- **What no door can see is whether the user was asked.** The question writes out the call that answers
+  it, and no argument of a door carries the user's own words, so a model can send that call by itself.
+  With it, it reaches a cell that may be hers and nobody else's; whether that cell IS hers is the user's
+  to say and the application's to confirm (`docs/HOST_INTEGRATION.md`, «The professor a coordinator
+  names»).
 - **An empty day is said only where nothing on it could be hers** (`_faint_rows`). A cell with fewer
   words of the name, with another title, or with several professors («Ana Vendrim / Otelo Brisalvo»)
   is asked about in the same words, unless the professors tab declares it as somebody else's name. A
@@ -373,7 +388,9 @@ it. They now ask `_by_whole_name`:
   the professors tab with no address in common. The calendar used to go to the first. The door shows
   both to the coordination, which reads that column anyway, and takes the answer beside the name:
   «Ana Vendrim (ana@example.com)» for a calendar, «Ana Vendrim (Ana Vendrim)» to say that it is one
-  person. An address the tab does not hold under that very name is no answer. A professor sending
+  person. An address the tab does not hold under that very name is no answer. Two NAMES with different
+  addresses («Prof. Ana Vendrim» and «Dra. Ana Vendrim») are two people whatever the answer: no call
+  joins them and no question offers one (`_apart`). A professor sending
   their own calendar is told there are several, and shown none: one may be a namesake's.
 - **A part of a name does nothing**, however few people it fits. The error names them and says what
   was not done («More than one professor matches that name: …», «… is not the whole name of a
@@ -382,13 +399,16 @@ it. They now ask `_by_whole_name`:
   declared longer name, and one name with and without a title where the two have different mailboxes.
 - **Which of two classes is a question** (`_the_class`), for a professor moving their own too. A swap
   took the first row of the date; it now lists that professor's classes of the day, and `turma` and
-  `discipline` bring the answer. Two rows of one class group and one discipline cannot be told apart
+  `discipline` bring the answer. A discipline is its whole name, as a professor is: «Orgânica» does not
+  move «Inorgânica». Spacing, case and accents aside, and with or without the note a secretary puts after
+  it («Redes - Reposição»), it is the name the refusal lists. Two rows of one class group and one discipline cannot be told apart
   here, and the refusal says so. `record_class_response` already asked.
 - **No question comes back to its own answer** (`_ways_out`). Where the name asked about IS a whole
   name, the refusal ends with the call that settles it: «Ana (Ana)» for the one written exactly so,
   «Ana Vendrim (Prof. Ana Vendrim; Dra. Ana Vendrim)» when the two are one person.
-- **A refusal repeats the name asked on one line and cut** (`_shown`): 100 characters, no control or
-  invisible character, no double quote. A model reads that sentence.
+- **A refusal repeats the name asked, and every cell of the sheets, on one line and cut** (`_shown`): 100
+  characters, no control or invisible character, no double quote. A model reads that sentence. The call
+  it proposes still finds a cell it had to cut.
 - **The calendar's other refusals keep their words**: no address on file, an address that is not one,
   no upcoming classes. A part of a name that has no address to go to is still told that.
 - **In the registry of identities** the address used is the one under that professor's whole name. A
@@ -398,15 +418,24 @@ it. They now ask `_by_whole_name`:
   recorded on the only class of the date, whoever taught it; it now asks, as the swap does.
 - A professor acting on their own classes is not touched: that is `_own_spellings`.
 
-What is left: two people with one full name and one title, with no second address on the professors
-tab. Nothing in the sheets tells them apart; a title, or an address for each, does.
+What is left, because nothing in the sheets shows it: two people with one full name and one title and no
+second address on the professors tab; a cell written exactly as the name asked, for somebody whose full
+name is longer; and two people the tab gives ONE address, one name inside the other, which is how it
+says that they are one. A title, an address for each, or the full name on the timetable ends them.
+
+**A short cell is asked about also when the professors tab gives its discipline to that professor
+alone.** Taking it would halve the questions where a timetable writes most names short, and it was tried
+on generated faculties: it moved the class of a colleague with the same first name and the same
+discipline whom the tab did not list, a substitute being the ordinary case.
 
 What it costs is questions, and `tests/unit/test_four_doors_never_choose_the_wrong_professor.py`
 counts them: generated faculties made to collide, the four doors, and for every request whether the
-door was right, asked, found nobody or acted on somebody else. The last is zero but for those
-namesakes, and no question comes back to its own answer. Run as a script, the file prints the table.
+door was right, asked, found nobody or acted on somebody else. The last is zero but for those three,
+counted apart, and no question comes back to its own answer. Run as a script, the file prints the table,
+and how often a request that is right gets a question.
 
-`tests/unit/test_a_write_or_a_send_needs_a_whole_name.py`.
+`tests/unit/test_a_write_or_a_send_needs_a_whole_name.py`,
+`tests/unit/test_an_answer_in_parentheses_only_narrows.py`.
 
 ## A discipline's number is part of its name
 

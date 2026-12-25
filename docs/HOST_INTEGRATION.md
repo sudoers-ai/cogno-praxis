@@ -304,8 +304,15 @@ know (the rules are in `docs/COORDINATOR.md`, «A write or a send needs a whole 
 
 - **The answer comes back inside `professor`**: «Ana Souto Vendrim (Ana Vendrim)», or an e-mail address
   of hers in the parentheses. Pass the argument on as it came; do not look it up in a directory first.
+- **Confirm with the user before that answer is used.** The question writes out the call that answers it,
+  and no argument of these tools says whether the user was asked: a model can send that call by itself.
+  The library bounds what it reaches (the parentheses only choose among cells that may be that
+  professor's), and the rest is yours: hold the call and let it through on the user's own yes, showing
+  the professor, what stands in the parentheses, the class group and the discipline. A real-model
+  conversation is required before the application adopts: whether a model asks, or answers for the user,
+  is not something this repository measures.
 - **`confirm_swap` has two more optional arguments**, `turma` and `discipline`, for a date on which that
-  professor has two classes.
+  professor has two classes. The discipline is matched by its whole name, as the refusal lists it.
 - **Send `role` with every call.** `estimate_professor_pay` for one's own pay refuses a call without it.
 - **The questions show names, and one of them e-mail addresses**, to an oversight role only: the reply
   belongs to whoever asked, not to a room.
