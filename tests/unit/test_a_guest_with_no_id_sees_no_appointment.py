@@ -18,7 +18,7 @@ import pytest
 from cogno_praxis.scheduler import Host, InMemoryAppointmentStore, SchedulerError, SchedulerService
 from cogno_praxis.scheduler.engine import SchedulerConfig
 from cogno_praxis.scheduler.server import build_server
-from cogno_praxis.scheduler.store import CANCELED, CONFIRMED, Appointment
+from cogno_praxis.scheduler.store import CANCELED, COMPLETED, CONFIRMED, PENDING, Appointment
 
 _TODAY = date(2026, 6, 30)            # a Tuesday
 _DAY = "2026-07-01"
@@ -101,6 +101,43 @@ def test_a_guest_reads_and_changes_their_own_rows_a_blank_around_the_id_included
     assert svc.cancel("old", identity_id=caller, role="GUEST")[1] is True
     with pytest.raises(SchedulerError, match="not yours"):
         svc.cancel("bob", identity_id=caller, role="GUEST")
+
+
+# ── no role: what the host's guide says a call without one reads and changes ──────────────────
+@pytest.mark.parametrize("who, filters, theirs", [
+    ("", {}, {"nobodys", "block", "spaces", "ana", "old", "bob"}),            # the standalone demo
+    ("", {"guest_id": "g-ana"}, {"ana", "old"}),
+    ("g-ana", {}, {"ana", "old"}),
+    ("g-ana", {"host_id": "dr_silva"}, {"nobodys", "block", "spaces", "ana", "old", "bob"}),
+    ("g-ana", {"guest_id": "g-ana2"}, {"bob"}),
+    ("g-ana", {"with_name": "Zilda"}, {"nobodys"}),
+], ids=["nobody", "nobody, a guest", "a guest", "a guest, an agenda", "a guest, another one",
+        "a guest, a name"])
+async def test_a_listing_without_a_role_is_scoped_by_the_id_only_when_no_filter_is_given(
+        who, filters, theirs):
+    svc, store = _agenda()
+    assert _ids(svc.list_appointments(identity_id=who or None, **filters)) == theirs
+    said = repr(await build_server(svc).call_tool("list_appointments", {"identity_id": who, **filters}))
+    assert {key for key in store.appointments if key in said} == theirs
+
+
+@pytest.mark.parametrize("tool, arguments, before, after", [
+    ("cancel_appointment", {}, (CONFIRMED, _DAY), (CANCELED, _DAY)),
+    ("confirm_appointment", {}, (PENDING, _DAY), (CONFIRMED, _DAY)),
+    ("complete_appointment", {}, (CONFIRMED, "2026-06-30"), (COMPLETED, "2026-06-30")),
+    ("reschedule_appointment", {"new_date": "2026-07-02", "new_time": "09:00"}, (CONFIRMED, _DAY),
+     (CONFIRMED, "2026-07-02"))], ids=["cancel", "confirm", "complete", "reschedule"])
+async def test_a_change_without_a_role_does_not_ask_whose_the_row_is(tool, arguments, before, after):
+    """Only the host knows who is calling. The same call WITH the role is refused, and changes nothing."""
+    svc, store = _agenda()
+    row = store.get("bob")
+    row.status, row.date = before
+    server, call = build_server(svc), {"appointment_id": "bob", "identity_id": "g-ana", **arguments}
+    with pytest.raises(Exception, match="not yours"):
+        await server.call_tool(tool, {**call, "role": "GUEST"})
+    assert (store.get("bob").status, store.get("bob").date) == before
+    await server.call_tool(tool, call)
+    assert (store.get("bob").status, store.get("bob").date) == after
 
 
 def test_ids_that_differ_in_case_are_two_guests():

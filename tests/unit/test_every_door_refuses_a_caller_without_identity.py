@@ -16,6 +16,7 @@ import copy
 import inspect
 from dataclasses import dataclass
 from datetime import date
+from pathlib import Path
 from typing import Any, Callable
 
 import pytest
@@ -164,6 +165,19 @@ def test_every_method_of_a_service_asks_it_too(name):
     doors = {m: set(inspect.signature(getattr(service, m)).parameters) for m in dir(service)
              if not m.startswith("_") and callable(getattr(service, m))}
     assert {m for m, takes in doors.items() if not takes & set(_IDENTITY)} == set(vertical.in_process)
+
+
+async def test_the_guide_for_hosts_names_every_door_a_role_scopes():
+    """A door that takes a role checks no owner without one. The host's guide has them in one table: a
+    tool left out of it is one the host does not know it has to send a role with."""
+    guide = (Path(__file__).resolve().parents[2] / "docs" / "HOST_INTEGRATION.md").read_text()
+    _, _, rest = guide.partition("### Whose rows a call may touch\n")
+    table = [line for line in rest.partition("\n## ")[0].splitlines() if line.startswith("| ")]
+    vertical = VERTICALS["scheduler"]
+    doors = {t.name for t in await vertical.server(vertical.build()[0]).list_tools()
+             if "role" in t.inputSchema["properties"]}
+    assert {"confirm_appointment", "complete_appointment"} <= doors
+    assert {d for d in doors if not any(f"`{d}`" in line.split("|")[1] for line in table)} == set()
 
 
 # ── the refusal ─────────────────────────────────────────────────────────────────────────────

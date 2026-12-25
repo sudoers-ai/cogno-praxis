@@ -373,15 +373,21 @@ package's own files (`docs/ADMIN.md`).
 The integration tests read two more, never the library: `COGNO_TEST_PG_DSN` and the libpq
 variables (`PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD`) — see the README, «Development».
 
-### Whose appointments a call may read
+### Whose rows a call may touch
 
-Send `identity_id` and `role` with every `list_appointments`, `cancel_appointment` and
-`reschedule_appointment`. A `GUEST` reads the bookings whose `guest_id` is their id, an `EMPLOYEE`
-the agenda whose `host_id` is, an oversight role all of them. A role scoped to its own rows with a
-blank id owns none: the list is empty and a change is refused. A booking made for somebody with no
-id has no owner either, so only an oversight role and the professional read it afterwards. With no
-`role` at all the call is not scoped by one, and with no id and no filter either it lists the whole
-scope: that is the standalone demo, not a way to say «a visitor».
+Send `identity_id` and `role` with every scheduler call that takes them. The library does not know who
+is calling: a call with no `role` is not scoped by one, and on four of these doors that means **the
+owner is not checked**.
+
+| Door | Whose rows, with a `role` | A blank id | With no `role` |
+| --- | --- | --- | --- |
+| `list_appointments` | a `GUEST` reads the bookings whose `guest_id` is their id, an `EMPLOYEE` the agenda whose `host_id` is, an oversight role all of them | an empty list, unless the role is an oversight one | an id and no filter: the bookings of that guest. A filter (`host_id`, `guest_id`, `with_name`): what the filter names, whoever asks. Neither: the whole scope |
+| `cancel_appointment`, `reschedule_appointment`, `confirm_appointment`, `complete_appointment` | the same rows, and any other is refused | refused, unless the role is an oversight one | **the owner is not checked**: the id of the appointment is enough, whatever `identity_id` says |
+| `purge_identity`, on both scheduler stores | takes no role: the agenda, the bookings and the catalogue entry of that id | removes nothing | call it from your own deletion of a person, never for a visitor |
+
+A booking made for somebody with no id has no owner either, so only an oversight role and the
+professional read it afterwards. A call with no role is the standalone demo's, not a way to say «a
+visitor»: a visitor you have no id for is a `GUEST` with a blank one.
 
 ## 9. A pure rule package has no server to connect (`league`)
 
