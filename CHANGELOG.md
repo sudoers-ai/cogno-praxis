@@ -158,8 +158,10 @@ by which a privileged change waits for the administrator's decision. No tool rea
   process needs to start and no address of a database, whatever the shell that runs the tests holds.
 - **The integration tests run only in `cogno_praxis_test`, on this machine.** The guard before the
   `DROP TABLE`s takes the name whole and reads `COGNO_TEST_PG_DSN` with the driver's own parser and
-  the libpq environment. What does not certainly end there is refused at collection. Nothing in the
-  package changes.
+  the libpq environment. What does not certainly end there is refused at collection: every host of a
+  list has to be this machine, and a database one of the servers' own variables opens
+  (`COGNO_PG_DSN`, `COGNO_BOOKKEEPER_DSN`, `COGNO_COMPANY_DSN`, `COGNO_SCHEDULER_DSN`) is in use,
+  whatever its name. Nothing in the package changes.
 
 ### Fixed
 
