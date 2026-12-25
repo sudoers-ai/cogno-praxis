@@ -134,6 +134,7 @@ the narrator and the three commercial personas (SDR, SELLER, AFTERSALES) log not
 - `cogno_praxis.declared_values`
 - `cogno_praxis.email_address`
 - `cogno_praxis.email_fields`
+- `cogno_praxis.email_preview`
 - `cogno_praxis.grounding`
 - `cogno_praxis.honorifics`
 - `cogno_praxis.interviewer`

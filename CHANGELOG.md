@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased — the voice prompts carry no emoji clause; `league`: public names, course tokens, the entry block, stories, narrations, plays, exams, the practice lab and the token book; `scheduler`: the reader of the appointment listing and the service the contact named; `admin`: administrative changes awaiting a decision; `seller`: orders, payment receipts and the images of a catalogue item; stored e-mail templates
+## Unreleased — the voice prompts carry no emoji clause; `league`: public names, course tokens, the entry block, stories, narrations, plays, exams, the practice lab and the token book; `scheduler`: the reader of the appointment listing and the service the contact named; `admin`: administrative changes awaiting a decision; `seller`: orders, payment receipts and the images of a catalogue item; stored e-mail templates and their preview
 
 ### Added — `admin`: administrative changes awaiting a decision
 
@@ -129,7 +129,7 @@ by which a privileged change waits for the administrator's decision. No tool rea
   a translation, so «Coloração» arrived as «coloration»). An argument that resolves wins, and two
   names, two items of one name or none change nothing. The reader of names in a text is the caller's.
 
-### Added — stored e-mail templates
+### Added — stored e-mail templates and their preview
 
 - **`cogno_praxis.email_templates`**: the templates a tenant stores per persona. The save door
   (`normalise_templates`, with `oversized_templates` before it) names every refusal; the turn door
@@ -138,6 +138,10 @@ by which a privileged change waits for the administrator's decision. No tool rea
   function each, and `persona_labels`, `business_persona_ids` and `scope_refusal_for` say how a
   refusal names a persona. No template ships here, and every sentence is a field of
   `TemplateTexts`, checked when it is built. New log event: `email_template_dropped`.
+- **`cogno_praxis.email_preview`**: `preview_template` answers the subject, the text and the HTML
+  over an invented context whose words are `PreviewTexts`. It draws nothing of its own: it runs
+  `email_fields.render_email_forms`, as a send does, and always asks for the HTML and the signature,
+  which a send draws only when its body carries a table.
 
 ## 0.1.20 — `league`: the `AFIL-` sponsor code
 

@@ -518,6 +518,19 @@ host's.
 
 See [`docs/SELLER.md`](docs/SELLER.md).
 
+## Stored e-mail templates and their preview (no server, imported in process)
+
+`cogno_praxis.email_fields` (above) says what a template may hold and renders it. Two modules sit on
+it, and neither ships a template or a sentence a host cannot replace:
+
+| Module | What it is |
+|---|---|
+| **`email_templates`** | the templates a tenant stores per persona, through two doors that share their checks: `normalise_templates` refuses by name at the save, `parse_templates` drops the same ones in a turn, and `refused_stored` says which and why. It also reads the tenant's tags, hints, sources and scopes from its settings. The refusals are `TemplateTexts` |
+| **`email_preview`** | `preview_template`: the send's own render over an invented context, always with the HTML and the signature, which a send draws only when its body carries a table. The invented values are `PreviewTexts` |
+
+A value never becomes markup, a second header line or a marker. See
+[`docs/EMAIL_TEMPLATES.md`](docs/EMAIL_TEMPLATES.md).
+
 ## Quickstart — a complete agent in 15 minutes
 
 The fastest way to *feel* the whole stack: `examples/secretary_demo.py` runs the
@@ -674,6 +687,8 @@ Every `.md` of this repository.
   the three-layer summary. Wiring it into a host is the host's.
 - [`docs/SELLER.md`](docs/SELLER.md) — what a sale leaves behind: the order and its moves, the
   payment receipts, the images of a catalogue item; the library's half and the host's.
+- [`docs/EMAIL_TEMPLATES.md`](docs/EMAIL_TEMPLATES.md) — the stored e-mail templates and their
+  preview: the two doors, the settings keys, the sentences a host replaces, what a value can never do.
 - [`docs/BOOKKEEPER_PLAN.md`](docs/BOOKKEEPER_PLAN.md) — **historical.** The approved plan that
   ported the bookkeeper, in three phases across this repository and the host. It names files in
   other repositories and a count of tools that has since grown; `docs/BOOKKEEPER.md` is the
