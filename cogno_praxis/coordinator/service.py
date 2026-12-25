@@ -1267,14 +1267,14 @@ def _faint_rows(people: "Sequence[ProfessorGroup]", asked: _Asked,
     """The ``rows`` that may be this person's though nothing joins them, for a door that found none of
     theirs: «no class found» would be a false sentence about «Ana Souto Vendrim» on a day the sheet
     gives to «Ana», to «Prof. Ana Souto Vendrim» asked as «Dra.», or to «Ana Vendrim / Otelo Brisalvo».
-    Every word of one name in the cell has to be hers. A cell that is the whole name of somebody else
-    the professors tab declares is theirs, and is left out."""
+    Every word of one name in the cell has to be hers. A name that is the whole name of somebody else
+    the professors tab declares is theirs, alone in the cell or beside another, and does not count."""
     if asked.said:
         return []
     mine = set(_untitled(asked.name).split())
     others = {name for g in everybody if g.declared and g not in people for name in _whole_names(g)}
     return [e for e in rows if _untitled(e.professor) not in others and any(
-        set(name.split()) <= mine for name in _names_in(e.professor))]
+        name not in others and set(name.split()) <= mine for name in _names_in(e.professor))]
 
 
 def _rows_of(people: "Iterable[ProfessorGroup]", asked: _Asked,

@@ -469,3 +469,24 @@ def test_an_address_alone_does_not_say_that_two_rows_are_one_person(door):
             assert "2 e-mail addresses" in said and "whether it is one person" in said
             assert _act(svc, door, _calls(said)[0]) == {"Tema aaa"}
         assert _act(svc, door, f"{her} ({her})") == {"Tema aaa"}
+
+
+# ── a cell of two people, one of them somebody else the tab declares ─────────────────────────
+@pytest.mark.parametrize("door", _DOORS)
+def test_a_cell_of_two_people_is_not_hers_when_the_part_like_her_name_is_declared_as_anothers(door):
+    r = random.Random(17)
+    for _ in range(24):
+        her, him = _name(r, _HER), _name(r, _HIM)
+        first, middle, last = her.split()
+        other = _one(r, [f"{first} {last}", f"{first} {middle}", last])
+        cell = _one(r, ["{0} / {1}", "{1}; {0}", "Prof. {0} e {1}", "{0}\n{1}", "{1} ({0})"]).format(other, him)
+        svc = _svc([cell], _tab(her, other, him))
+        if door == "pay":
+            assert _act(svc, door, her) == set()              # an estimate of no class
+        else:
+            assert not _calls(_refused(svc, door, her)), (her, cell)
+        for told in (cell, " ".join(cell.split()), other):
+            assert "is not another way the sheets write" in _refused(svc, door, f"{her} ({told})")
+        # Where nobody declares that name, the cell may still be hers, and is asked about.
+        svc = _svc([cell], _tab(her, him))
+        assert _act(svc, door, _calls(_refused(svc, door, her))[0]) == {"Tema aaa"}
