@@ -5,9 +5,9 @@ advisory lock; the additive migration applied over a table that ALREADY holds R$
 become `unit='BRL'` with no rewrite), run twice; idempotency enforced by the primary key.
 
 This suite is STRICTER than its cash-book neighbour: it does not auto-target a local database.
-It runs ONLY when `COGNO_TEST_PG_DSN` is set to a database whose name contains 'test' — set it to
-a disposable database and nothing else, because these tests DROP and recreate
-`bookkeeper_transactions`. Without the variable the whole module skips.
+It runs ONLY when `COGNO_TEST_PG_DSN` is set to `cogno_praxis_test` on this machine — a disposable
+database, because these tests DROP and recreate `bookkeeper_transactions` — as
+`conftest.why_refused` reads it. Without the variable the whole module skips.
 
 Every account, unit and figure here is invented.
 """
@@ -29,7 +29,7 @@ from tests.integration.conftest import names_a_test_database  # noqa: E402
 DSN = (os.environ.get("COGNO_TEST_PG_DSN") or "").strip()
 pytestmark = pytest.mark.skipif(
     not DSN or not names_a_test_database(DSN),
-    reason="set COGNO_TEST_PG_DSN to a database whose name contains 'test' (these tests DROP TABLE)")
+    reason="set COGNO_TEST_PG_DSN to cogno_praxis_test on this machine (these tests DROP TABLE)")
 
 from cogno_praxis.bookkeeper import (                                      # noqa: E402
     InMemoryBookkeeperStore,

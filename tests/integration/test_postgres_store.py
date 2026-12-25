@@ -2,8 +2,8 @@
 
 Needs no DSN: the suite aims at ``cogno_praxis_test`` on the local server by itself and
 auto-skips when nothing is listening there (see ``conftest.resolve_test_dsn``).
-``COGNO_TEST_PG_DSN`` overrides. These tests ``DROP TABLE``, so the database name must
-contain "test" or ``conftest.py`` aborts the run at collection — the example this docstring
+``COGNO_TEST_PG_DSN`` overrides. These tests ``DROP TABLE``, so it must open that same database
+on this machine or ``conftest.py`` aborts the run at collection — the example this docstring
 used to carry ended in ``/cogno``, the demo box's LIVE database.
 
 Proves the full scheduler flow round-trips through Postgres, the ``appointments`` table is

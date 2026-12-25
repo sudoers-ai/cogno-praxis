@@ -151,6 +151,10 @@ by which a privileged change waits for the administrator's decision. No tool rea
   nothing for a blank id. An oversight role still reads the whole book. An id is compared, and
   recorded, without the blanks around it. The rule is `cogno_praxis.authorship`
   (`caller_id`, `recorded_by`), which `companies` now reads too, with the answers it already gave.
+- **The integration tests run only in `cogno_praxis_test`, on this machine.** The guard before the
+  `DROP TABLE`s takes the name whole and reads `COGNO_TEST_PG_DSN` with the driver's own parser and
+  the libpq environment. What does not certainly end there is refused at collection. Nothing in the
+  package changes.
 
 ### Fixed
 

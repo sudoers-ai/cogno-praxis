@@ -2,7 +2,7 @@
 
 Needs no DSN: the suite aims at ``cogno_praxis_test`` on the local server by itself and
 auto-skips when nothing is listening there (see ``conftest.resolve_test_dsn``).
-``COGNO_TEST_PG_DSN`` overrides, and a database whose name does not say "test" is refused at
+``COGNO_TEST_PG_DSN`` overrides, and any database but that one, on this machine, is refused at
 collection — this test ``DROP TABLE tenant_companies``.
 
 That table name is the reason this file is more careful than its siblings: it is NOT a table

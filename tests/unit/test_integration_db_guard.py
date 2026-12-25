@@ -1,8 +1,8 @@
 """The destructive-suite guard, exercised where CI actually runs it.
 
-``tests/integration/conftest.py`` refuses to let the ``DROP TABLE`` suite run against a
-database whose name does not say "test". The guard lives in the integration tree, which no
-CI job executes — so its predicate is asserted here, in the unit tree, which every CI job does.
+``tests/integration/conftest.py`` refuses to let the ``DROP TABLE`` suite run anywhere but the
+disposable database, on this machine, as the driver itself will open the string. The rule is
+asserted here, in the unit tree, and nothing below opens a connection.
 
 The case that motivated it: on 2026-08-04 the integration suite ran with
 ``COGNO_TEST_PG_DSN`` pointing at the live demo database ``.../cogno`` and dropped
@@ -12,7 +12,10 @@ The case that motivated it: on 2026-08-04 the integration suite ran with
 from __future__ import annotations
 
 import importlib.util
+import sys
 from pathlib import Path
+
+import pytest
 
 _CONFTEST = Path(__file__).resolve().parents[1] / "integration" / "conftest.py"
 
@@ -43,7 +46,84 @@ def test_refuses_when_only_the_password_says_test():
 
 def test_accepts_a_throwaway_database():
     assert _guard()("postgresql://postgres:pw@localhost:55435/cogno_praxis_test")
-    assert _guard()("postgresql://postgres:pw@localhost:5432/TEST_db")
+
+
+# ── the destination is what the driver opens, not what the string looks like ─────────────
+_OURS = "cogno_praxis_test"
+_SAFE = f"postgresql://u:pw@localhost:5432/{_OURS}"
+
+REFUSED = {
+    # a name is allowed or it is not: containing the word is not being on the list
+    "latest": ("postgresql://u:pw@localhost/latest", {}, "'latest'"),
+    "longer name": (f"postgresql://u:pw@localhost/{_OURS}_2", {}, "it opens"),
+    "other case": (f"postgresql://u:pw@localhost/{_OURS.upper()}", {}, "it opens"),
+    "trailing blank": (f"postgresql://u:pw@localhost/{_OURS}%20", {}, "it opens"),
+    # the path is not where the connection goes
+    "dbname parameter": (f"{_SAFE}?dbname=cogno", {}, "'cogno'"),
+    "encoded dbname parameter": (f"{_SAFE}?dbname=cog%6Eo", {}, "'cogno'"),
+    "encoded path": ("postgresql://u:pw@localhost/%63ogno", {}, "'cogno'"),
+    "blank dbname parameter": (f"{_SAFE}?dbname=", {}, "names no database"),
+    # a keyword/value string has no path at all
+    "keywords": (f"host=localhost dbname=cogno application_name={_OURS}", {}, "'cogno'"),
+    "keyword twice": (f"dbname={_OURS} host=localhost dbname=cogno", {}, "'cogno'"),
+    "keywords in the name": (f"postgresql://localhost/dbname=x%20password=pw%20{_OURS}", {},
+                             "another database"),
+    # what the string leaves out, the environment fills
+    "PGDATABASE": ("postgresql://u:pw@localhost", {"PGDATABASE": "cogno"}, "'cogno'"),
+    "no name anywhere": ("postgresql://u:pw@localhost/", {}, "names no database"),
+    "blank name wins": ("host=localhost dbname=''", {"PGDATABASE": _OURS}, "names no database"),
+    # a service file decides on its own
+    "service parameter": (f"{_SAFE}?service=main", {}, "service file"),
+    "service keyword": (f"service=main dbname={_OURS} host=localhost", {}, "service file"),
+    "PGSERVICE": (_SAFE, {"PGSERVICE": "main"}, "service file"),
+    # the right name on somebody else's server
+    "remote host": (f"postgresql://u:pw@example.com/{_OURS}", {}, "not on this machine"),
+    "host parameter": (f"{_SAFE}?host=db.example.com", {}, "not on this machine"),
+    "hostaddr parameter": (f"{_SAFE}?hostaddr=192.0.2.7", {}, "not on this machine"),
+    "PGHOSTADDR": (_SAFE, {"PGHOSTADDR": "192.0.2.7"}, "not on this machine"),
+    "PGHOST": (f"postgresql:///{_OURS}", {"PGHOST": "db.example.com"}, "not on this machine"),
+    "one of two hosts": (f"postgresql://localhost,db.example.com/{_OURS}", {}, "not on this machine"),
+    # what the driver cannot read, nobody can vouch for
+    "blank": ("", {}, "names no database"),
+    "a bare name": (_OURS, {}, "cannot be read"),
+    "unknown parameter": (f"{_SAFE}?nonsense=1", {}, "cannot be read"),
+    "another scheme": (f"mysql://u:pw@localhost/{_OURS}", {}, "cannot be read"),
+}
+
+ACCEPTED = {
+    "url": (_SAFE, {}),
+    "short scheme": (f"postgres://127.0.0.1/{_OURS}", {}),
+    "ipv6": (f"postgresql://[::1]:5432/{_OURS}", {}),
+    "encoded": ("postgresql://localhost/cogno%5Fpraxis%5Ftest", {}),
+    "socket": (f"postgresql://%2Fvar%2Frun%2Fpostgresql/{_OURS}", {}),
+    "socket parameter": (f"postgresql://u:pw@/{_OURS}?host=/tmp/pg", {}),
+    "keywords": (f"host=localhost port=5432 user=u password=pw dbname={_OURS}", {}),
+    "PGDATABASE": ("postgresql://u:pw@localhost", {"PGDATABASE": _OURS}),
+    "the string wins": (_SAFE, {"PGDATABASE": "cogno", "PGHOST": "db.example.com"}),
+}
+
+
+@pytest.mark.parametrize("dsn, env, why", REFUSED.values(), ids=list(REFUSED))
+def test_what_does_not_certainly_open_our_database_is_refused(dsn, env, why):
+    m = _conftest()
+    assert why in m.why_refused(dsn, env)
+    assert not m.names_a_test_database(dsn, env)
+    assert "pw" not in m.why_refused(dsn, env), "the refusal quoted the password"
+
+
+@pytest.mark.parametrize("dsn, env", ACCEPTED.values(), ids=list(ACCEPTED))
+def test_what_certainly_opens_our_database_is_accepted(dsn, env):
+    assert _conftest().why_refused(dsn, env) == ""
+
+
+def test_the_real_environment_is_the_one_read_by_default(monkeypatch):
+    monkeypatch.setenv("PGHOSTADDR", "192.0.2.7")
+    assert not _guard()(_SAFE)
+
+
+def test_without_the_driver_nothing_can_be_read_and_nothing_is_accepted(monkeypatch):
+    monkeypatch.setitem(sys.modules, "psycopg.pq", None)
+    assert "cannot be read" in _conftest().why_refused(_SAFE, {})
 
 
 # ── blast radius: it aborts the dangerous run, not every run ─────────────────────────────
@@ -150,16 +230,29 @@ def test_a_REMOTE_ambient_dsn_is_not_adopted():
 def test_every_default_names_a_test_database_whatever_the_environment_says():
     m = _conftest()
     for env in ({}, {"COGNO_PG_DSN": _LIVE_DSN}, {"COGNO_PG_DSN": "postgresql:///cogno"},
-                {"PGHOST": "h", "COGNO_PG_DSN": "postgresql://a:b@127.0.0.1/postgres"}):
-        assert m.names_a_test_database(m.default_test_dsn(env)), env
+                {"PGHOST": "h", "COGNO_PG_DSN": "postgresql://a:b@127.0.0.1/postgres"},
+                {"COGNO_PG_DSN": "postgresql://a:b@localhost/x?dbname=cogno"},
+                {"COGNO_PG_DSN": "postgresql://a:b@localhost/x?host=db.example.com"},
+                {"COGNO_PG_DSN": "host=localhost dbname=cogno"},
+                {"PGDATABASE": "cogno"}):
+        assert m.names_a_test_database(m.default_test_dsn(env), env), env
 
 
-def test_the_marker_lives_in_the_name_the_default_uses():
-    # `_TEST_DATABASE` and `names_a_test_database` are two halves of one rule; if the
-    # constant were ever renamed to something without "test", the default would build a
-    # DSN its own guard refuses.
+@pytest.mark.parametrize("env", [
+    {"PGHOST": "db.example.com"}, {"PGHOSTADDR": "192.0.2.7"}, {"PGSERVICE": "main"}],
+    ids=lambda env: next(iter(env)))
+def test_a_default_that_is_not_certainly_ours_is_a_skip_and_is_never_probed(env, monkeypatch):
+    # Nobody named a database, so there is nothing to refuse out loud, and nothing to connect to.
     m = _conftest()
-    assert m.names_a_test_database(f"postgresql://h/{m._TEST_DATABASE}")
+    monkeypatch.setattr(m, "_server_is_listening", lambda dsn: pytest.fail("it was probed"))
+    assert m.resolve_test_dsn(env) == ""
+
+
+def test_the_default_is_the_one_database_on_the_list():
+    # `_TEST_DATABASE` and the allow-list are two halves of one rule; if the constant were ever
+    # renamed alone, the default would build a DSN its own guard refuses.
+    m = _conftest()
+    assert m._ALLOWED_DATABASES == {m._TEST_DATABASE} == {_OURS}
 
 
 def test_an_explicit_dsn_still_wins_including_a_dangerous_one():
