@@ -1,4 +1,4 @@
-# The admin vertical (`cogno_praxis.admin`) — what NEO reads
+# The admin package (`cogno_praxis.admin`) — what NEO reads, and how a change waits for a decision
 
 NEO is an administrator persona. It talks only to the platform administrator, analyses the
 business verticals of this package, and improves their skills — the prompt slots, the texts of
@@ -11,7 +11,13 @@ here:
 - two pure rule modules: the size of a proposed change (`impact.py`: does it correct or add,
   what does it touch, how big is it) and its three-layer summary (`summary.py`).
 
-Requesting a change, running it, reviewing it and merging it are not here. Neither is the
+Beside it, and not reachable from its server, the package owns the machinery by which an
+administrative change WAITS FOR A DECISION: the record and its one lifecycle, the keyword a large
+decision needs, the hash chain that seals every move, and the one door from a decision to the
+record. A host calls it in process; no tool offers it to a model. See
+[Administrative changes awaiting a decision](#administrative-changes-awaiting-a-decision).
+
+Running a change, opening its pull request, merging it and applying it are not here. Neither is the
 orchestration of NEO's turns: they are the host's, whatever it decides about where they live.
 
 ## The two tools
@@ -212,6 +218,122 @@ person.
 
 Every line is one line (whitespace collapsed) of at most `MAX_LINE_CHARS` characters, cut with
 `…`. A field nobody filled reads `não informado`, and a missing count reads `?`, never `0`.
+
+## Administrative changes awaiting a decision
+
+Four modules a host imports and drives itself. They keep no secret, read no environment, open no
+connection and register no tool; `tests/unit/test_admin_server.py` holds their source to the same
+no-I/O rule as the rest of the package, and `tests/unit/test_admin_decision.py` holds the server to
+not importing them.
+
+| Module | What it owns |
+|---|---|
+| `admin.changes` | the record of a change, its closed lifecycle (`apply_transition`, the one definition), the `ChangeLog` port and its in-memory twin, the canonical JSON |
+| `admin.decision_keyword` | the keyword a large decision needs: the comparison, how strong the configured one is, which decisions need it, and the mask that takes it out of a text |
+| `admin.chain` | the tamper-evident hash chain over any `ChangeLog`, the `ChainStore` port and its in-memory twin, and `verify_chain` |
+| `admin.decision` | `decide`: the keyword gate, then one sealed move |
+
+### What the host passes in
+
+| What | Where | Without it |
+|---|---|---|
+| the configured keyword (`secret`) | `check_decision_keyword`, `decide`, `keyword_strength`, `carries_decision_keyword`, `mask_decision_keyword` | **no default**: the call is a `TypeError`. `None`, a blank or only punctuation says "not configured": every large decision is refused, and nothing is masked |
+| the fields a configuration request may set (`allowed`) | `ConfigChange`, `ConfigChange.from_json` | **no default**: the call is a `TypeError`. An empty list refuses every field |
+| who decides (`by`) | `transition`, `decide` | required: it must be the record's `actor` |
+| the stores | `HashChainedChangeLog(inner, chain)` | in-memory twins; a persistent adapter is the host's |
+| the clock | `InMemoryChangeLog(clock=…)` | UTC now; it must be timezone-aware |
+
+### The lifecycle (`admin.changes`)
+
+| From | To | Rule beyond the table |
+|---|---|---|
+| `queued` | `running`, `withdrawn`, `awaiting_decision` | only the requester withdraws; only a configuration request goes straight to `awaiting_decision` |
+| `running` | `awaiting_review`, `failed` | `awaiting_review` needs a `pr_url` |
+| `awaiting_review` | `approved`, `awaiting_decision`, `failed` | `approved` needs a SMALL classification, `awaiting_decision` a LARGE one |
+| `awaiting_decision` | `approved`, `refused`, `adjust_requested` | only the requester; an adjustment needs a comment |
+| `adjust_requested` | `running`, `withdrawn` | only the requester withdraws |
+| `approved` | `merged`, `failed`, `served` | `served` straight from here is a configuration request's, with its `result` |
+| `merged` | `served` | needs the full `served_sha` |
+
+- **A classification only escalates.** Once `large`, a re-run cannot make it `small`.
+- **A decision is taken once.** The record leaves `awaiting_decision` with it, so a second one is an
+  `IllegalTransition`. There is no expiry: a request waits until its requester decides.
+- **Each field has its moves** (`FIELDS_BY_SOURCE`). `decision` is derived from the move and never
+  passed; `actor`, `request_text`, `kind` and `config` are written once, at `create`.
+- **An error quotes nothing**: it names statuses and field names, never a value.
+- **A store adapter** builds the first record with `new_record` and every later one with
+  `apply_transition`, holds the row between the read and the write, and appends to the history. It
+  never writes a rule of its own.
+
+`ChangeClassification` is what a record keeps (the size, the reasons and WHO said so). It is not
+`impact.Classification`, which is what the classifier answers and names nobody; a record refuses
+the second.
+
+### The keyword (`admin.decision_keyword`)
+
+- **Fail-closed.** No keyword configured refuses every large decision, and a classification that is
+  absent or unreadable counts as large (`requires_keyword`).
+- **Constant-time.** Both sides are reduced to a SHA-256 digest and compared with
+  `hmac.compare_digest`, so the time depends neither on where they differ nor on their length.
+- **It never leaves.** The answer is a boolean and a reason of a closed list. Nothing logs, returns
+  or quotes either value.
+- **Its strength is a class** (`keyword_strength`): `weak_short` (under the minimum,
+  `MIN_KEYWORD_CHARS` = 16 characters), `weak_digits_only`, `weak_punctuation_only`,
+  `weak_single_word`, `weak_low_entropy`, `keyword_not_configured` or `ok`. The whitespace and the
+  punctuation at its two ends do not count: a text is not asked for them either. `decide` approves
+  and adjusts nothing with a weak one; refusing a request only lowers the risk and may go through. A
+  host also asks at start-up, to say so early.
+- **The mask** (`mask_decision_keyword`) removes every whole-word occurrence, however it was written:
+  another case, full-width letters, an accent, any punctuation around it, another dash or a minus
+  sign, another run of spaces between the words of a phrase, a line break inside a word or between
+  two, or a character no screen shows inside it (a format character, a combining or enclosing mark, a
+  variation selector, a control, a filler). It leaves no marker. It reads the text again until nothing is left to remove, at most `MAX_MASK_PASSES` = 8
+  times, and then returns the empty string: `carries_decision_keyword` of the result is always
+  False. The guard on the comment of a decision reads the text the same way.
+
+**Where the host masks.** Every text a person typed passes the mask before a model, a store, a log
+or another person reads it: the message of a turn, a relayed message, the text of a request. A
+visible refusal is shown only to somebody who can be the administrator: to anybody else it would be
+an oracle, a way to test guesses message by message, so their message is masked and answered as if
+the word had never been there.
+
+### The chain (`admin.chain`)
+
+`HashChainedChangeLog(inner, chain)` wraps any `ChangeLog` and seals every `create` and every
+`transition` as one link: `sha256(prev_hash || canonical_json(payload))`. There is ONE chain for all
+records, so deleting a record together with its links breaks the next link. A link keeps the digest
+of each field, never its value. `verify_chain` re-reads everything and names the first link that
+does not hold, by a closed reason (`BREAK_REASONS`).
+
+- **Refused before it is written:** a value that cannot be sealed (a text that is not valid Unicode)
+  is an `InvalidChange`, and neither the record nor the chain has moved.
+- **Declared limits:** removing the LAST links together with their records leaves a shorter chain
+  that verifies, and so does a rewrite by somebody who can write to both stores and computes the
+  links again: no hash is keyed by a secret. Only `head_seq`/`head_hash`, written down somewhere
+  else, shows either.
+- **The encoding is frozen.** `canonical_json` and the payload are what every stored chain was hashed
+  with; two tests pin the bytes of an invented record and the head of an invented chain.
+
+### The decision (`admin.decision`)
+
+`decide(change_log, request_id, decision, keyword, by=…, secret=…, comment=…)` is the one path from a
+decision to the record.
+
+- A LARGE or unclassified request needs the keyword, and three things are asked in order. **Who
+  asks**: anybody but the record's requester gets the lifecycle's `IllegalTransition`, before the
+  keyword is read, so the answer says nothing about it. **What the configured keyword allows**: with
+  none, nothing; with a weak one (`keyword_strength`), only a `refused`. **The keyword** itself.
+- A refusal at the last two is a `DecisionOutcome` with `recorded=False` and a closed reason, and it
+  records nothing: no move, no link. `keyword_not_configured` covers none and one too weak.
+- A SMALL request needs none. The move then carries the classification that was read, so a request
+  escalated between the read and the move is refused and not approved without the keyword.
+- `keyword_verified=True` is for a host whose entry guard already found the keyword in the
+  administrator's message and removed it. Only the server may set it, and only the literal `True`
+  counts. It stands for the keyword given, never for the one configured: `secret` is passed all the
+  same, and a missing or weak one allows no more than without it.
+- A comment that carries the keyword is refused, after the keyword gate, so the refusal is no oracle.
+- One log line, on a keyword refusal: `event=decision_refused reason=<closed>`
+  ([`LOGGING.md`](../LOGGING.md)).
 
 ## Wiring it into a host is the host's job
 

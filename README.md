@@ -28,7 +28,7 @@ Two layers of "business rules" stay separate: **orchestration** rules live in th
 | **bookkeeper** | the financial capability — ships the **BOOKKEEPER** persona (parent SaaS ANALYST): records income/expenses, tracks clients, produces summaries. See [`docs/BOOKKEEPER.md`](docs/BOOKKEEPER.md) | `add_income`, `add_outcome`, `get_summary`, `list_clients`, `search`, `remove_by_search`, `get_usage`, `math`, `help` |
 | **coordinator** | the academic capability — ships the **COORDINATOR** persona: reads class schedules across a tenant's course spreadsheets, checks grade/attendance deadlines, estimates a professor's OWN pay from tenant-declared figures (a coordinator/supervisor: any professor's, or every professor's one block each), finds open slots, swaps a class, and mails a professor their classes as a calendar. See [`docs/COORDINATOR.md`](docs/COORDINATOR.md) | `get_professor_schedule`, `get_class_group_schedule`, `get_professor_info`, `check_deadlines`, `get_weekly_briefing`, `check_ibope_status`, `daily_checks`, `estimate_professor_pay`, `find_replacement_slot`, `preview_schedule_to_calendar`, `send_schedule_to_calendar`, `confirm_swap`, `record_class_response` |
 | **companies** | the brand-registration capability — **transversal**: it belongs to no persona's domain, and a front-desk persona carries it beside its own vertical. Rows are keyed by the accent-folded company name (a frozen key fold, deliberately not the ecosystem's `casefold`: changing it needs a key migration), so registering one again UPDATES it — and a field a registration or an update is not given is left exactly as it was. Scoped by identity: staff see the business's companies, anyone else sees the ones they registered | `company_registration`, `list_companies`, `company_search`, `company_update`, `company_delete` |
-| **admin** | the READ-ONLY vertical of the **NEO** administrator persona, which talks only to the platform administrator and improves the other verticals' skills by requesting changes from the host's bridge (prompt v2). It reads the package (each vertical's prompts and tool surface, read from the source and never by building its server), and ships two pure rule modules: the size of a proposed change and its three-layer summary. It writes nothing. See [`docs/ADMIN.md`](docs/ADMIN.md) | `list_verticals`, `get_vertical_config` |
+| **admin** | the READ-ONLY vertical of the **NEO** administrator persona, which talks only to the platform administrator and improves the other verticals' skills by requesting changes from the host's bridge (prompt v2). It reads the package (each vertical's prompts and tool surface, read from the source and never by building its server), and ships two pure rule modules: the size of a proposed change and its three-layer summary. Its tools write nothing. Beside them the package owns how such a change [waits for a decision](#administrative-changes-awaiting-a-decision-no-server-imported-in-process). See [`docs/ADMIN.md`](docs/ADMIN.md) | `list_verticals`, `get_vertical_config` |
 
 The tool lists are the `@mcp.tool` functions of each vertical's `server.py`, in the order the
 server registers them; a host's RBAC decides which of them a given reader is offered.
@@ -371,6 +371,24 @@ zero config. A company that needs a richer receptionist adds its **own** persona
 host-side (via cogno-persona), targeting this same `scheduler` capability and composing
 extra tool sources with `CompositeDispatcher` — **without** touching the scheduler.
 
+## Administrative changes awaiting a decision (no server, imported in process)
+
+**The charter of `cogno_praxis.admin` is wider than its two read-only tools.** The package also owns
+the machinery by which a privileged change waits for the administrator's decision. A host imports it
+and drives it; no tool reaches it, and it keeps no secret, reads no environment and opens no
+connection.
+
+| Module | What it is |
+|---|---|
+| **`admin.changes`** | the record of a change and its closed lifecycle, one pure function (`apply_transition`) every store calls: only the requester decides, a decision is taken once, a size only escalates, each field is written by its own moves, and the history only grows. The fields a configuration request may set are the caller's, with no default |
+| **`admin.decision_keyword`** | the keyword a large decision needs: compared in constant time, refused when none is configured, never logged, returned or quoted. It also says how strong the configured one is and takes it out of a text, whatever its case, width, accents, separators, the punctuation around it or the characters no screen shows inside it. The keyword is a parameter with no default |
+| **`admin.chain`** | a tamper-evident hash chain over any change log: every move is sealed (one that cannot be is refused before it is written), and `verify_chain` names the first link that does not hold |
+| **`admin.decision`** | the one door from a decision to the record: who asks, what the configured keyword allows, the keyword, then one sealed move; a refusal records nothing |
+
+The database adapter, the routes, who may be told that a keyword was refused, and running, merging
+or applying the change are the host's. See
+[`docs/ADMIN.md`](docs/ADMIN.md#administrative-changes-awaiting-a-decision).
+
 ## Pure rule packages (no server, imported in process)
 
 Not every capability is an MCP server. `cogno_praxis.league` is a **pure rule package** a host
@@ -632,7 +650,9 @@ Every `.md` of this repository.
   that names nothing, the free slot, the holiday read by its base name, `confirm_swap`'s empty
   professor, the coordination's e-mail through the tenant's tags and what the tools print for it,
   the rehearsal seed.
-- [`docs/ADMIN.md`](docs/ADMIN.md) — the read-only vertical of the NEO administrator persona: its
+- [`docs/ADMIN.md`](docs/ADMIN.md) — the administrative changes that await a decision (the
+  lifecycle, the keyword, the hash chain and `decide`), and the read-only vertical of the NEO
+  administrator persona: its
   two tools, why the tool surface is read from the source, the closed rules of a change's size, and
   the three-layer summary. Wiring it into a host is the host's.
 - [`docs/BOOKKEEPER_PLAN.md`](docs/BOOKKEEPER_PLAN.md) — **historical.** The approved plan that

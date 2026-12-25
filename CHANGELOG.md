@@ -1,6 +1,32 @@
 # Changelog
 
-## Unreleased — the voice prompts carry no emoji clause; `league`: public names, course tokens, the entry block, stories, narrations, plays, exams, the practice lab and the token book; `scheduler`: the reader of the appointment listing
+## Unreleased — the voice prompts carry no emoji clause; `league`: public names, course tokens, the entry block, stories, narrations, plays, exams, the practice lab and the token book; `scheduler`: the reader of the appointment listing; `admin`: administrative changes awaiting a decision
+
+### Added — `admin`: administrative changes awaiting a decision
+
+The charter of `cogno_praxis.admin` grows: beside its two read-only tools it now owns the machinery
+by which a privileged change waits for the administrator's decision. No tool reaches it.
+
+- **`cogno_praxis.admin.changes`**: the record of a change request and its closed lifecycle in one
+  pure function, `apply_transition`; the `ChangeLog` port, `InMemoryChangeLog`, `ChangeRequest`,
+  `ChangeRecord`, `ChangeClassification`, `ConfigChange` and `canonical_json`. Only the requester
+  decides, a decision is taken once, and a size only escalates. `ConfigChange` takes the list of
+  fields a request may set (`allowed`), which has no default.
+- **`cogno_praxis.admin.decision_keyword`**: `check_decision_keyword` (constant-time, refuses when none is
+  configured), `keyword_strength`, `requires_keyword`, and `carries_decision_keyword` /
+  `mask_decision_keyword`, which find the keyword in a text and take it out, whatever its case,
+  width, accents, separators, the punctuation around it or the characters no screen shows inside it.
+  The mask reads the text again until nothing is left (`MAX_MASK_PASSES`). A keyword of only
+  punctuation is none (`only_punctuation`). The keyword is the `secret` parameter, which has no
+  default.
+- **`cogno_praxis.admin.chain`**: `HashChainedChangeLog` seals every move of any `ChangeLog` in one
+  global hash chain, and `verify_chain` names the first link that does not hold. A value that cannot
+  be sealed is refused before anything is written. What the chain cannot detect is declared.
+- **`cogno_praxis.admin.decision`**: `decide`, the one path from a decision to the record: for a
+  large or unclassified request, who asks, then what the configured keyword allows (a weak one, by
+  `keyword_strength`, only a `refused`), then the keyword; then one sealed move. A refusal records
+  nothing and logs `event=decision_refused` with a closed reason; a comment that carries the keyword
+  is refused.
 
 ### Added
 
