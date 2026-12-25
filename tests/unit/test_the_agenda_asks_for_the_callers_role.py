@@ -16,6 +16,7 @@ from typing import Any, Callable
 import pytest
 
 from cogno_praxis.scheduler import Host, InMemoryAppointmentStore, SchedulerError, SchedulerService
+from cogno_praxis.scheduler.catalog import KIND_PRODUCT, KIND_SERVICE, CatalogItem
 from cogno_praxis.scheduler.server import build_server
 from cogno_praxis.scheduler.store import CANCELED, COMPLETED, CONFIRMED, PENDING, Appointment
 
@@ -57,7 +58,7 @@ class _Agenda(InMemoryAppointmentStore):
         return super().__getattribute__(name)
 
 
-def _agenda() -> "tuple[SchedulerService, _Agenda]":
+def _agenda(catalog: "tuple[CatalogItem, ...]" = ()) -> "tuple[SchedulerService, _Agenda]":
     store = _Agenda()
     for host_id in ("dr_a", "dr_b"):
         store.hosts[host_id] = Host(host_id, f"Dr. {host_id}", "GP")
@@ -70,7 +71,7 @@ def _agenda() -> "tuple[SchedulerService, _Agenda]":
             ("past", "dr_b", "2026-06-01", "09:00", "Eva", "g-eva", CONFIRMED)]:
         store.add(Appointment(appointment_id=key, host_id=host_id, date=day, time=time, with_name=name,
                               guest_id=guest, host_name=f"Dr. {host_id}", status=status))
-    return SchedulerService(store, today=lambda: _TODAY), store
+    return SchedulerService(store, today=lambda: _TODAY, catalog=catalog), store
 
 
 def _ids(rows: "list[Appointment]") -> "set[str]":
@@ -110,9 +111,14 @@ def test_a_call_that_leaves_the_role_out_is_refused_too():
             change(svc, "ana")
 
 
-@pytest.mark.parametrize("service_id", ["service:x", "product:x"])
-def test_a_reschedule_says_nothing_of_the_catalogue_before_it_knows_who_asks(service_id):
-    svc, store = _agenda()
+@pytest.mark.parametrize("service_id, catalogue_says", [
+    ("service:cut", None), ("product:oil", "is a PRODUCT"), ("service:nope", "bookable services are")])
+def test_a_reschedule_says_nothing_of_the_catalogue_before_it_knows_who_asks(service_id, catalogue_says):
+    svc, store = _agenda((CatalogItem("service:cut", KIND_SERVICE, "Cut", all_hosts=True),
+                          CatalogItem("product:oil", KIND_PRODUCT, "Oil")))
+    if catalogue_says:                         # what a caller who said who they are is told
+        with pytest.raises(SchedulerError, match=catalogue_says):
+            svc.reschedule("ana", _NEXT, "15:00", identity_id="g-ana", role="GUEST", service_id=service_id)
     store.watch = True
     with pytest.raises(SchedulerError, match=NO_ROLE):
         svc.reschedule("ana", _NEXT, "15:00", service_id=service_id)
@@ -197,7 +203,7 @@ def test_an_oversight_role_may_narrow_by_an_explicit_filter(who, role):
 def test_a_store_is_asked_only_for_the_filters_that_were_given():
     """An adapter written before one of the filters existed still answers a listing that has none."""
     class _Older(InMemoryAppointmentStore):
-        def list(self, *, host_id=None):                                 # type: ignore[override]
+        def list(self, *, host_id=None):
             return super().list(host_id=host_id)
 
     store = _Older()
