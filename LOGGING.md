@@ -91,6 +91,10 @@ The admin server, the bookkeeper, the companies vertical, the closer, the interv
 the narrator, the three commercial personas (SDR, SELLER, AFTERSALES) and the rule of who recorded a
 row log nothing.
 
+`cogno_praxis.league.check` is a command (`python -m cogno_praxis.league.check <folder>`) and the only
+module that prints. What it prints is its answer to whoever ran it: a file, a key and a closed word
+for each problem of a package, never a value in it.
+
 - `cogno_praxis`
 - `cogno_praxis.admin`
 - `cogno_praxis.admin.chain`
@@ -142,6 +146,7 @@ row log nothing.
 - `cogno_praxis.interviewer`
 - `cogno_praxis.league`
 - `cogno_praxis.league.book`
+- `cogno_praxis.league.check`
 - `cogno_praxis.league.coins`
 - `cogno_praxis.league.economy`
 - `cogno_praxis.league.entry`
@@ -153,14 +158,21 @@ row log nothing.
 - `cogno_praxis.league.lab_summary`
 - `cogno_praxis.league.names`
 - `cogno_praxis.league.narration`
+- `cogno_praxis.league.pack`
+- `cogno_praxis.league.phrasebook`
 - `cogno_praxis.league.play`
+- `cogno_praxis.league.ports`
 - `cogno_praxis.league.private_link`
 - `cogno_praxis.league.promotion`
+- `cogno_praxis.league.records`
 - `cogno_praxis.league.registry`
 - `cogno_praxis.league.rotation`
 - `cogno_praxis.league.scan`
 - `cogno_praxis.league.sponsor`
+- `cogno_praxis.league.stores`
 - `cogno_praxis.league.story`
+- `cogno_praxis.league.texts`
+- `cogno_praxis.league.workers`
 - `cogno_praxis.logsafe`
 - `cogno_praxis.narrator`
 - `cogno_praxis.render`
