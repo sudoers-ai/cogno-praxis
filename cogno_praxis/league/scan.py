@@ -5,6 +5,8 @@ and, separately, for a multiple-choice answer. Both are deterministic and read-o
 
 * :func:`find_tokens` returns the opening (``OS-``), delivery (``LIGA2-``), credit
   (``CREDITO-``) and certificate (``CERT-``) codes a message carries, each in canonical form and with whether its CRC closes.
+* :func:`has_entry_certificate`, :func:`find_course_tokens` and :func:`token_wakes` sort those
+  codes: a membership entry, course work, or a message an assistant in a group should answer.
 * :func:`parse_choice` reads an ``A``/``B``/``C``/``D`` answer, and nothing looser.
 
 Nothing here needs the discipline or the step catalogue: a token's own bits say how long it is.
@@ -36,7 +38,14 @@ from cogno_praxis.league.keys import (
     read_certificate,
 )
 
-__all__ = ["Token", "find_tokens", "parse_choice"]
+__all__ = [
+    "Token",
+    "find_course_tokens",
+    "find_tokens",
+    "has_entry_certificate",
+    "parse_choice",
+    "token_wakes",
+]
 
 # The first base32 character of any code holds the 4-bit version (1) and one bit more, so a
 # genuine body starts with "2" or "3"; this alone turns almost every stray prefix in prose away.
@@ -219,6 +228,45 @@ def find_tokens(text: str) -> tuple[Token, ...]:
             out.append(token)
         prev_end = end
     return tuple(out)
+
+
+def has_entry_certificate(text: object) -> bool:
+    """Whether the raw text carries a sound version-2 ``CERT-`` certificate: the title certificate
+    a newcomer enters the league with. A mistyped one, or one of any other version, is not."""
+    if not isinstance(text, str):
+        return False
+    return any(token.kind == "certificate" and token.crc_ok
+               and read_certificate(token.text).version == _CERT_VERSION_V2
+               for token in find_tokens(text))
+
+
+def _belongs_to_a_course(token: Token) -> bool:
+    if token.kind != "certificate":
+        return True
+    try:
+        return read_certificate(token.text).version == _CERT_VERSION
+    except LeagueKeyError:
+        return True  # mistyped: kept, so the caller can answer that it came incomplete
+
+
+def find_course_tokens(text: object) -> tuple[Token, ...]:
+    """The tokens of :func:`find_tokens` that belong to course work: all of them except a sound
+    certificate that is not of version 1, because a title certificate opens the league entry
+    (:func:`has_entry_certificate`). A mistyped certificate stays in, with ``crc_ok=False``."""
+    if not isinstance(text, str):
+        return ()
+    return tuple(token for token in find_tokens(text) if _belongs_to_a_course(token))
+
+
+def token_wakes(text: object, *, is_guest: bool) -> bool:
+    """Whether the raw text of a group message holds a token an assistant should answer without
+    being addressed.
+
+    A delivery, a credit or a course certificate always does, a mistyped one included. An opening
+    (``OS-``) does only when a guest (a student) wrote it: the team publishes opening codes for a
+    class to use, and that message asks for no answer. A title certificate never does, because it
+    is the league entry (:func:`has_entry_certificate`), which the caller handles apart."""
+    return any(token.kind != "opening" or is_guest for token in find_course_tokens(text))
 
 
 # A reply is a single letter A–D, alone or with a light lead-in — «letra B», «(B)», «B.», «é a

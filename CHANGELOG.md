@@ -1,6 +1,23 @@
 # Changelog
 
-## Unreleased — the voice prompts carry no emoji clause
+## Unreleased — the voice prompts carry no emoji clause; `league`: public names, course tokens and the entry block
+
+### Added
+
+- **`public_name(name) -> str`** and **`name_from_phrase(text) -> str`**
+  (`cogno_praxis/league/names.py`, with `MAX_PUBLIC_NAME`, 40): the form a newcomer's name must
+  have to be repeated in a public room, and the name inside the sign-up page's one fixed sentence.
+  `""` means there is no name to show. Only the form is judged: a link, a domain, a handle, a
+  digit or an invisible character refuses the whole name.
+- **`has_entry_certificate(text)`**, **`find_course_tokens(text)`** and
+  **`token_wakes(text, *, is_guest)`** (`cogno_praxis/league/scan.py`): tell a newcomer's title
+  certificate from course work, and say whether a group message should wake an assistant nobody
+  addressed. An `OS-` opening does so only for a guest, because the team publishes those codes.
+  `find_tokens` is unchanged.
+- **`entry_enabled(config)`**, **`entry_opening_from_mapping(config)`** and **`EntryOpening`**
+  (`cogno_praxis/league/entry.py`): read the `entry` block of the league configuration. The switch
+  fails closed (only a boolean `True` is on); the opening's fields carry the names
+  `make_opening_code` takes.
 
 ### Changed
 

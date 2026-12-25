@@ -12,7 +12,9 @@ parsing — no database, no network, no model, no registered tool, no stored sta
 * :mod:`cogno_praxis.league.economy` — the token economy's loan, price, repayment and verdict
   rules, and the catalogue's yield.
 * :mod:`cogno_praxis.league.grade` — the work grade and the final grade, with a weight config.
-* :mod:`cogno_praxis.league.scan` — finding a token in a raw message and reading an A–D answer.
+* :mod:`cogno_praxis.league.scan` — finding a token in a raw message, telling an entry from course
+  work, and reading an A–D answer.
+* :mod:`cogno_praxis.league.names` — what part of a newcomer's name may be repeated in a public room.
 * :mod:`cogno_praxis.league.sponsor` — the sponsor-chain rules and the gates they open, and the
   short ``AFIL-`` sponsor code a member hands a newcomer.
 * :mod:`cogno_praxis.league.registry` — the public-registry rules, the minor bands and exit states.
@@ -35,12 +37,15 @@ from cogno_praxis.league.entry import (
     STATE_BLOCKED,
     STATE_PENDING_EMAIL,
     EntryDecision,
+    EntryOpening,
     EntryOutcome,
     EntryRecord,
     LeaguePolicy,
     batch_due,
     compose_batch,
     decide_entry,
+    entry_enabled,
+    entry_opening_from_mapping,
     owner_alert_due,
     policy_from_mapping,
     release_waitlist,
@@ -71,7 +76,15 @@ from cogno_praxis.league.economy import (
     purchase_verdict,
     repayment,
 )
-from cogno_praxis.league.scan import Token, find_tokens, parse_choice
+from cogno_praxis.league.names import MAX_PUBLIC_NAME, name_from_phrase, public_name
+from cogno_praxis.league.scan import (
+    Token,
+    find_course_tokens,
+    find_tokens,
+    has_entry_certificate,
+    parse_choice,
+    token_wakes,
+)
 from cogno_praxis.league.grade import (
     GradeConfig,
     GradePart,
@@ -183,12 +196,15 @@ __all__ = [
     "STATE_BLOCKED",
     "STATE_PENDING_EMAIL",
     "EntryDecision",
+    "EntryOpening",
     "EntryOutcome",
     "EntryRecord",
     "LeaguePolicy",
     "batch_due",
     "compose_batch",
     "decide_entry",
+    "entry_enabled",
+    "entry_opening_from_mapping",
     "owner_alert_due",
     "policy_from_mapping",
     "release_waitlist",
@@ -221,7 +237,9 @@ __all__ = [
     "PurchaseVerdict", "YieldTable", "amount_owed", "capacity", "course_question_yield",
     "course_work_yield", "free_balance", "loan_open", "loan_verdict", "master_balance",
     "price", "purchase_verdict", "repayment",
-    "Token", "find_tokens", "parse_choice",
+    "MAX_PUBLIC_NAME", "name_from_phrase", "public_name",
+    "Token", "find_course_tokens", "find_tokens", "has_entry_certificate", "parse_choice",
+    "token_wakes",
     "GradeConfig", "GradePart", "Participation", "PartScore", "QuestionResult", "Rubric",
     "WorkGrade", "final_grade", "grade_work", "round_grade",
 ]
