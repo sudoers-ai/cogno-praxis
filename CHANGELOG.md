@@ -107,6 +107,7 @@ by which a privileged change waits for the administrator's decision. No tool rea
   `examples/as_caller.py` is a wrapper that does it and hides the fields from the model; the two demos
   use it. A script of your own that calls the service names a role: `role="ADMIN"` reads everything.
   See `docs/HOST_INTEGRATION.md`, «Whose rows a call may touch».
+- The guide names the four tools that take no role, which a host gates itself: the example does.
 
 ### Changed
 

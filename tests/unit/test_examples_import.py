@@ -69,11 +69,11 @@ def test_an_example_imports_and_does_its_work_only_when_run(path):
     assert only_declares or 'if __name__ == "__main__":' in text
 
 
-async def test_the_wrapper_of_the_examples_says_who_is_asking_and_keeps_the_confirmation():
-    """Over the real server. What the model writes about who it is does not reach the agenda."""
+async def _wrapped():
+    """The wrapper of the examples, a dispatcher over the real server for it, and the store behind."""
     pytest.importorskip("cogno_anima")
-    server = build_server(SchedulerService(InMemoryAppointmentStore(hosts={"dr_x": Host("dr_x", "Dr. X")}),
-                                           today=lambda: date(2026, 6, 30)))
+    store = InMemoryAppointmentStore(hosts={"dr_x": Host("dr_x", "Dr. X")})
+    server = build_server(SchedulerService(store, today=lambda: date(2026, 6, 30)))
     tools = [{"function": {"name": t.name, "parameters": t.inputSchema}} for t in await server.list_tools()]
 
     class _Inner:
@@ -89,7 +89,13 @@ async def test_the_wrapper_of_the_examples_says_who_is_asking_and_keeps_the_conf
             self.asked.append((name, arguments))
             return repr(await server.call_tool(name, arguments))
 
-    wrapper = _load(_EXAMPLES / "as_caller.py").AsCaller
+    return _load(_EXAMPLES / "as_caller.py").AsCaller, _Inner, store
+
+
+async def test_the_wrapper_of_the_examples_says_who_is_asking_and_keeps_the_confirmation():
+    """Over the real server. What the model writes about who it is does not reach the agenda."""
+    wrapper, _Inner, _ = await _wrapped()
+    tools = _Inner().tools_schema()
     ana, bob = (wrapper(_Inner(), identity_id=who, role="GUEST") for who in ("ana", "bob"))
     shown = {p for t in ana.tools_schema() for p in t["function"]["parameters"].get("properties", {})}
     assert not shown & set(wrapper.HOST_OWNED)
@@ -107,6 +113,57 @@ async def test_the_wrapper_of_the_examples_says_who_is_asking_and_keeps_the_conf
     assert _Inner.asked[-1] == ("cancel_appointment", {"appointment_id": key, "identity_id": "bob",
                                                        "role": "GUEST"})
     assert "Cancelled" in await ana.execute("cancel_appointment", {"appointment_id": key})
+
+
+#: The tools that write and take no role, and a call each of them would obey.
+_NO_ROLE = {"block_schedule": {"host_id": "dr_x", "date": "2026-07-01"},
+            "set_schedule_settings": {"work_start": "05:00"},
+            "set_auto_confirm": {"host_id": "dr_x", "auto_confirm": False}}
+
+
+@pytest.mark.parametrize("role", ["GUEST", "guest", "", None, "MANAGER", " ADMIN ", "adm\u0131n"], ids=repr)
+async def test_the_wrapper_keeps_from_a_visitor_the_tools_that_take_no_role(role):
+    """Whoever is not staff is a visitor: a role misspelled opens nothing."""
+    wrapper, _Inner, store = await _wrapped()
+    visitor = wrapper(_Inner(), identity_id="ana", role=role)
+    every = {t["function"]["name"] for t in _Inner().tools_schema()}
+    assert every - {t["function"]["name"] for t in visitor.tools_schema()} == set(_NO_ROLE)
+    for name, call in _NO_ROLE.items():
+        refused = await visitor.execute(name, {**call, "role": "ADMIN"})
+        assert (refused.ok, refused.error) == (False, f"unknown tool: {name}")
+    assert _Inner.asked == [] and store.list() == []
+
+
+async def test_the_wrapper_gates_every_tool_that_writes_and_takes_no_role():
+    """Read from the server, so the next one of them is not left open in the example."""
+    wrapper, _Inner, _ = await _wrapped()
+    server = build_server(SchedulerService(InMemoryAppointmentStore()))
+    writes = {t.name for t in await server.list_tools()
+              if not t.annotations.readOnlyHint and "role" not in t.inputSchema["properties"]}
+    assert writes == {*wrapper.STAFF_ONLY, "book_appointment"} == {*_NO_ROLE, "book_appointment"}
+
+
+@pytest.mark.parametrize("role", ["EMPLOYEE", "employee", "SECRETARY", "SUPERVISOR", "ADMIN"])
+async def test_the_wrapper_never_gives_a_client_the_id_of_the_staff_who_booked(role):
+    wrapper, _Inner, store = await _wrapped()
+    staff = wrapper(_Inner(), identity_id="dr_x", role=role)
+    slot = {"host_id": "dr_x", "date": "2026-07-01", "time": "09:00", "with_name": "Ana"}
+    for written in ({}, {"guest_id": "bob"}):
+        store.appointments.clear()
+        await staff.execute("book_appointment", {**slot, **written})
+        assert [(a.with_name, a.guest_id) for a in store.list()] == [("Ana", "")]
+    assert "Ana" in await staff.execute("list_appointments", {})
+    for name, call in _NO_ROLE.items():
+        await staff.execute(name, {**call, "date": "2026-07-02"} if "date" in call else call)
+    assert [name for name, _ in _Inner.asked[-3:]] == list(_NO_ROLE)
+
+
+async def test_the_wrapper_books_for_a_visitor_under_their_own_id():
+    wrapper, _Inner, store = await _wrapped()
+    ana = wrapper(_Inner(), identity_id="ana", role="GUEST")
+    await ana.execute("book_appointment", {"host_id": "dr_x", "date": "2026-07-01", "time": "09:00",
+                                           "with_name": "Ana", "guest_id": "bob"})
+    assert [a.guest_id for a in store.list()] == ["ana"]
 
 
 @pytest.mark.parametrize("path", _FILES, ids=lambda p: p.name)

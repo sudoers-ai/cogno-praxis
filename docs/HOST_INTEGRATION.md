@@ -399,9 +399,16 @@ A refusal is a failed tool result, and the model reads its sentence. The two tha
 missing are your wiring, not the contact's mistake: `examples/as_caller.py` is the smallest wrapper that
 fills the three fields and hides them from the model.
 
-The tools that take no role (`book_appointment`, `block_schedule`, `set_auto_confirm`,
-`set_schedule_settings` and the reads of the roster, the catalogue and the free hours) do not know who
-is calling. Which roles hold them is the host's to decide, before the model sees them.
+**The library obeys the `role` it is given.** Take `role` and `identity_id` from your own session, and
+strip any that arrive inside a model's tool-call arguments: a call in which the model wrote
+`role="ADMIN"` is answered as an administrator's.
+
+**Four tools that write take no role, and a host must gate them itself**: `block_schedule`,
+`set_schedule_settings`, `set_auto_confirm` and `book_appointment`. Whoever holds one runs it, on any
+professional's agenda. The example does not offer the first three to a visitor and refuses them by
+name, and in `book_appointment` it writes the visitor's own id as `guest_id`, whatever the model wrote.
+Staff book for a client, so there it writes no `guest_id`: add the client's, if your host knows it.
+The reads of the roster, the catalogue, the free hours and the settings take no role either.
 
 A persistent store of your own answers a blank id the same way: `cogno_praxis.authorship` has the two
 functions the library compares with, `caller_id` and `recorded_by`.
