@@ -175,6 +175,8 @@ BROKEN = {
                    [(L, "courses.example_course", "key_twice")]),
                   ({L: _league(documents={"questions": "Exam", "exams": "EXAM 2"})},
                    [(L, "documents", "key_twice")]),
+                  ({L: _league(documents={"questions": "EXAM 2", "exams": "Exam"})},
+                   [(L, "documents", "key_twice")]),
                   ({L: _league(documents={"questions": "Prová", "exams": "prova"})},
                    [(L, "documents", "key_twice")])],
     "key_unknown": [({L: _league(answers=SECRET)}, [(L, "answers", "key_unknown")]),
@@ -262,6 +264,14 @@ def test_a_folder_says_everything_at_once(tmp_path):
     assert _found(folder) == [
         ("extra.json", "", "file_unknown"), (L, "pack", "bad_type"), (L, "titles", "titles_not_seven"),
         (L, "lamps", "part_unknown"), (T, "example.greeting", "unknown_field"), (W, "day", "text_empty")]
+
+
+def test_only_what_a_second_language_leaves_out_is_a_gap(tmp_path):
+    folder = _write(tmp_path, {L: _league(languages=["en", "pt"]), "texts/pt.json": {},
+                               "phrases/pt.json": {"day": "{hour}", "unnamed": "", "month": SECRET}})
+    assert _found(folder) == [("phrases/pt.json", "day", "unknown_field"),
+                              ("phrases/pt.json", "unnamed", "text_empty"),
+                              ("phrases/pt.json", "month", "key_unknown")]
 
 
 def test_a_file_that_was_not_read_is_said_once(tmp_path):
