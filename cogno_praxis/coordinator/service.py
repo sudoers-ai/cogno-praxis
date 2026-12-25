@@ -450,7 +450,8 @@ def _drop_leading_title(tokens: "tuple[str, ...]") -> "tuple[str, ...]":
     return tokens[i:] if i < len(tokens) else tokens
 
 
-#: How much of a name somebody typed a refusal repeats. Longer than any name; shorter than a page.
+#: How much of a name somebody typed, or of a cell of the sheets, a refusal repeats. Longer than any
+#: name; shorter than a page.
 _SHOWN = 100
 
 
@@ -463,16 +464,17 @@ def _clean(text: str) -> str:
 
 
 def _shown(name: str) -> str:
-    """A name AS ASKED, for a refusal to repeat: :func:`_clean`, and at most :data:`_SHOWN` long. A
-    model reads the sentence, so what was typed does not get to fill it, or to add lines to it."""
+    """A name AS ASKED, or a cell as the sheets write it, for a refusal to repeat: :func:`_clean`, and
+    at most :data:`_SHOWN` long. A model reads the sentence, so what was typed does not get to fill it,
+    or to add lines to it."""
     text = _clean(name)
     return text if len(text) <= _SHOWN else text[:_SHOWN - 1].rstrip() + "…"
 
 
 def _in_answer(cell: str) -> str:
-    """``cell`` as the parentheses of an answer write it: :func:`_clean`, with no «;», which is what
+    """``cell`` as the parentheses of an answer write it: :func:`_shown`, with no «;», which is what
     stands between two cells there. «Ana; Otelo» is ONE cell, and split it would be two people."""
-    return _clean(cell).replace(";", ",")
+    return _shown(cell).replace(";", ",")
 
 
 def _spelled(name: str) -> str:
@@ -1324,7 +1326,7 @@ def _others_written_so(asked: _Asked, rows: "Iterable[ClassEntry]", people: "Seq
     cells = {e.professor for e in rows}
     mine = {word for name in (asked.name, *(g.canonical for g in people)) for word in _untitled(name).split()}
     parts = [part for cell in cells for name in _names_in(cell) if (part := set(name.split())) <= mine]
-    return [_clean(g.canonical) for g in groups
+    return [_shown(g.canonical) for g in groups
             if g not in people and _spelled(g.canonical) not in map(_spelled, cells)
             and any(part <= set(_untitled(g.canonical).split()) for part in parts)]
 
@@ -1337,7 +1339,7 @@ def _ask_if_hers(asked: _Asked, rows: "Iterable[ClassEntry]", *, nothing: str,
     ``others`` are the people of the sheets it may be as well (:func:`_others_written_so`), named so
     that whoever answers knows there is more than one."""
     cells = list(dict.fromkeys(_clean(e.professor) for e in rows))
-    written = " and ".join(f'"{cell}"' for cell in cells)
+    written = " and ".join(dict.fromkeys(f'"{_shown(cell)}"' for cell in cells))
     whom = (f"which of them it is: if it is {asked.shown}" if others else
             "whether it is the same person: if it is")
     return CoordinatorError(
@@ -1367,7 +1369,7 @@ def _ask_whose(asked: _Asked, near: "Sequence[ProfessorGroup]", *, what: str, no
                tab: "Sequence[tuple[str, dict[str, str]]]") -> "CoordinatorError":
     """The refusal of a write or a send whose name ``asked`` is nobody's whole name: it names who it
     could be, so the question can be asked, and says that nothing was done."""
-    names = ", ".join(_clean(g.canonical) for g in near)
+    names = ", ".join(_shown(g.canonical) for g in near)
     who = (f"More than one professor matches that name: {names}." if len(near) > 1 else
            f'"{asked.shown}" is not the whole name of a professor here. Did you mean {names}?')
     return CoordinatorError(f"{who} Nothing was {nothing}. ASK the user whose {what} it is, then "
@@ -1381,14 +1383,15 @@ def _ways_out(asked: _Asked, near: "Sequence[ProfessorGroup]",
     of them are one person is offered only where the tab does not give them two addresses."""
     name, target = _untitled(asked.name), asked.name
     same_name = [g for g in near if name in _whole_names(g)]
-    bearers = [_clean(g.canonical) for g in same_name]
-    exact = [_clean(g.canonical) for g in _written_so(target, near)]
-    out = (f' For the one written exactly "{exact[0]}", call with professor="{asked.shown} ({exact[0]})".'
+    bearers = [g.canonical for g in same_name]
+    exact = [g.canonical for g in _written_so(target, near)]
+    out = (f' For the one written exactly "{_shown(exact[0])}", call with '
+           f'professor="{asked.shown} ({_in_answer(exact[0])})".'
            if exact and len(near) > 1 else "")
     if (len(bearers) > 1 and all(_titles_agree(target, c) for c in bearers)
             and not _apart(same_name, tab)):
-        out += (f' If {" and ".join(bearers)} are one person, call with '
-                f'professor="{asked.shown} ({"; ".join(bearers)})".')
+        out += (f' If {" and ".join(map(_shown, bearers))} are one person, call with '
+                f'professor="{asked.shown} ({"; ".join(map(_in_answer, bearers))})".')
     return out
 
 
@@ -2721,14 +2724,14 @@ class CoordinatorService:
                 f'No professor matching "{target}" in the schedule or the faculty records — '
                 f"nothing to estimate under that name. Check the spelling or list the faculty.")
         if len(hits) > 1:
-            names = ", ".join(_clean(g.canonical) for g in hits)
+            names = ", ".join(_shown(g.canonical) for g in hits)
             raise CoordinatorError(
                 f'"{target}" matches {len(hits)} professors — {names}. Name one of '
                 f"them; an estimate that summed them would be one figure about two people."
                 f"{_ways_out(asked, hits, faculty)}")
         raise CoordinatorError(
             f'No professor matching "{target}" in the schedule or the faculty records — '
-            f"nothing to estimate under that name. Did you mean {_clean(hits[0].canonical)}? ASK the "
+            f"nothing to estimate under that name. Did you mean {_shown(hits[0].canonical)}? ASK the "
             f"user, and call again with that name only if they confirm it.")
 
     def estimate_professor_pay(self, *, professor: str = "", role: str = "",
@@ -3275,7 +3278,7 @@ class CoordinatorService:
         same, near = _by_whole_name(_Asked(name), groups, faculty)
         known: "dict[str, set[str]]" = {}       # a cell, however an answer writes it → the cell
         for cell in _spellings_of(name, same, near, groups, entries):
-            for written in (cell, _clean(cell), _in_answer(cell)):
+            for written in (cell, _clean(cell), _shown(cell), _in_answer(cell)):
                 known.setdefault(_spelled(written), set()).add(_spelled(cell))
         hers = {address.casefold(): address for box in _mailboxes(
             row for row in faculty if _untitled(row[0]) == _untitled(name)
@@ -3348,7 +3351,7 @@ class CoordinatorService:
                                       key=_norm))
             raise CoordinatorError(
                 f"{len(hits)} people in this institution's registry match "
-                f"{wanted[0].canonical} and their e-mail addresses differ ({labels}) — this "
+                f"{_shown(wanted[0].canonical)} and their e-mail addresses differ ({labels}) — this "
                 f"cannot choose between them. Record the address on the professors tab, which "
                 f"is read first, or correct the registry. Nothing was sent.")
         name = _untitled(target)
@@ -3626,7 +3629,7 @@ class CoordinatorService:
                     f"({allowed}).")
         skipped = [e for e in same_day if self._is_skip(e.subject)]
         if skipped and len(skipped) == len(same_day):
-            return (f"{new_date} is marked \"{skipped[0].subject}\" in this schedule — no class "
+            return (f"{new_date} is marked \"{_shown(skipped[0].subject)}\" in this schedule — no class "
                     f"can be moved onto it. A destination has to be an open slot ({allowed}).")
         return (f"{new_date} already has a class scheduled, so it is not an open slot. A class "
                 f"can only be moved onto a slot the sheet marks as open ({allowed}) — pick one "
@@ -3649,14 +3652,14 @@ class CoordinatorService:
             left = [e for e in left if e.sheet_key in keys]
         if discipline.strip():
             asked = _spelled(discipline)
-            left = [e for e in left if _spelled(e.subject) == asked] or [
+            left = [e for e in left if asked in (_spelled(e.subject), _spelled(_shown(e.subject)))] or [
                 e for e in left if self._is_status_note(_annotation(e.subject))
                 and _spelled(_discipline(e.subject)) == asked]
         if len(left) == 1:
             return left[0]
-        which = "; ".join(" — ".join(filter(None, (e.sheet_key, e.subject, self.entry_time(e))))
+        which = "; ".join(" — ".join(filter(None, (e.sheet_key, _shown(e.subject), self.entry_time(e))))
                           for e in classes)
-        alike = len(left) > 1 and len({(e.sheet_key, _spelled(e.subject)) for e in left}) == 1
+        alike = len(left) > 1 and len({(e.sheet_key, _spelled(_shown(e.subject))) for e in left}) == 1
         ask = ("Two of one class group and one discipline cannot be told apart from here: move that "
                "class on the schedule itself." if alike else
                "ASK the user which one to move, then call again with its turma and its discipline, "
@@ -3810,7 +3813,7 @@ class CoordinatorService:
                 f"'{class_date}' matches classes in more than one year ({years}) — ask for the "
                 f"year. Nothing was recorded.")
         if len(matches) > 1:
-            which = "; ".join(f"{e.sheet_key} — {e.subject}" for e in matches)
+            which = "; ".join(f"{e.sheet_key} — {_shown(e.subject)}" for e in matches)
             raise CoordinatorError(
                 f"{class_date} has more than one class for that professor ({which}) — ask which "
                 f"class group. Nothing was recorded, so the invitation is still open.")
@@ -3827,8 +3830,8 @@ class CoordinatorService:
                            ordinary=self.cfg.status_default_labels)
         if current is None:
             raise CoordinatorError(
-                f"The status of the class on {entry.date_str} already says "
-                f"'{self._cell(entry.cells, idx)}', which this assistant did not write and will "
+                f"The status of the class on {_shown(entry.date_str)} already says "
+                f"'{_shown(self._cell(entry.cells, idx))}', which this assistant did not write and will "
                 f"not overwrite. Nothing was recorded — report it as it stands.")
         if current == state:
             return entry, state, False

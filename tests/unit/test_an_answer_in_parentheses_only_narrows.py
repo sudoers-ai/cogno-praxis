@@ -305,3 +305,47 @@ def test_a_swap_moves_the_discipline_named_and_never_one_that_contains_it():
         day = sorted([*day, written], key=lambda _subject: r.random())
         typed = _one(r, [asked, asked.upper(), f" {asked} ", written])
         assert _act(_svc([her] * len(day), tab, day), "swap", her, discipline=typed) == {written}
+
+
+# ── a cell is repeated on one line and cut ───────────────────────────────────────────────────
+def _long(r, text: str) -> str:
+    """``text`` over and over, 3,000 letters of it: no word that ``text`` does not have."""
+    return _one(r, [" ", "  ", "\n"]).join([text] * (3000 // len(text)))
+
+
+def _longest_run(said: str, text: str) -> int:
+    return max((len(run[0]) for run in re.finditer(rf"(?:{re.escape(text)}\s*)+", said)), default=0)
+
+
+@pytest.mark.parametrize("door", _DOORS)
+def test_no_cell_enters_a_refusal_whole(door):
+    r = random.Random(9)
+    for _ in range(16):
+        her, him = _name(r, _HER), _name(r, _HIM)
+        tab, word = [(her, "her@example.com")], _one(r, ["Botânica", "Geodésia"])
+        # The timetable's cell, a name of the tab, and somebody else the cell could be.
+        for cells, faculty, asked, text in [
+                ([_long(r, her)], tab, her, her), ([f"{her} / {_long(r, him)}"], tab, her, him),
+                ([_long(r, her)], [(_long(r, her), "her@example.com")], her, her),
+                ([her.split()[0]], [*tab, (f"{her} {_long(r, him)}", "")], her, him)]:
+            said = _refused(_svc(cells, faculty), door, asked)
+            assert len(said) < 900 and said.isprintable() and _longest_run(said, text) <= 100, said
+            for call in _calls(said)[:1]:                     # and the call it proposes still works
+                assert _act(_svc(cells, faculty), door, call) == {"Tema aaa"}
+        if door in ("swap", "record"):                        # the subjects of the day
+            said = _refused(_svc([her, her], tab, [_long(r, word), "Redes"]), door, her)
+            assert len(said) < 400 and said.isprintable() and "Redes" in said
+        if door == "swap":
+            cut = re.search(r"Turma DE_01 — ([^;]*…)", said)[1]
+            svc = _svc([her, her], tab, [_long(r, word), "Redes"])
+            assert _act(svc, door, her, discipline=cut) == {svc.store._sheets[_SID, "Secretaria"][1][3]}
+
+
+def test_the_label_of_a_day_and_the_status_of_a_class_are_cut_too():
+    r = random.Random(10)
+    her = _name(r, _HER)
+    svc = _svc([her], [(her, "her@example.com")])
+    sheet = svc.store._sheets[_SID, "Secretaria"]
+    sheet[1][5], sheet[2][3] = _long(r, "visto"), "Feriado " + _long(r, "nacional")
+    assert len(_refused(svc, "record", her)) < 400
+    assert "is marked" in (said := _refused(svc, "swap", her)) and len(said) < 400
