@@ -455,3 +455,17 @@ def test_a_calendar_never_goes_to_an_address_other_than_the_one_confirmed():
         assert "2 e-mail addresses" in said and "which address is right" in said
         assert _calls(said) == [f"{her} ({one})"]
     assert sent == 48
+
+
+@pytest.mark.parametrize("door", ["pay", "swap", "record"])
+def test_an_address_alone_does_not_say_that_two_rows_are_one_person(door):
+    # An address says where a calendar goes. That two mailboxes are one person is said with the name.
+    r = random.Random(16)
+    for _ in range(12):
+        her = _name(r, _HER)
+        svc = _svc([her], [(her, "um@example.com"), (her, "dois@example.com")])
+        for told in ("um@example.com", "dois@example.com", "um@example.com; dois@example.com"):
+            said = _refused(svc, door, f"{her} ({told})")
+            assert "2 e-mail addresses" in said and "whether it is one person" in said
+            assert _act(svc, door, _calls(said)[0]) == {"Tema aaa"}
+        assert _act(svc, door, f"{her} ({her})") == {"Tema aaa"}

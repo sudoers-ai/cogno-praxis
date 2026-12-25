@@ -3605,10 +3605,11 @@ class CoordinatorService:
     def _one_mailbox(asked: _Asked, people: "Iterable[ProfessorGroup]",
                      faculty: "Sequence[tuple[str, dict[str, str]]]", *, nothing: str) -> None:
         """RAISES :func:`_ask_which_mailbox` where the professors tab holds two mailboxes under the name
-        of ``people`` and the caller has not said that it is one person."""
+        of ``people`` and the caller has not said, with the name, that it is one person. An address in
+        its place says where a calendar goes, and joins nobody."""
         names = frozenset(_spelled(d) for g in people for d in g.declared)
         boxes = _mailboxes(faculty, names)
-        if len(boxes) > 1 and not asked.addresses and not asked.said & names:
+        if len(boxes) > 1 and not asked.said & names:
             raise _ask_which_mailbox(asked, boxes, nothing=nothing)
 
     def _why_not_a_destination(self, src: ClassEntry, new_date: str) -> str:
