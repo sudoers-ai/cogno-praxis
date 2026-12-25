@@ -1285,6 +1285,31 @@ def _rows_of(people: "Iterable[ProfessorGroup]", asked: _Asked,
         and names & set(_names_in(e.professor)))]
 
 
+def _spellings_of(name: str, same: "Sequence[ProfessorGroup]", near: "Sequence[ProfessorGroup]",
+                  groups: "Sequence[ProfessorGroup]", entries: "list[ClassEntry]") -> "list[str]":
+    """Every spelling of the sheets a question about ``name`` could offer as hers, given what
+    :func:`_by_whole_name` said of it: the whole names of whoever bears it, and the cells
+    :func:`_rows_of` and :func:`_faint_rows` ask about. What a caller writes in parentheses beside the
+    name chooses among these (:meth:`CoordinatorService._read_name`) and brings in nothing else."""
+    bare = _Asked(name)
+    people = same or [g for g in near if _untitled(name) in _whole_names(g)
+                      and _titles_agree(name, g.canonical)]
+    hers, maybe = _rows_of(people, bare, entries)
+    if same or not near:                       # otherwise the question is whose name it is, not whose cell
+        maybe = [*maybe, *_faint_rows(people, bare, groups, entries)]
+    return [*(e.professor for e in (*hers, *maybe)),
+            *(v for g in people for v in (g.canonical, *g.declared))]
+
+
+def _ask_again(name: str, answer: str) -> "CoordinatorError":
+    """The refusal of an ``answer`` in parentheses that is no spelling of ``name`` on the sheets: in the
+    same words whether they hold it under somebody else or do not hold it at all."""
+    return CoordinatorError(
+        f'"{_shown(answer)}" is not another way the sheets write {_shown(name)}. Nothing was done. ASK '
+        f"the user which professor it is, then call again with that professor's full name and nothing "
+        f"in parentheses.")
+
+
 def _ask_if_hers(asked: _Asked, rows: "Iterable[ClassEntry]", *, nothing: str,
                  otherwise: str = "") -> "CoordinatorError":
     """The refusal of a write, a send or a figure whose only classes — or some of them — stand under
@@ -1334,7 +1359,7 @@ def _ways_out(asked: _Asked, near: "Sequence[ProfessorGroup]") -> str:
     exact = [_clean(g.canonical) for g in _written_so(target, near)]
     out = (f' For the one written exactly "{exact[0]}", call with professor="{asked.shown} ({exact[0]})".'
            if exact and len(near) > 1 else "")
-    if len(bearers) > 1:
+    if len(bearers) > 1 and all(_titles_agree(target, c) for c in bearers):
         out += (f' If {" and ".join(bearers)} are one person, call with '
                 f'professor="{asked.shown} ({"; ".join(bearers)})".')
     return out
@@ -3204,28 +3229,38 @@ class CoordinatorService:
         is it hers?» (:func:`_ask_if_hers`): the name in full, and in parentheses the spellings as the
         sheets write them. «Ana Souto Vendrim (Ana Souto Vendrim)» says that no other one is, also
         where the sheets write her «Me. Ana Souto Vendrim», and it stands for every whole name of hers.
-        An address says which mailbox is hers (:func:`_ask_which_mailbox`). Each has to be a name the
-        sheets carry, or an address the professors tab holds under that very name; anything else in
-        parentheses is part of the name asked, which then is nobody's whole name and is asked about."""
+        An address says which mailbox is hers (:func:`_ask_which_mailbox`).
+
+        **The parentheses only narrow.** Each spelling has to be one the question could have offered
+        for that very name (:func:`_spellings_of`), and each address one the professors tab holds under
+        it: «Ana Souto Vendrim (Otelo)» RAISES (:func:`_ask_again`) and never reaches Otelo's class,
+        whoever wrote it. What this cannot see is whether the user was asked: no argument of a door
+        carries the user's own words, so that is the application's to hold."""
         parts = _WITH_ANSWERS.fullmatch(professor)
         if parts is None:
             return _Asked(professor)
         name, inside = parts.groups()
         faculty, entries = self._faculty_rows(None), self.aggregate()
-        same, near = _by_whole_name(_Asked(name), self._professor_groups(entries, None), faculty)
+        groups = self._professor_groups(entries, None)
+        same, near = _by_whole_name(_Asked(name), groups, faculty)
         known: "dict[str, set[str]]" = {}       # a cell, however an answer writes it → the cell
-        for cell in (*(e.professor for e in entries), *(n for n, _ in faculty)):
+        for cell in _spellings_of(name, same, near, groups, entries):
             for written in (cell, _clean(cell), _in_answer(cell)):
                 known.setdefault(_spelled(written), set()).add(_spelled(cell))
         hers = {address.casefold(): address for box in _mailboxes(
-            row for row in faculty if _untitled(row[0]) == _untitled(name)) for address in box}
+            row for row in faculty if _untitled(row[0]) == _untitled(name)
+            and _titles_agree(row[0], name)) for address in box}
         # A cell is read WHOLE first: one that names two people is no answer about each of them.
         answers = [inside.strip()] if _spelled(inside) in known else [
             part.strip() for part in inside.split(";")]
         spellings = tuple(a for a in answers if a.casefold() not in hers)
         own = {a for a in spellings if _untitled(a) == _untitled(name) and _titles_agree(a, name)}
-        if _spelled(professor) in known or not all(a in own or _spelled(a) in known for a in spellings):
-            return _Asked(professor)
+        strange = [a for a in spellings if a not in own and _spelled(a) not in known]
+        if strange:
+            if _spelled(professor) in map(_spelled, (*(e.professor for e in entries),
+                                                     *(n for n, _rec in faculty))):
+                return _Asked(professor)                   # a cell with parentheses of its own
+            raise _ask_again(name, strange[0])
         said = {cell for a in spellings if a not in own for cell in known[_spelled(a)]}
         for a in own:
             said |= {_spelled(a), *(_spelled(v) for g in same or _written_so(a, near)
