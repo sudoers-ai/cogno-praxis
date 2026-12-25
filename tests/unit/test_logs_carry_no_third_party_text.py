@@ -186,18 +186,34 @@ def test_no_line_carries_a_traceback():
     assert [call for call in CALLS if call.traceback] == []
 
 
+#: The one command of the package answers whoever ran it. Every line it writes is here, and none has a
+#: value in it: a problem is a file, a key and a closed word.
+COMMAND = {
+    "cogno_praxis/league/check.py": [
+        "print(__doc__, file=sys.stderr)", "print('not_a_folder', file=sys.stderr)", "print(refused)",
+        "print(type(error).__name__, file=sys.stderr)", "print(f'gap: {gap}')"],
+}
+
+
 def test_the_package_has_no_other_way_to_write_a_line():
     """A ``print``, a ``warnings.warn``, a write to a standard stream or a hand-formatted
     traceback is a log line this reader would never see."""
     found = []
+    written: "dict[str, list[str]]" = {}
     for path in sorted(PACKAGE.rglob("*.py")):
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
             if isinstance(node, ast.Call):
                 called = ast.unparse(node.func)
                 if called in ("print", "warnings.warn", "warn", "pprint", "pprint.pprint") \
                         or called.startswith(("sys.stdout", "sys.stderr", "traceback.")):
-                    found.append(f"{path.name}:{node.lineno} {called}")
+                    place = path.relative_to(PACKAGE.parent).as_posix()
+                    if place in COMMAND:
+                        written.setdefault(place, []).append(ast.unparse(node))
+                    else:
+                        found.append(f"{path.name}:{node.lineno} {called}")
     assert found == []
+    assert {place: sorted(calls) for place, calls in written.items()} == {
+        place: sorted(calls) for place, calls in COMMAND.items()}
 
 
 def test_the_tab_of_an_unreadable_sheet_is_one_of_four_words():
