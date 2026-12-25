@@ -144,10 +144,58 @@ def test_a_cell_that_is_only_a_title_is_nobody(door, what, nothing):
     assert "No class found" in said or "No upcoming classes were found" in said
 
 
-def test_another_middle_name_has_no_classes_to_send():
-    # The timetable's short spelling is read as the declared colleague's, not as this name's.
-    svc = _svc(["Ana Vendrim"], tab=[("Ana Souto Vendrim", "ana@example.com")])
-    assert _refused(_send, svc, "Ana Edel Vendrim").startswith("No upcoming classes were found")
+# ── «no class found» is said only where nothing on the date could be hers ────────────────────
+@_DOORS
+@pytest.mark.parametrize("cell, tab", [
+    ("Ana Vendrim", [("Ana Souto Vendrim", "ana@example.com")]),       # joined to another middle name
+    ("Ana", []), ("Vendrim", []),                                      # one word, nobody's whole name
+    ("Otelo / Ana Vendrim", []), ("Prof. Ana e Otelo Brisalvo", []),   # two professors in one cell
+])
+def test_a_cell_that_may_be_hers_is_a_question_and_not_an_empty_day(door, what, nothing, cell, tab):
+    asked = "Ana Edel Vendrim"
+    svc = _svc([cell, _MARIANA], tab=tab)
+    said = _refused(door, svc, asked)
+    assert said.startswith(f'The schedule writes "{cell}", which may be {asked} or somebody else. '
+                           f"Nothing was {nothing}. ASK the user")
+    assert f'professor="{asked} ({cell})"' in said
+    if door is not _send:                                    # nobody has an address for her
+        assert door(svc, f"{asked} ({cell})")[0].subject == "Disciplina 0"
+
+
+@_DOORS
+@pytest.mark.parametrize("day", [
+    [f"{_ANA} / Otelo"], [f"Otelo e {_ANA}"], [f"Prof. {_ANA}, Dr. Otelo"], [f"Dra. {_ANA}"]])
+def test_her_whole_name_beside_another_or_under_another_title_is_asked_about(
+        door, what, nothing, day):
+    # With the title on one side only it is her name; «Prof.» on file and «Dra.» on the day are not.
+    svc = _svc(day, tab=[(f"Prof. {_ANA}", "ana@example.com"), _TAB[1]])
+    asked = f"Prof. {_ANA}"
+    assert f'The schedule writes "{day[0]}", which may be {asked}' in _refused(door, svc, asked)
+    done = door(svc, f"{asked} ({day[0]})")
+    assert done[1] == "ana@example.com" if door is _send else done
+
+
+@pytest.mark.parametrize("door", [_swap, _record, _send])
+@pytest.mark.parametrize("cell", [
+    "Ana Souto Vendrim", _MARIANA, "Ana Quostral", "Professora", "Otelo e Brisa"])
+def test_a_day_of_somebody_else_is_still_an_empty_one(door, cell):
+    # The control: a longer name, another person, another family name, a bare title.
+    said = _refused(door, _svc([cell], tab=[*_TAB, ("Ana Quostral", "")]), _ANA)
+    assert "No class found" in said or "No upcoming classes were found" in said
+
+
+@pytest.mark.parametrize("door", [_swap, _record])
+def test_a_shorter_name_the_tab_declares_is_somebody_else(door):
+    svc = _svc([_ANA], tab=[(_ANA, "ana@example.com"), ("Ana Souto Vendrim", "souto@example.com")])
+    assert "No class found" in _refused(door, svc, "Ana Souto Vendrim")
+
+
+def test_the_class_group_named_narrows_the_question_too():
+    svc = _svc(["Ana"], tab=[])
+    with pytest.raises(CoordinatorError, match="matches no class group"):
+        svc.record_class_response(professor=_ANA, class_date=_DAY, answer="ACCEPTED", turma="ZZ_9",
+                                  **_SUP)
+    assert 'The schedule writes "Ana"' in _refused(_record, svc, _ANA)
 
 
 # ── the whole name acts, on her and on nobody else ───────────────────────────────────────────

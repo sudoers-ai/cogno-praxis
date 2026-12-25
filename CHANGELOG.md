@@ -293,6 +293,9 @@ closed word. `docs/LEAGUE.md` describes them, and its examples and the README's 
     question gives the call that settles it;
   - with two classes of that professor on the date, `confirm_swap` moved the first on the sheet; it lists
     them and asks. `turma` and `discipline`, new and optional on the tool and on the service, say which;
+  - «No class found» is not said about a day whose class may be that professor's: a cell with fewer
+    words of the name, with another title, or with two professors («Ana Vendrim / Otelo Brisalvo»)
+    is asked about, as a class written short is;
   - `record_class_response` from the coordination with no `professor` asks whose class it is.
   `tests/unit/test_a_write_or_a_send_needs_a_whole_name.py`.
 - **`coordinator/service.py`: one's own pay is read by one rule for every role.** A coordinator

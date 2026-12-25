@@ -323,6 +323,14 @@ def test_two_addresses_under_one_name_are_no_figure_until_the_caller_says_it_is_
     assert _pay(svc, f"{_BELMIRA} ({_BELMIRA})") == (_BELMIRA, 1)
 
 
+@pytest.mark.parametrize("cell", [f"{_BELMIRA} / Otelo Brisalvo", f"Dra. {_BELMIRA}", "Belmira"])
+def test_a_figure_of_no_classes_is_asked_about_where_a_cell_may_be_hers(cell):
+    asked = f"Prof. {_BELMIRA}"
+    svc = _svc([cell], [(asked, ""), ("Belmira Quostral", "")])
+    assert _refusal(svc, asked).startswith(f'The schedule writes "{cell}", which may be {asked}')
+    assert _pay(svc, f"{asked} ({cell})") == (asked, 1)
+
+
 def test_a_question_about_a_short_cell_is_about_the_period_asked():
     svc = _svc([_BELMIRA], [("Belmira Souto Toledano", "")])
     whole = "Belmira Souto Toledano"

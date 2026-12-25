@@ -1173,8 +1173,9 @@ def _by_whole_name(asked: _Asked, groups: "Iterable[ProfessorGroup]",
         return [], near
     whole = [g for g in everybody if name in _whole_names(g)]
     told = [g for g in whole if asked.said & set(map(_spelled, (g.canonical, *g.declared)))]
-    if told:
-        return told, near
+    if told:                                   # …and whoever is written exactly as the name asked
+        return [g for g in whole if _spelled(g.canonical) == _spelled(target) and g not in told
+                ] + told, near
     others = [g for g in everybody if g not in whole]
     if " " not in name and any(name in key.split() for g in others for key in g.keys):
         return [], near
@@ -1203,6 +1204,33 @@ def _under_the_title(target: str, whole: "Sequence[ProfessorGroup]") -> "list[Pr
     return fits if len(fits) == 1 else []
 
 
+#: What stands between two professors in one cell: «Ana Vendrim / Otelo Brisalvo», «Ana e Otelo».
+_BETWEEN_NAMES = re.compile(r"\s*[/&+,;]\s*|\s+(?:e|and|com|with)\s+")
+
+
+def _names_in(cell: str) -> "list[str]":
+    """The names one professor cell holds, folded and with no title: one, or several. A title alone
+    is nobody's."""
+    return [_untitled(part) for part in _BETWEEN_NAMES.split(_norm(cell))
+            if part.strip() and not _title_alone(_name_tokens(part))]
+
+
+def _faint_rows(people: "Sequence[ProfessorGroup]", asked: _Asked,
+                everybody: "Iterable[ProfessorGroup]", rows: "list[ClassEntry]"
+                ) -> "list[ClassEntry]":
+    """The ``rows`` that may be this person's though nothing joins them, for a door that found none of
+    theirs: «no class found» would be a false sentence about «Ana Souto Vendrim» on a day the sheet
+    gives to «Ana», to «Prof. Ana Souto Vendrim» asked as «Dra.», or to «Ana Vendrim / Otelo Brisalvo».
+    Every word of one name in the cell has to be hers. A cell that is the whole name of somebody else
+    the professors tab declares is theirs, and is left out."""
+    if asked.said:
+        return []
+    mine = set(_untitled(asked.name).split())
+    others = {name for g in everybody if g.declared and g not in people for name in _whole_names(g)}
+    return [e for e in rows if _untitled(e.professor) not in others and any(
+        set(name.split()) <= mine for name in _names_in(e.professor))]
+
+
 def _rows_of(people: "Iterable[ProfessorGroup]", asked: _Asked,
              entries: "list[ClassEntry]") -> "tuple[list[ClassEntry], list[ClassEntry]]":
     """``(the rows that are theirs, the rows that only might be)``.
@@ -1211,11 +1239,15 @@ def _rows_of(people: "Iterable[ProfessorGroup]", asked: _Asked,
     caller said is theirs (:attr:`_Asked.spellings`). A cell with a shorter spelling — «Ana», «Ana Vendrim» for a declared
     «Ana Souto Vendrim» — may be a colleague nobody declared, however well it fits: it is asked
     about (:func:`_ask_if_hers`), never taken. A caller who said which spellings are theirs
-    has answered, and nothing else is asked."""
+    has answered, and nothing else is asked. A cell with several names is not theirs alone: it is
+    asked about too when one of them is a whole name of theirs."""
+    names = {name for g in people for name in _whole_names(g)}
     whole = {key for g in people for key in g.keys if _untitled(key) in _whole_names(g)}
     short = {key for g in people for key in g.keys} - whole if not asked.said else set()
     hers = [e for e in entries if _norm(e.professor) in whole or _spelled(e.professor) in asked.said]
-    return hers, [e for e in entries if _norm(e.professor) in short]
+    return hers, [e for e in entries if _norm(e.professor) in short or (
+        not asked.said and _norm(e.professor) not in whole and len(_names_in(e.professor)) > 1
+        and names & set(_names_in(e.professor)))]
 
 
 def _ask_if_hers(asked: _Asked, rows: "Iterable[ClassEntry]", *, nothing: str,
@@ -2725,6 +2757,12 @@ class CoordinatorService:
         rows, _maybe = _rows_of([group], asked, everything)
         _hers, short = _rows_of([group], _Asked(asked.name), everything)
         summed, unsettled = paid_in_period(rows, report), paid_in_period(short)
+        if not rows and not short:
+            # ``group`` may be several of these, merged: they are known by the names they hold.
+            groups = self._professor_groups(everything, None)
+            short = _faint_rows([g for g in groups if set(g.keys) <= set(group.keys)], asked, groups,
+                                everything)
+            unsettled = paid_in_period(short)
         left = tuple(v for k, v in unsettled.items() if k not in asked.said)
         if left and not asked.said:
             raise _ask_if_hers(asked, short, nothing="estimated", otherwise=(
@@ -3255,13 +3293,17 @@ class CoordinatorService:
         near: "list[ProfessorGroup]" = []
         maybe: "list[ClassEntry]" = []
         if oversight:
-            same, near = _by_whole_name(asked, self._professor_groups(everything, None),
-                                        self._faculty_rows(None))
+            groups = self._professor_groups(everything, None)
+            same, near = _by_whole_name(asked, groups, self._faculty_rows(None))
             if same or not near:
                 rows, maybe = _rows_of(same, asked, everything)
                 maybe = self._filter_schedule(maybe, month=month, turma=turma, apply_horizon=False)
         entries = self._filter_schedule(rows, month=month, turma=turma, apply_horizon=False,
                                         report=report)
+        if oversight and not entries and (same or not near):
+            maybe = maybe or self._filter_schedule(
+                _faint_rows(same, asked, groups, everything), month=month, turma=turma,
+                apply_horizon=False)
         if maybe and not entries:
             raise _ask_if_hers(asked, maybe, nothing="sent",
                                otherwise="there is no class of theirs to send")
@@ -3288,7 +3330,7 @@ class CoordinatorService:
                 f"There is no e-mail address on file for {target}, so there is nowhere to send "
                 f"the calendar. This is a missing address, not a failure — ask them to have it "
                 f"recorded. Nothing was sent.")
-        if oversight and not same:
+        if near and not same:
             raise _ask_whose(target, near, what="calendar", nothing="sent")
         if maybe:
             raise _ask_if_hers(asked, maybe, nothing="sent")
@@ -3391,12 +3433,11 @@ class CoordinatorService:
 
     # ── the spreadsheet write ────────────────────────────────────────────────────────
     def _rows_to_write(self, entries: list[ClassEntry], *, professor: str, role: str,
-                       identity_label: str, day: str) -> list[ClassEntry]:
+                       identity_label: str) -> "tuple[list[ClassEntry], list[ClassEntry], _Asked]":
         """The rows a WRITE may choose from: the caller's own, or — for an oversight role — those
-        of the ONE person ``professor`` names in full (:func:`_by_whole_name`).
-
-        Where that person has no row on ``day`` and a spelling that may be theirs has one, it RAISES
-        asking whose it is (:func:`_ask_if_hers`) instead of taking it.
+        of the ONE person ``professor`` names in full (:func:`_by_whole_name`). Then the rows that only
+        might be that person's, which are asked about where the first hold no class of the date
+        (:meth:`_none_on`), and the name as it was read.
 
         :meth:`_visible` scopes a READ, where a part of a name lists every row it fits, each with
         its name. A write takes one row of the date, so there it raises naming who the part
@@ -3407,18 +3448,26 @@ class CoordinatorService:
         if err:
             raise CoordinatorAccessError(err)
         if role.upper() not in _OVERSIGHT_ROLES or not professor.strip():
-            return rows
+            return rows, [], _Asked(professor)
         asked, faculty = self._read_name(professor.strip()), self._faculty_rows(None)
-        same, near = _by_whole_name(asked, self._professor_groups(entries, None), faculty)
+        groups = self._professor_groups(entries, None)
+        same, near = _by_whole_name(asked, groups, faculty)
         if near and not same:
             raise _ask_whose(asked.name, near, what="class", nothing="changed")
         self._one_mailbox(asked, same, faculty, nothing="changed")
         hers, maybe = _rows_of(same, asked, entries)
-        maybe = [e for e in maybe if _date_matches(e.when, e.date_str, day)]
-        if maybe and not any(_date_matches(e.when, e.date_str, day) for e in hers):
-            raise _ask_if_hers(asked, maybe, nothing="changed",
-                               otherwise=f"{asked.name} has no class on {day}")
-        return hers
+        return hers, [*maybe, *(e for e in _faint_rows(same, asked, groups, entries)
+                                if e not in maybe)], asked
+
+    @staticmethod
+    def _none_on(day: str, maybe: "list[ClassEntry]", asked: _Asked, sentence: str
+                 ) -> "CoordinatorError":
+        """The refusal of a write that found no class of that professor on ``day``: the question whose
+        the class of ``maybe`` is, where one may be theirs, and otherwise ``sentence``."""
+        there = [e for e in maybe if _date_matches(e.when, e.date_str, day)]
+        return (_ask_if_hers(asked, there, nothing="changed",
+                             otherwise=f"{asked.name} has no class on {day}") if there
+                else CoordinatorError(sentence))
 
     @staticmethod
     def _one_mailbox(asked: _Asked, people: "Iterable[ProfessorGroup]",
@@ -3509,8 +3558,8 @@ class CoordinatorService:
             raise CoordinatorError(
                 f"Cannot swap right now: {len(report.errors)} spreadsheet(s) could not be read "
                 f"({unread}) — the schedule is only partly loaded. Try again shortly.")
-        vis = self._rows_to_write(entries, professor=professor, role=role,
-                                  identity_label=identity_label, day=original_date)
+        vis, maybe, asked = self._rows_to_write(entries, professor=professor, role=role,
+                                                identity_label=identity_label)
         # An EMPTY professor is the caller's own class — for a caller pinned to their own name.
         # For the coordination (the same predicate `_visible` reads) it is the whole master
         # schedule, and the only class of that date is somebody's, whoever teaches it. So the
@@ -3522,7 +3571,8 @@ class CoordinatorService:
                 f"ASK the user whose class it is, then call again with professor set.")
         src_matches = [e for e in vis if _date_matches(e.when, e.date_str, original_date)]
         if not src_matches:
-            raise CoordinatorError(f"No class found for that professor on {original_date}.")
+            raise self._none_on(original_date, maybe, asked,
+                                f"No class found for that professor on {original_date}.")
         if _ambiguous_year(src_matches, original_date):
             raise CoordinatorError(
                 f"'{original_date}' matches classes in more than one year — please include the "
@@ -3605,8 +3655,8 @@ class CoordinatorService:
             raise CoordinatorError(
                 f"Cannot record an answer right now: {len(read.errors)} spreadsheet(s) could "
                 f"not be read ({unread}) — the schedule is only partly loaded. Try again shortly.")
-        vis = self._rows_to_write(entries, professor=professor, role=role,
-                                  identity_label=identity_label, day=class_date)
+        vis, maybe, asked = self._rows_to_write(entries, professor=professor, role=role,
+                                                identity_label=identity_label)
         if role.upper() in _OVERSIGHT_ROLES and not professor.strip():
             # The coordination sees every class, so the only one on that date is SOMEBODY'S, not
             # the caller's: the same question ``confirm_swap`` asks.
@@ -3622,10 +3672,11 @@ class CoordinatorService:
                     f"'{turma}' matches no class group here (configured: {known}). Nothing was "
                     f"recorded.")
             wanted = set(keys)
-            vis = [e for e in vis if e.sheet_key in wanted]
+            vis, maybe = ([e for e in some if e.sheet_key in wanted] for some in (vis, maybe))
         matches = [e for e in vis if _date_matches(e.when, e.date_str, class_date)]
         if not matches:
-            raise CoordinatorError(
+            raise self._none_on(
+                class_date, maybe, asked,
                 f"No class found for that professor on {class_date}, so there is no invitation "
                 f"to answer. Nothing was recorded.")
         if _ambiguous_year(matches, class_date):

@@ -363,6 +363,10 @@ it. They now ask `_by_whole_name`:
   (`_said_spellings`). A swap and an answer ask only when that person has no class on the date under
   her whole name. The cost is one question where a timetable writes names short; writing the name in
   full on the timetable, or the short one on the professors tab beside the same address, ends it.
+- **An empty day is said only where nothing on it could be hers** (`_faint_rows`). A cell with fewer
+  words of the name, with another title, or with several professors («Ana Vendrim / Otelo Brisalvo»)
+  is asked about in the same words, unless the professors tab declares it as somebody else's name. A
+  cell with her whole name beside another is asked about even when she has other classes.
 - **Two mailboxes under one name may be two people** (`_mailboxes`, `_ask_which_mailbox`): two rows of
   the professors tab with no address in common. The calendar used to go to the first. The door shows
   both to the coordination, which reads that column anyway, and takes the answer beside the name:
