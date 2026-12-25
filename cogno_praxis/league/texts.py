@@ -68,7 +68,7 @@ LOOSE_BRACE = "loose_brace"
 GROUP_INVITE = "group_invite"
 #: A wording in a language no text is read in.
 UNKNOWN_LANGUAGE = "unknown_language"
-#: A company's own wording of a room text that carries the opening code of one person.
+#: A room text that carries the opening code of one person: no room would ever get it.
 PERSONAL_CODE = "personal_code"
 
 #: What :data:`~cogno_praxis.league.ports.Events` hears when a company's own wording is not used. Its
@@ -184,7 +184,10 @@ def has_group_invite(text: str) -> bool:
 
 def text_defect(spec: TextSpec, text: str) -> "Optional[str]":
     """Why ``text`` cannot be the wording of ``spec``, as a closed code, or ``None`` when it can. It is the
-    check of a package and of whatever page saves a company's own wording."""
+    check of a package and of whatever page saves a company's own wording.
+
+    For a room it refuses what :func:`room_text` would refuse whatever the fields say, so that a wording
+    nobody can be sent stops the start and not each send."""
     if not isinstance(text, str):
         return BAD_TYPE
     if not text.strip():
@@ -199,8 +202,14 @@ def text_defect(spec: TextSpec, text: str) -> "Optional[str]":
         return LOOSE_BRACE
     if not asked <= set(spec.fields):
         return UNKNOWN_FIELD
-    if spec.audience == "room" and has_group_invite(text):
-        return GROUP_INVITE
+    if spec.audience == "room":
+        if len(text) > MAX_ROOM_TEXT:
+            return TEXT_TOO_LONG
+        if has_group_invite(text):
+            return GROUP_INVITE
+        # A field cuts a code in two: whether its value would complete one is only known when it is sent.
+        if _has_personal_code(fill(text, dict.fromkeys(spec.fields, "!"))):
+            return PERSONAL_CODE
     return None
 
 

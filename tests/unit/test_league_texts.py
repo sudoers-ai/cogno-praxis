@@ -62,6 +62,11 @@ def _build(specs=SPECS, wording=None, *, languages=("en",), words=None):
                  languages=languages)
 
 
+def _scrambled(code: str) -> str:
+    """The code with one character of its end changed: it is all there and does not check."""
+    return code[:-1] + ("2" if code[-1] != "2" else "3")
+
+
 # ── a declaration ────────────────────────────────────────────────────────────────────────────────────
 
 @pytest.mark.parametrize("arguments", [
@@ -140,6 +145,30 @@ def test_an_invitation_to_a_group(text, invite):
     if isinstance(text, str):
         assert (T.text_defect(HALL, text) == "group_invite") is invite
         assert T.text_defect(NOTE, text) is None    # one person may be invited
+
+
+@pytest.mark.parametrize("text, defect", [
+    (ONE_PERSON, "personal_code"), (f"{{name}} {ONE_PERSON.lower()}, {{code}}", "personal_code"),
+    (f"{{name}}{ONE_PERSON}{{code}}", "personal_code"), (f"{{{{{ONE_PERSON}}}}}", "personal_code"),
+    (_scrambled(ONE_PERSON), "personal_code"), (f"{ONE_PERSON} t.me/+a", "group_invite"),
+    (WHOLE_CLASS, None), ("{code}", None), ("OS-{code}", None), (f"{ONE_PERSON[:12]}{{code}}", None),
+    ("OS-{name}{code}", None), ("a" * T.MAX_ROOM_TEXT, None), ("a" * (T.MAX_ROOM_TEXT + 1), "text_too_long"),
+], ids=["code", "in_a_sentence", "between_fields", "in_braces", "mistyped", "and_an_invitation", "class", "field",
+        "field_after_the_prefix", "cut_by_a_field", "two_fields", "longest", "too_long"])
+def test_a_room_wording_that_no_room_would_get_is_refused_at_the_start(text, defect):
+    assert T.text_defect(HALL, text) == defect
+    built = [("texts/en.json", "lamp.hall", defect)] if defect else []
+    wording = {"en": {**marker_wording(SPECS)["en"], "lamp.hall": text}}
+    assert [(p.file, p.key, p.reason) for p in T.wording_problems(SPECS, wording, languages=["en"])] == built
+    if defect:      # and it is the truth: nothing the fields could say would let it through
+        for value in ("", "x", " ", WHOLE_CLASS):
+            with pytest.raises(RoomTextRefused):
+                room_text(T.fill(text, {"name": value, "code": value}))
+
+
+def test_one_person_may_be_given_their_own_code():
+    for spec in (NOTE, CREW, READER):
+        assert T.text_defect(spec, ONE_PERSON) is None
 
 
 # ── the package ──────────────────────────────────────────────────────────────────────────────────────
@@ -356,11 +385,6 @@ async def test_a_store_that_fails_is_not_a_wording_that_is_missing():
 
 
 # ── what a room may read ─────────────────────────────────────────────────────────────────────────────
-
-def _scrambled(code: str) -> str:
-    """The code with one character of its end changed: it is all there and does not check."""
-    return code[:-1] + ("2" if code[-1] != "2" else "3")
-
 
 @pytest.mark.parametrize("text", [
     ONE_PERSON, f"a\n{ONE_PERSON}\nb", ONE_PERSON.lower(), f"x{ONE_PERSON}",

@@ -6,6 +6,7 @@ from __future__ import annotations
 import ast
 import copy
 import dataclasses
+import datetime as dt
 import json
 import os
 import subprocess
@@ -17,6 +18,7 @@ import pytest
 
 from cogno_praxis.league import check
 from cogno_praxis.league import pack as P
+from cogno_praxis.league.keys import LEVELS, make_opening_code
 from cogno_praxis.league.pack import Course, PackRefused, Problem, load_pack
 from cogno_praxis.league.texts import SHARED_TEXTS, Texts, TextSpec
 
@@ -108,6 +110,9 @@ TEXTS = FILES[T]
 PHRASES = FILES[W]
 OWN = FILES[L]["own_texts"]
 COURSE = FILES[L]["courses"][0]
+ONE_PERSON = make_opening_code(
+    email=None, hero=612_345_678, discipline_id="lamps", level=LEVELS[1], opened_on=dt.date(2031, 3, 9),
+    due_on=dt.date(2031, 3, 19), hours=2, minutes=30, hint_pct=20, number=417)
 
 BROKEN = {
     "file_missing": [({L: None}, [(L, "", "file_missing")]),
@@ -225,6 +230,9 @@ BROKEN = {
                       [(T, "example.greeting", "group_invite")]),
                      ({L: _league(titles=[*"abcdef", "https://chat.whatsapp.com/a"])},
                       [(L, "titles", "group_invite")])],
+    "personal_code": [({L: _league(own_texts={**OWN, "example.greeting": {"audience": "room"}}),
+                        T: {**TEXTS, "example.greeting": f"@@VALUE@@ {ONE_PERSON}"}},
+                       [(T, "example.greeting", "personal_code")])],
     "unknown_language": [({L: _league(own_texts={**OWN, "example.greeting": {
         "audience": "private", "fields": ["name"], "language": "pt"}})},
         [(T, "example.greeting", "unknown_language"), (L, "example.greeting", "unknown_language")])],
@@ -233,7 +241,7 @@ CASES = [(files, found) for cases in BROKEN.values() for files, found in cases]
 
 
 def test_every_reason_has_a_folder():
-    assert set(BROKEN) == set(P.REASONS) and len(P.REASONS) == 16
+    assert set(BROKEN) == set(P.REASONS) and len(P.REASONS) == 17
     assert all(reason in [r for _, _, r in found] for reason, cases in BROKEN.items() for _, found in cases)
 
 

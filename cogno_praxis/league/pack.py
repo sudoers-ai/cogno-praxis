@@ -47,6 +47,7 @@ from cogno_praxis.league.texts import (
     KEY_TWICE,
     KEY_UNKNOWN,
     LOOSE_BRACE,
+    PERSONAL_CODE,
     TEXT_EMPTY,
     TEXT_TOO_LONG,
     UNKNOWN_FIELD,
@@ -79,7 +80,7 @@ TITLES_NOT_SEVEN = "titles_not_seven"
 REASONS = (
     FILE_MISSING, FILE_UNKNOWN, FILE_TOO_BIG, BAD_JSON, BAD_TYPE, KEY_TWICE, KEY_UNKNOWN, KEY_MISSING,
     PART_UNKNOWN, TITLES_NOT_SEVEN, TEXT_EMPTY, TEXT_TOO_LONG, UNKNOWN_FIELD, LOOSE_BRACE,
-    GROUP_INVITE, UNKNOWN_LANGUAGE)
+    GROUP_INVITE, PERSONAL_CODE, UNKNOWN_LANGUAGE)
 
 #: The modules of the engine that speak, by their path in this package. One that this version does not have
 #: yet is :data:`PART_UNKNOWN`.
