@@ -46,7 +46,10 @@ dump has to write it itself, in its own file, where a reviewer can see it.
 * **It does not split, truncate or count characters.** Message limits are the sender's.
 * **It is not for a machine-readable answer.** ``companies.company_search`` returns a ``repr``
   the host parses with ``ast.literal_eval``; a tool whose output is PARSED must not come
-  through here.
+  through here. The ONE exception is ``list_appointments``, which
+  ``cogno_praxis.scheduler.appointment_registry`` reads back, and it holds because of two things
+  that live outside this module: every free text of a row goes through ``listing_cell`` before it
+  is rendered, and a round-trip test prints through the real tool and compares with the store.
 
 ## Why the channel is a PARAMETER nobody can pass yet, and what that costs
 

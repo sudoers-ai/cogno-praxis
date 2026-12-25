@@ -1,9 +1,21 @@
 # Changelog
 
-## Unreleased — the voice prompts carry no emoji clause; `league`: public names, course tokens and the entry block
+## Unreleased — the voice prompts carry no emoji clause; `league`: public names, course tokens and the entry block; `scheduler`: the reader of the appointment listing
 
 ### Added
 
+- **`appointments_from_reads(executions)`** (`cogno_praxis/scheduler/appointment_registry.py`,
+  exported at `scheduler` package level): parses the `list_appointments` results of a turn into
+  `{appointment_id: {who, host, date, time}}`, so a held reschedule or cancellation is confirmed by
+  naming the appointment that was read. The round-trip twin prints through the real tool and reads
+  back, in every channel and both header languages.
+- **`listing_cell(value)`** (same module): a name, a professional or a block's note as one cell of
+  that listing. The separator and a line break become a space, a bracketed status takes parentheses
+  and a parenthesised ISO date loses them; any other text is printed with the bytes it had before.
+- **`professional_name`**, **`host_id_for_name`** and **`same_person`** (same module): whether two
+  names already written down are the same one, over the host's directory of professionals, both read
+  as `listing_cell` prints them. The whole name decides; a shared first name never does, and two
+  professionals with one name resolve to neither.
 - **`public_name(name) -> str`** and **`name_from_phrase(text) -> str`**
   (`cogno_praxis/league/names.py`, with `MAX_PUBLIC_NAME`, 40): the form a newcomer's name must
   have to be repeated in a public room, and the name inside the sign-up page's one fixed sentence.

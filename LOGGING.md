@@ -144,6 +144,7 @@ the narrator and the three commercial personas (SDR, SELLER, AFTERSALES) log not
 - `cogno_praxis.narrator`
 - `cogno_praxis.render`
 - `cogno_praxis.scheduler`
+- `cogno_praxis.scheduler.appointment_registry`
 - `cogno_praxis.scheduler.durability`
 - `cogno_praxis.scheduler.grounding`
 - `cogno_praxis.scheduler.names`
