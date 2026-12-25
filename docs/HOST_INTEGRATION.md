@@ -468,11 +468,13 @@ those codes, are imported by path and described, with what the host supplies to 
 - **Storage**: `cogno_praxis.league.tokens.TokenStore`. The event key is unique per company, `issue` returns
   the row that is already there, and the number is unique per company. `issue`, the limit of extras and
   `take_question_place` are decided under one lock, or two calls at once pass both. Run `validate_token`
-  before writing and `check_reissue` on what was there.
+  before writing and `check_reissue` on what was there. `by_number` finds a row by a number anybody may have
+  seen: compare the code that was brought with `opening_code_of(row)`, all of it, before you honour it.
 - **A code is a credential.** The modules return it and never send it. A code with a hero is for that member's
   private chat only; `room_text` refuses one in a room. Do not log a code or its number.
-- **The path**: `course_path` reads the `path` block, `PathWords` the words your members use. Pass `next_step`
-  the member's hero: a contact may have had another.
+- **The path**: `course_path` reads the `path` block, `PathWords` the words your members use. Give it `scope`
+  and `events` where you load the configuration: `path_reserved` says that a reserved word among the courses
+  switched the path off. Pass `next_step` the member's hero: a contact may have had another.
 - **The deadline**: `term_config` takes your numbers. Catch `TermUnreadable` where one member is read among
   many, report it and go on to the next. Give no code while `is_out(term)` is true.
 - **Opening for a class**: `open_class`. After `OpeningPartial` run it again; the levels already open come back
@@ -501,10 +503,32 @@ the message did not arrive: a lost answer is `UNSURE`, and nothing is sent after
 Call `send_gallery_item` once at a time for a group, after what the room was waiting for has been delivered. It
 takes the configuration and the limits of ONE company and sends to the group it is handed. Read the `GallerySend`
 it returns: `reason` says why nothing went, and `booked=False` that a send will count towards no limit.
+Leave `failed_counts` as it is, on. Turned off, a send that did not arrive counts for nothing, so a channel that
+is down is tried at every call, with no limit.
 
 `league.animation.convert_gif` takes a processor for a while: run it off the event loop. It needs
 `pip install "cogno-praxis[images]"`. Keep the files in a folder of the company, by the names `shas()` gives, and ask
 `is_sha256` before a name reaches a path. The library opens no address of an item: if you do, look at where it leads.
+
+### 9.5 Before you adopt it over what you already have
+
+The engine refuses what a looser implementation lets through, and somebody may count on it. Count these in each
+company's rows and documents first, and decide what to do with each one that is there:
+
+1. **Texts**: the wordings a company saved that `text_defect` refuses, because the package's goes out in their
+   place; and the lines of `SENT_ROOM_NOTICE` whose `ref` does not name the person and the room, because whoever
+   was told under another reference is told again.
+2. **Questions and exams**: the documents whose title is almost a mark (a typing error, no colon, or another case
+   or accent in a bank's), which are not read and which an `AnswerKeySeal` does not hide either; the answer lines
+   with something after the letter, because only the letter is read and «B or C» is B; and the courses with a
+   reserved word, whose document is refused.
+3. **The path, the entry and the deadline**: in `path.courses` and in `entry.discipline`, a reserved word or an id
+   that `is_course` refuses for its shape (a hyphen, a capital). The first switches the path off and the second
+   gives no entry code. And the stored days that cannot be read, which raise.
+4. **Sponsors and titles**: a `member_opens` that is not a boolean, which is a no; and the invitations stored with
+   a time and no zone, or with a `Z` on Python 3.10, which have expired.
+5. **The gallery**: the items `read_gallery` leaves out, which stop being sent, and a block stored under another
+   key, which is a gallery that is off.
 
 ## 10. Rules a host imports beside a vertical
 

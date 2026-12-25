@@ -45,7 +45,9 @@ The engine has no sentence in it. A module declares the texts it may ask for, ea
 reads it and the fields it is filled with, and the application brings the wording:
 
 - `load_pack(folder)` reads a package (`league.json`, `texts/<language>.json`,
-  `phrases/<language>.json`) and refuses it with every problem found. `examples/league_pack` is one.
+  `phrases/<language>.json`) and refuses it with every problem found. `examples/league_pack` is one. The two
+  marks of its `documents` end in a colon, by the same rule as the `title` of a `BankGrammar` or an
+  `ExamGrammar`.
 - An application that keeps its wording elsewhere builds `Texts` itself and goes through the same
   checks. A key without wording stops the start, never a reply.
 - A company may write its own wording of a text. One that cannot be used gives way to the package's,
@@ -259,11 +261,18 @@ What the application supplies:
   range of each (`term_config`), and the courses it does not open (`refused`);
 - the day, in the company's zone.
 
-A course is what `tokens.is_course` says. Two words are reserved and are no course in the path, in an opening,
-in a document or in a package: `liga`, which the credits outside any course have, and `_exit`, the key of the
-last exam. A day that cannot be read raises `TermUnreadable`: it is neither «nothing is due» nor «they are
-out». `OpeningOutdated` says which levels a newer opening replaced, and what changed; `OpeningPartial` says
-which are stored, and asking again finishes the rest.
+A course is what `tokens.is_course` says. Two words are reserved (`RESERVED_COURSES`) and are no course in the
+entry, in the path, in an opening, in a document or in a package: `liga`, which the credits outside any course
+have, and `_exit`, the key of the last exam. An entry with one gets no code: `TokenRefused`, and nothing is
+written. A path with one is off, all of it, and `events` hears `path_reserved` with the word when `course_path`
+is given the hook.
+
+A number finds a row and proves nothing. Whoever saw a code in a room can write another with its number, so
+compare the whole of an opening code somebody brings with `opening_code_of` of the row `by_number` found.
+
+A day that cannot be read raises `TermUnreadable`: it is neither «nothing is due» nor «they are out».
+`OpeningOutdated` says which levels a newer opening replaced, and what changed; `OpeningPartial` says which are
+stored, and asking again finishes the rest.
 
 Stored forms, which do not change: the words of a token (`TOKEN_KINDS`, `REASONS`), the event keys
 `entrada|<hero>`, `trilha|<hero>|<course>|<level>` and `abertura|<group>|<course>|<level>|...`, the `|v<n>`
@@ -304,11 +313,17 @@ read sends nothing. A send that may have arrived is not repeated, as a link or a
 
 An item is booked with `SendLedger.record`, once, delivered or not, under the reference of the item and the
 group. It is never reserved, because the same reference comes round again, so a refused one has no `|refused`
-line, and it counts towards the day of the group like the others unless `failed_counts` is turned off.
+line, and it counts towards the day of the group like the others. That is the default, `failed_counts=True`.
+With `False` a send that is not known to have arrived counts for nothing: while a channel fails there is no limit
+to the tries, neither the group's nor the company's, whose day has only what was delivered. An application that
+worked that way and wants to go on has to say so in the call.
 
 What the application supplies: the kinds and the sizes (`GalleryRules`, `AnimationLimits`), none with a
 default; the channels (`GallerySender`); the ledger of sends; the folder of the files, by the names `shas()`
 gives; and Pillow, from the `images` extra, for `convert_gif` alone.
+
+An application that keeps the block under another key, or shows a refusal under another word, translates them
+where it calls: a configuration without `gallery_media` is a gallery that is off.
 
 Stored forms, which do not change: the `gallery_media` block, the reference `<digest>:<group>`, the words a
 collection is refused with, and the names of the files.

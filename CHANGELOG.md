@@ -123,10 +123,11 @@ closed word. `docs/LEAGUE.md` describes them, and its examples and the README's 
 - **`league.tokens`**: one record for everything the league keeps a token for (an opening, a credit, a badge, a
   place for a question), its checks, the `TokenStore` protocol and a store in memory. A number comes from the
   system's random source and is compared in constant time. `is_course` says what is a course: `liga` and
-  `_exit` are reserved, in a document and in a package too.
+  `_exit` are reserved (`RESERVED_COURSES`), in the entry, in a document and in a package too.
 - **`league.issuer`**, **`league.path`**: the one place a member's own opening code is made, the same one with
   its first deadline however often it is asked for, and a new one in a new round; and the order of the courses,
-  where a member is, the code of an open step, and which course and level a request names.
+  where a member is, the code of an open step, and which course and level a request names. A path that a reserved
+  word switched off is told to `events` as `path_reserved`.
 - **`league.opening`**, **`league.deadline`**: the levels of a course opened for a class, where one a newer
   opening replaced is said, with what changed, and never handed out; and the days a member has, the step that is
   due and the new round, where a day that cannot be read is `TermUnreadable`, never «nothing is due».
@@ -137,9 +138,10 @@ closed word. `docs/LEAGUE.md` describes them, and its examples and the README's 
   `debt_blocks_title` is asked when a title is requested and again when it is granted.
 - **`league.gallery`**, **`league.animation`**: a collection of links and files checked for a room, and the item
   a group has seen least sent to the group it is handed, off unless the boolean says otherwise and never
-  repeated when it may have arrived; and an uploaded GIF checked at every frame against limits the caller
-  writes down, with the animated WebP made from it. The conversion needs Pillow, from the `images` extra, and
-  raises `AnimationUnavailable` without it.
+  repeated when it may have arrived. A send that failed counts for the day of the group unless the caller turns
+  `failed_counts` off, and then nothing limits the tries; and an uploaded GIF checked at every frame against
+  limits the caller writes down, with the animated WebP made from it. The conversion needs Pillow, from the
+  `images` extra, and raises `AnimationUnavailable` without it.
 
 ### Changed (breaking) — `scheduler`: a call says who is asking
 
