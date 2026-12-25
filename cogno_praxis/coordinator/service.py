@@ -1247,8 +1247,11 @@ def _written_so(target: str, people: "Iterable[ProfessorGroup]") -> "list[Profes
         bearers if len(bearers) == 1 and _titles_agree(target, bearers[0].canonical) else [])
 
 
-#: What stands between two professors in one cell: «Ana Vendrim / Otelo Brisalvo», «Ana e Otelo».
-_BETWEEN_NAMES = re.compile(r"\s*[/&+,;]\s*|\s+(?:e|and|com|with)\s+")
+#: What stands between two professors in one cell, or between one and a note: «Ana Vendrim / Otelo
+#: Brisalvo», «Ana e Otelo», one name per line, «Ana Vendrim (substituta)», «Ana Vendrim - EAD». A
+#: dash with no space on either side is a hyphen inside a name.
+_BETWEEN_NAMES = re.compile(
+    r"\s*[/&+,;()\n\r]\s*|\s+[-–—]\s*|[-–—]\s+|\s+(?:e|and|com|with)\s+")
 
 
 def _names_in(cell: str) -> "list[str]":
@@ -1282,15 +1285,15 @@ def _rows_of(people: "Iterable[ProfessorGroup]", asked: _Asked,
     caller said is theirs (:attr:`_Asked.spellings`). A cell with a shorter spelling — «Ana», «Ana Vendrim» for a declared
     «Ana Souto Vendrim» — may be a colleague nobody declared, however well it fits: it is asked
     about (:func:`_ask_if_hers`), never taken. A caller who said which spellings are theirs
-    has answered, and nothing else is asked. A cell with several names is not theirs alone: it is
-    asked about too when one of them is a whole name of theirs."""
+    has answered, and nothing else is asked. A cell with several names, or with a note beside one, is
+    not theirs for certain: it is asked about too when one of them is a whole name of theirs."""
     names = {name for g in people for name in _whole_names(g)}
     whole = {key for g in people for key in g.keys if _untitled(key) in _whole_names(g)}
     short = {key for g in people for key in g.keys} - whole if not asked.said else set()
     hers = [e for e in entries if _norm(e.professor) in whole or _spelled(e.professor) in asked.said]
     return hers, [e for e in entries if _norm(e.professor) in short or (
-        not asked.said and _norm(e.professor) not in whole and len(_names_in(e.professor)) > 1
-        and names & set(_names_in(e.professor)))]
+        not asked.said and _norm(e.professor) not in whole
+        and _names_in(e.professor) != [_untitled(e.professor)] and names & set(_names_in(e.professor)))]
 
 
 def _spellings_of(name: str, same: "Sequence[ProfessorGroup]", near: "Sequence[ProfessorGroup]",

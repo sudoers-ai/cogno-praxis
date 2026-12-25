@@ -206,13 +206,18 @@ def test_a_cell_with_parentheses_of_its_own_is_asked_for_as_it_is_written(door):
         her, him = _name(r, _HER), _name(r, _HIM)
         cell = f"{her} ({_one(r, ['Banca', 'substituta', him])})"
         svc = _svc([her, cell, him], _tab(her, cell, him))
-        assert _act(svc, door, cell) == {"Tema bbb"} and _act(svc, door, her) == {"Tema aaa"}
+        assert _act(svc, door, cell) == {"Tema bbb"}
+        if door in ("pay", "calendar"):                       # the other cell carries her name: is it hers?
+            _yes, asked = _calls(_refused(svc, door, her))
+        else:
+            asked = her
+        assert _act(svc, door, asked) == {"Tema aaa"}
 
 
 def _may_be(cell: str, name: str) -> bool:
     """Is one of the names ``cell`` lists made of words of ``name`` alone? Read apart from the package."""
     mine = set(name.casefold().split())
-    return any(set(part.split()) <= mine for part in re.split(r"[/&+,;]|\be\b", cell.casefold()) if part.strip())
+    return any(set(part.split()) <= mine for part in re.split(r"[/&+,;()\n]|\be\b", cell.casefold()) if part.strip())
 
 
 _HOSTILE = [
@@ -399,3 +404,30 @@ def test_every_address_the_calendar_asks_about_is_an_answer():
                     sender=RecordingCalendarSender(), professor=f"{asked} ({address})", **_SUP)
                 assert (plan.recipient, plan.count) == (address, 1)
             assert "is not another way" in _refused(svc, "calendar", f"{asked} (him@example.com)")
+
+
+# ── a note beside the name, or a second name on another line ─────────────────────────────────
+_BESIDE = ["{her} (substituta)", "{title} {her} (substituta)", "{her} (Turma B) (EAD)", "{her} - EAD",
+           "{her} – EAD", "{her}- EAD", "EAD - {her}", "{her},", "{her}\n{him}", "{him}\n{her}",
+           "{him}\r\n{title} {her}", "{her}\n(substituta)"]
+
+
+@pytest.mark.parametrize("door", _DOORS)
+@pytest.mark.parametrize("written", _BESIDE)
+def test_a_class_with_something_beside_the_name_is_asked_about_and_never_left_out(door, written):
+    r = random.Random(14)
+    for others in (True, False):                              # with a class under the bare name, and without
+        for _ in range(6):
+            her, him = _name(r, _HER), _name(r, _HIM)
+            cell = written.format(her=her, him=him, title=_one(r, _TITLED))
+            tab = _tab(her, him)
+            if others and door in ("swap", "record"):         # there her own class of the day is moved
+                assert _act(_svc([cell, her, him], tab), door, her) == {"Tema bbb"}
+                continue
+            svc = _svc([cell, *([her] if others else []), him], tab)
+            said = _refused(svc, door, her)
+            assert f'The schedule writes "{" ".join(cell.split())}"' in said and "ASK the user" in said
+            yes, *no = _calls(said)
+            assert _act(svc, door, yes) == ({"Tema aaa", "Tema bbb"} if others else {"Tema aaa"})
+            if others:
+                assert _act(svc, door, no[0]) == {"Tema bbb"}

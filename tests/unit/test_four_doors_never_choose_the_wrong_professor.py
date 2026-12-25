@@ -290,6 +290,54 @@ def test_a_right_request_is_seldom_asked_about_where_the_timetable_writes_names_
     assert max(asks["pay"], asks["calendar"]) < .2 and max(asks.values()) < .45, asks
 
 
+_BESIDE = ["{} (substituta)", "{} - EAD", "{}- EAD", "{} – EAD", "{}\n(EAD)", "{}\n{other}", "{other}\n{}"]
+
+
+def _with_notes(world: _World, r) -> "list[int]":
+    """Writes a note, or a second name on its own line, beside half of the names ``world``'s timetable
+    writes in full. Returns which rows those are."""
+    noted = []
+    for k, (day, cell, whose) in enumerate(world.rows):
+        i = min(whose)
+        if len(whose) == 1 and _bare(cell) == _bare(world.people[i]["name"]) and r.random() < .5:
+            other = int(r.random() * len(world.people))
+            beside = _one(r, _BESIDE)
+            world.rows[k] = (day, beside.format(cell, other=world.people[other]["name"]),
+                             frozenset({i, other}) if "other" in beside else whose)
+            noted.append(k)
+    return noted
+
+
+def _with_a_note(worlds: int) -> "tuple[dict[str, Counter], list[str]]":
+    """What each door does where cells carry something beside the name: ``wrong``, and ``left out`` when
+    it acted and said nothing of a class that has the whole name asked in its cell."""
+    r, table, wrong = random.Random(_SEED + 4), {door: Counter() for door in _DOORS}, []
+    for _ in range(worlds):
+        world = _World(r)
+        noted = _with_notes(world, r)
+        for i, p in enumerate(world.people):
+            for asked in (p["written"], p["name"]):
+                day = world.day_for(i, r)
+                for door in _DOORS:
+                    outcome, said = _outcome(world, door, i, asked, day)
+                    table[door][outcome] += 1
+                    wrong += [said] if outcome == "wrong" else []
+                    theirs = [world.rows[k] for k in noted if i in world.rows[k][2]]
+                    if door in ("pay", "calendar") and outcome not in ("question", "nobody"):
+                        acted, _address = _act(world, door, asked, day)
+                        table[door]["left out"] += any(row not in acted for row in theirs)
+                    elif outcome == "nobody" and "class" in said and "address" not in said:
+                        table[door]["left out"] += any(
+                            door in ("pay", "calendar") or row[0] == day for row in theirs)
+    return table, wrong
+
+
+def test_no_class_with_a_note_beside_the_name_is_left_out_in_silence():
+    table, wrong = _with_a_note(40)
+    assert wrong == [] and not any(row["left out"] for row in table.values()), table
+    assert all(row["question"] > 100 and row["right"] > 10 for row in table.values()), table
+
+
 _PROPOSED = re.compile(r'professor="([^"]+)"')
 _NAMED = re.compile(r"Did you mean (.+?)\? |professors — (.+?)\. Name one|that name: (.+?)\. Nothing was")
 
@@ -380,6 +428,8 @@ if __name__ == "__main__":
     print("door", *(k.replace(" ", "-") for k in _OUTCOMES))
     for door, row in done.items():
         print(door, *(row[k] for k in _OUTCOMES))
+    beside, _wrong_too = _with_a_note(int(sys.argv[1]))
+    print("with a note beside the name:", *(f"{door} {dict(row)}" for door, row in beside.items()))
     for short in (0, .3, .9):
         asks = _asked_of_a_right_request(int(sys.argv[1]), short)
         print(f"asked about, {short:.0%} short:", *(f"{door} {asks[door]:.0%}" for door in _DOORS))
