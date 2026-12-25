@@ -22,25 +22,35 @@ from __future__ import annotations
 import re
 from typing import Optional
 
-from cogno_praxis.honorifics import is_host_name_title
+from cogno_praxis.honorifics import is_host_key_title, is_host_name_title
 from cogno_praxis.scheduler.store import Host
 from cogno_praxis.textfold import fold as _fold
 
 
+def _words(s: str) -> "list[str]":
+    """The folded words of ``s``: split at anything that is neither a letter nor a digit."""
+    return [w for w in re.split(r"[\W_]+", _fold(s)) if w]
+
+
 def _norm_host(s: str) -> str:
-    """Fold to a comparable key for fuzzy host matching: accent-free, no honorific, alnum only —
-    so 'dr_otavio_renan_bertholdi', 'Dr. Otávio Renan Bertholdi' and 'otaviorenanbertholdi'
-    all collapse equal."""
-    folded = _fold(s)
-    for hon in ("dra", "dr", "sr", "sra"):
-        folded = folded.replace(hon, "")
-    return "".join(ch for ch in folded if ch.isalnum())
+    """Fold to a comparable key for host matching: accent-free, no honorific, alnum only — so
+    'dr_otavio_renan_bertholdi', 'Dr. Otávio Renan Bertholdi' and 'otaviorenanbertholdi' all
+    collapse equal.
+
+    An honorific is dropped only as a WHOLE word. Removed from inside the words, «dr» made «Aldreu»
+    and «Aleu» one key, so asking for one professional could resolve to the other's agenda.
+
+    What that costs, on purpose: a title GLUED to the name («drotavio renan») stays part of the
+    word. No rule on the string alone can tell it from a name that begins with the same letters —
+    reading «Drica» as «Dr. Ica» is the same collision again — so it resolves to nobody, and the
+    caller shows the roster and asks.
+    """
+    return "".join(w for w in _words(s) if not is_host_key_title(w))
 
 
-# Honorifics as WHOLE tokens (the one list, :mod:`cogno_praxis.honorifics`). ``_norm_host`` strips
-# them as substrings anywhere in the string, which is fine for collapsing one name to one key and
-# wrong for splitting a name into words ("Pedro" would lose its "dr"). The two normalisers
-# therefore stay separate.
+# The words of a name, with their own titles (:mod:`cogno_praxis.honorifics` holds both subsets).
+# ``_norm_host`` answers *is this the same name, written whole?*; this one answers *is every word
+# they said in this name?*, so it also drops «prof», which the one-key form keeps.
 
 
 def _host_tokens(s: str) -> "frozenset[str]":
@@ -54,8 +64,7 @@ def _host_tokens(s: str) -> "frozenset[str]":
     One-character tokens are dropped from the QUERY side on purpose — a bare initial matches
     almost anything, and a match that loose is exactly what must not resolve to one agenda.
     """
-    return frozenset(t for t in re.split(r"[\W_]+", _fold(s)) if len(t) > 1
-                     and not is_host_name_title(t))
+    return frozenset(t for t in _words(s) if len(t) > 1 and not is_host_name_title(t))
 
 
 def host_label(h: Host) -> str:

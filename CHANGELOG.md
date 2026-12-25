@@ -216,6 +216,13 @@ closed word. `docs/LEAGUE.md` describes them, and its examples and the README's 
   `email_fields.render_email_forms`, as a send does, and always asks for the HTML and the signature,
   which a send draws only when its body carries a table.
 
+### Fixed
+
+- **`scheduler/names.py`**: an honorific («dr», «dra», «sr», «sra») leaves a professional's name only
+  as a whole word, so two names that differ by those letters are two people again and a booking no
+  longer resolves to the other's agenda. A title glued to the name («drotavio») is part of the word:
+  it resolves to nobody and the caller asks. `tests/unit/test_an_agenda_title_is_a_whole_word.py`.
+
 ### Security
 
 - **`bookkeeper`: a caller with no identity is the author of nothing.** With a blank `identity_id`

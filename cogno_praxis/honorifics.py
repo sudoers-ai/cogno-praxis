@@ -23,6 +23,10 @@ QUERY_NAME_TITLES: frozenset[str] = frozenset({
 #: Titles dropped from BOTH sides of the agenda host match (the scheduler's ``_host_tokens``).
 HOST_NAME_TITLES: frozenset[str] = frozenset({"dr", "dra", "sr", "sra", "prof", "profa"})
 
+#: Titles dropped from the agenda host match's ONE-KEY form (the scheduler's ``_norm_host``), where a
+#: name is compared whole. «prof» is not here: «Prof. X» and «Dr. X» are two keys, as they were.
+HOST_KEY_TITLES: frozenset[str] = frozenset({"dr", "dra", "sr", "sra"})
+
 #: Forms of address the host's persona ROUTING skips (``cogno_host.assembler``). No praxis reader
 #: strips these from a name.
 ROUTING_ADDRESS: frozenset[str] = frozenset({
@@ -46,3 +50,8 @@ def is_query_name_title(token: str) -> bool:
 def is_host_name_title(token: str) -> bool:
     """Is ``token`` (already folded) a title the agenda HOST match drops from both sides?"""
     return _bare(token) in HOST_NAME_TITLES
+
+
+def is_host_key_title(token: str) -> bool:
+    """Is ``token`` (already folded) a title the agenda HOST match drops from a name's one key?"""
+    return _bare(token) in HOST_KEY_TITLES
