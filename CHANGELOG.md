@@ -222,6 +222,11 @@ closed word. `docs/LEAGUE.md` describes them, and its examples and the README's 
   as a whole word, so two names that differ by those letters are two people again and a booking no
   longer resolves to the other's agenda. A title glued to the name («drotavio») is part of the word:
   it resolves to nobody and the caller asks. `tests/unit/test_an_agenda_title_is_a_whole_word.py`.
+- **`coordinator/service.py`**: the pay estimate and the faculty record read a teacher's name as the
+  listing does (the title dropped, a word more or less), over every spelling of the person. A title
+  alone is nobody at the three doors, two possible teachers are never picked between, and the address
+  a calendar is mailed to keeps its stricter match (docs/COORDINATOR.md).
+  `tests/unit/test_a_teachers_name_is_read_one_way_through_three_doors.py`.
 
 ### Security
 

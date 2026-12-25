@@ -427,19 +427,36 @@ def _fuller(short: tuple[str, ...], long: tuple[str, ...]) -> bool:
 
 
 def _drop_leading_title(tokens: "tuple[str, ...]") -> "tuple[str, ...]":
-    """``tokens`` with any run of :data:`~cogno_praxis.honorifics.QUERY_NAME_TITLES` at the FRONT removed — never emptied, so a
-    query that is title ONLY («professor», nobody named) still designates nobody by the name rules
-    rather than everybody. A trailing dot is folded off for the test («Prof.» is «prof»), but only
-    the leading title run is dropped; the name tokens themselves are returned untouched."""
+    """``tokens`` with any run of :data:`~cogno_praxis.honorifics.QUERY_NAME_TITLES` at the FRONT
+    removed — never emptied, so a query that is title ONLY («professor», nobody named) is still
+    seen as one and designates nobody (:func:`_title_alone`). A trailing dot is folded off for the
+    test («Prof.» is «prof»), but only the leading title run is dropped; the name tokens
+    themselves are returned untouched."""
     i = 0
     while i < len(tokens) and is_query_name_title(tokens[i]):
         i += 1
     return tokens[i:] if i < len(tokens) else tokens
 
 
+def _untitled(name: str) -> str:
+    """``name`` folded, without its leading title (:func:`_drop_leading_title`)."""
+    return " ".join(_drop_leading_title(_name_tokens(name)))
+
+
+def _title_alone(tokens: "tuple[str, ...]") -> bool:
+    """Is this query nothing but titles — «professora», «Prof. Dr.» — and so nobody's name?"""
+    return bool(tokens) and all(is_query_name_title(t) for t in tokens)
+
+
 def _professor_designates(target: str, cell: str) -> bool:
-    """Does an oversight ``professor=<target>`` name the person a schedule ``cell`` spells —
-    folded for accent and case (:func:`_norm`)?
+    """Does an oversight ``professor=<target>`` name the person a ``cell`` spells — folded for
+    accent and case (:func:`_norm`)?
+
+    The ONE reading of a teacher's name an oversight role asks by, through three doors: the
+    listing (:meth:`CoordinatorService._visible`), the estimate
+    (:meth:`CoordinatorService._resolve_professor`) and the faculty record
+    (:meth:`CoordinatorService.get_professor_info`) — the last two over every spelling of a
+    person (:func:`_people_designated`).
 
     The ``target`` is first stripped of a leading TITLE (:func:`_drop_leading_title`), because it
     is filled from the canonical-English rewrite and arrives «Professor <name>» (:data:`~cogno_praxis.honorifics.QUERY_NAME_TITLES`);
@@ -460,11 +477,16 @@ def _professor_designates(target: str, cell: str) -> bool:
     middle name reach the full cell. There is no ``difflib``, no edit distance, no threshold
     of resemblance — the token rule the rest of this module reads names by.
 
+    A title ALONE designates nobody: «Dra» is inside «Valdrana» and «Professor» inside a cell written
+    «Professor X», and neither names a person.
+
     A blank on either side designates nobody (a free slot has no professor), as the substring
     did: ``""`` is inside every string, and the oversight branch already checks ``target``
     non-empty before it gets here.
     """
     tn, tc = _drop_leading_title(_name_tokens(target)), _name_tokens(cell)
+    if _title_alone(tn):
+        return False
     n, c = " ".join(tn), _norm(cell)
     if not n or not c:
         return bool(n) and n in c
@@ -939,23 +961,42 @@ def _ambiguous_year(matches: "list[ClassEntry]", raw: str) -> bool:
 
 
 def _professor_hits(target: str, groups: "Iterable[ProfessorGroup]") -> "list[ProfessorGroup]":
-    """The people a NAME designates — every group with a folded key containing it.
+    """The people a registry LABEL designates — every group with a folded key containing it.
 
-    The OVERSIGHT branch of :meth:`CoordinatorService._visible`, applied to the groups instead of
-    to the rows: accent-stripped, case-folded SUBSTRING (``"brisa"`` inside ``"otelo brisa"``), no
-    typo tolerance. ONE definition with two readers, and that is the point of it being here:
-    :meth:`CoordinatorService._resolve_professor` (an oversight role's ``professor=<name>``, and
-    what ``email_context`` resolved a recipient's label with until #181) and
-    :meth:`CoordinatorService._registry_address` (which registry label designates the professor
-    a calendar is for). A second copy of the rule would be free to drift from the first, and the
-    two would then disagree about who a name is.
+    Accent-stripped, case-folded SUBSTRING (``"brisa"`` inside ``"otelo brisa"``), no title
+    dropped, no abbreviation read, no typo tolerance. It has ONE reader,
+    :meth:`CoordinatorService._registry_address`, which decides the address a calendar is mailed
+    to, and it is deliberately the STRICTER of two: the doors that only show a person's data read
+    the name with :func:`_people_designated`, and what those may read generously is not what a
+    destination may be decided by.
 
-    The expression is the one ``_resolve_professor`` always had, unchanged. A blank name is
-    inside every key, so neither caller passes one: an oversight ``professor`` is checked
-    non-empty before it gets here, and :func:`_directory_rows` drops a blank label.
+    A blank name is inside every key, so the caller passes none: :func:`_directory_rows` drops a
+    blank label.
     """
     n = _norm(target)
     return [g for g in groups if any(n in key for key in g.keys)]
+
+
+def _people_designated(target: str,
+                       groups: "Iterable[ProfessorGroup]") -> "list[ProfessorGroup]":
+    """The people an oversight ``professor=<target>`` designates — 0, 1 or many. Never picks.
+
+    :func:`_professor_designates`, the listing's own reading, asked of EVERY spelling of each
+    person: one spelling the name designates is the whole person.
+
+    One name is not a question even when the reading reaches further: a spelling typed IN FULL
+    that no other person's spelling contains is that person. «Belmira Toledano» is also a short
+    way to write «Belmira Souto Toledano», and with both on file the full name of the first has
+    to keep answering for the first — it is the only way there is to ask for her. A title is no
+    part of the spelling, on either side.
+    """
+    hits = [g for g in groups if any(_professor_designates(target, key) for key in g.keys)]
+    if len(hits) > 1:
+        for name in (_norm(target), _untitled(target)):
+            inside = [g for g in hits if any(name in key for key in g.keys)]
+            if len(inside) == 1 and any(name in (key, _untitled(key)) for key in inside[0].keys):
+                return inside
+    return hits
 
 
 def _directory_rows(directory: "Optional[Sequence[Any]]") -> "list[tuple[str, str]]":
@@ -1986,10 +2027,12 @@ class CoordinatorService:
             out.setdefault(_norm(name), name)
         return dict(sorted(out.items()))
 
-    def _declared_people(
-            self, report: Optional[ReadReport]) -> list[tuple[str, list[str], tuple[str, ...]]]:
+    @staticmethod
+    def _declared_people(rows: "Sequence[tuple[str, dict[str, str]]]"
+                         ) -> list[tuple[str, list[str], tuple[str, ...]]]:
         """**Layer one of two: the CAST** — the people the tenant's professors tab DECLARES,
-        as ``(fullest spelling, every spelling of them)``, in the tab's own order.
+        as ``(fullest spelling, every spelling of them)``, in the tab's own order. ``rows`` is
+        :meth:`_faculty_records`, read by the caller so that one call reads the tab once.
 
         Two rows are one person when they share an E-MAIL ADDRESS **and** one name is an
         abbreviation of the other (:func:`_is_abbreviation_of`). Both halves are required, and
@@ -2017,7 +2060,6 @@ class CoordinatorService:
         The address never leaves this method — not to a caller, not to a log line, not to a
         rendered block. It is read, compared, and dropped.
         """
-        rows = self._faculty_records(report)
         names = [name for name, _ in rows]
         mails: dict[str, set[str]] = {}
         for name, rec in rows:
@@ -2110,7 +2152,7 @@ class CoordinatorService:
         guessing this design refuses. The honest failure is a sum that is SHORT and says so.
         """
         universe = self._professor_universe(entries, report)
-        cast = self._declared_people(report)
+        cast = self._declared_people(self._faculty_records(report))
         declared: dict[str, int] = {}                  # folded declared spelling → cast index
         for i, (_canonical, spellings, _warn) in enumerate(cast):
             for s in spellings:
@@ -2238,24 +2280,31 @@ class CoordinatorService:
         there is not exactly one.
 
         The matching rule is the OVERSIGHT branch of :meth:`_visible` (the non-oversight one
-        is :func:`_own_spellings`), applied to the universe instead of to the rows:
-        accent-stripped, case-folded SUBSTRING (``"silva"`` inside ``"ana silva"``), no
-        ``difflib`` and no typo tolerance — nothing the listing does not do, and nothing it
-        does that this does not. What this adds, and the listing has no need for, is the
-        refusal when the name matches MORE THAN ONE professor: the listing shows each of
-        their lines with the professor on it, so a supervisor sees two people; the estimate
-        would sum both under one name, which is the bare-sum defect in a new coat — ``"Zilda"``
-        is inside ``"Mazilda"``. A name that matches nobody refuses too, rather than answering
-        "no classes" about a person who does not exist.
+        is :func:`_own_spellings`) — :func:`_professor_designates` — applied to every spelling
+        of each person instead of to the rows (:func:`_people_designated`): no ``difflib`` and
+        no typo tolerance. What this adds, and the listing has no need for, is the refusal when
+        the name matches MORE THAN ONE professor: the listing shows each of their lines with
+        the professor on it, so a supervisor sees two people; the estimate would sum both under
+        one name, which is the bare-sum defect in a new coat — ``"Zilda"`` is inside
+        ``"Mazilda"``. A name that matches nobody refuses too, rather than answering "no classes"
+        about a person who does not exist.
 
         **It searches the GROUPS, so a name that matches two SPELLINGS of one person is not an
         ambiguity** — it used to be, and worse: asking by the SHORT spelling matched only the
-        short rows, because a folded substring is a test on a STRING and a two-word name is not
-        inside the four-word one it abbreviates. The supervisor got a block headed with the name
-        they asked for, holding half the classes, with nothing to say so. Both halves now answer
-        under the declared spelling, and the block says which spellings it summed.
+        short rows. The supervisor got a block headed with the name they asked for, holding half
+        the classes, with nothing to say so. Both halves now answer under the declared spelling,
+        and the block says which spellings it summed.
         """
-        hits = _professor_hits(target, self._professor_groups(entries, report))
+        groups = self._professor_groups(entries, report)
+        hits = _people_designated(target, groups)
+        asked = _name_tokens(target)
+        if _title_alone(asked):
+            # A title alone is nobody. Where the sheet itself writes that word in SEVERAL names
+            # («Professor A», «Professor B») the refusal that lists them is the more useful one;
+            # in a single name it is still nobody, because a title is no ground to pick on.
+            written = [g for g in groups
+                       if any(set(asked) <= set(_name_tokens(key)) for key in g.keys)]
+            hits = written if len(written) > 1 else []
         if not hits:
             raise CoordinatorError(
                 f'No professor matching "{target}" in the schedule or the faculty records — '
@@ -2360,15 +2409,13 @@ class CoordinatorService:
         Returns ``(rows in the pay window, the resolved group, the schedule's whole cast)``. The
         access check is the CALLER's and must already have run: this method only reads.
         """
-        # ONE read of the schedule: the universe (to resolve the name) and the rows (the
-        # listing's own role filter, by the same folded substring) come off the same grid.
+        # ONE read of the schedule: the universe (to resolve the name) and the rows come off the
+        # same grid.
         everything = self.aggregate(report=report)
         group = self._resolve_professor(target, everything, report)
-        # The rows are the GROUP's, not the canonical spelling's: ``_visible`` matches a
-        # folded substring, and the short spelling of a name is not a substring of the long
-        # one, so filtering by the canonical would answer with the half of the classes that
-        # happen to be written out in full. The access check above is what ``_visible``
-        # would have contributed here, and it has already run.
+        # The rows are the GROUP's, every spelling of it: filtering by one spelling would answer
+        # with the classes that happen to be written that way. The access check above is what
+        # ``_visible`` would have contributed here, and it has already run.
         rows = [e for e in everything if _norm(e.professor) in group.keys]
         rows = self._filter_schedule(rows, month=period, turma=turma, include_past=True,
                                      apply_horizon=False, report=report)
@@ -2484,8 +2531,11 @@ class CoordinatorService:
         """Faculty details from the professors tab (``TAB_PROFESSORS``/``RANGE_PROFESSORS`` — e.g.
         Disciplina, CH, Professor, e-mail, titulação), one dict per row keyed by lowercased header.
         RBAC parity with the schedule: a non-oversight caller only sees THEIR OWN row (pinned to
-        their identity label); oversight sees everyone. Returns ``[]`` when no professors tab is
-        configured. The specific columns are tenant-defined; the vertical stays column-agnostic."""
+        their identity label); oversight sees everyone, or the records of whoever ``professor``
+        designates (:func:`_people_designated`, the listing's reading) — every record of a person
+        the tab spells in two ways, and both people's when the name could be either: the rows say
+        whose they are. Returns ``[]`` when no professors tab is configured. The specific columns
+        are tenant-defined; the vertical stays column-agnostic."""
         if not identity_label.strip():
             raise CoordinatorAccessError(_NO_IDENTITY)
         if not self.cfg.tab_professors:
@@ -2503,8 +2553,13 @@ class CoordinatorService:
                 raise CoordinatorAccessError(_LABEL_UNRESOLVED)
             _note_unconfirmed(report, identity_label, mine, (name for name, _rec in records))
             return [rec for name, rec in records if _name_tokens(name) in mine]
-        want = _norm(target)
-        return [rec for name, rec in records if not want or want in _norm(name)]
+        if not target:
+            return [rec for _name, rec in records]
+        people = [ProfessorGroup(canonical=fullest, keys=tuple(_norm(s) for s in spellings),
+                                 variants=())
+                  for fullest, spellings, _warn in self._declared_people(records)]
+        keys = {key for person in _people_designated(target, people) for key in person.keys}
+        return [rec for name, rec in records if _norm(name) in keys]
 
     def _faculty_records(self, report: Optional[ReadReport]) -> list[tuple[str, dict[str, str]]]:
         """Every row of the professors tab across the spreadsheets, as ``(name, record)`` — one
@@ -2660,18 +2715,18 @@ class CoordinatorService:
            fillable by the model) — but ONLY when the target IS the caller, because that is the
            only person the host authenticated. It wins there: it is the address the
            institution's own directory holds for them.
-        2. the tenant's PROFESSORS TAB, read through :meth:`get_professor_info` and therefore
-           under the very same role scoping — a professor sees their own row, an oversight role
-           sees anyone's. This is the first source for an oversight caller sending SOMEONE
-           ELSE'S calendar, and the fallback when the directory has no address on file.
+        2. the tenant's PROFESSORS TAB, under the role scoping of :meth:`get_professor_info` — a
+           professor sees their own row, an oversight role sees anyone's, found by the plain
+           folded substring and not by the wider reading that door shows a record with: this one
+           decides where a schedule is mailed. This is the first source for an oversight caller
+           sending SOMEONE ELSE'S calendar, and the fallback when the directory has no address on file.
         3. the host's REGISTRY of identities (``identity_directory``: ``[{"label", "email"}]``,
            injected by the host for the coordination and never fillable by the model) — and
            only for an OVERSIGHT caller whose tab answered nothing (P5). Measured on a
            production tenant (2026-10-22): a professor with no address on the tab and one in the
            registry, and the calendar refused as "no address on file". The label that
-           designates the professor is found by :meth:`_registry_address`, with the match an
-           oversight ``professor=<name>`` is resolved with. A professor sending their own
-           calendar never reaches it: their registry address IS ``identity_email``.
+           designates the professor is found by :meth:`_registry_address`. A professor sending
+           their own calendar never reaches it: their registry address IS ``identity_email``.
 
         The order is stated rather than implied because the sources can disagree, and a
         recipient resolved by whichever source happened to answer first is how a calendar
@@ -2686,9 +2741,14 @@ class CoordinatorService:
         own = bool(identity_label.strip()) and _norm(target) == _norm(identity_label)
         if own and identity_email.strip():
             return identity_email.strip(), RECIPIENT_FROM_OWN_IDENTITY
+        if role.upper() in _OVERSIGHT_ROLES:
+            records = [rec for name, rec in self._faculty_records(report)
+                       if _norm(target) in _norm(name)]
+        else:
+            records = self.get_professor_info(professor=target, role=role,
+                                              identity_label=identity_label, report=report)
         refused = 0
-        for rec in self.get_professor_info(professor=target, role=role,
-                                           identity_label=identity_label, report=report):
+        for rec in records:
             for header, value in rec.items():
                 if "mail" in header and "@" in value:
                     # ONE address, asked of the cell AS WRITTEN (no strip before deciding): a

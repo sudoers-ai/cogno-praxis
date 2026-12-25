@@ -238,8 +238,9 @@ carry stops it («Belmira Astrade» is not «Belmira Quostral Vendrim»), and a 
 name ALONE designates nobody by the new reading — it could be anyone with that first name, and
 `confirm_swap` moves the first class it finds. It reaches every oversight read and the two writes
 `_visible` scopes (`confirm_swap`, `record_class_response`); the non-oversight, privacy-filtered
-branch (`_own_spellings`) and the pay/e-mail resolver that anchors to the declared cast
-(`_professor_hits` → groups) are untouched.
+branch (`_own_spellings`) and the address a calendar is mailed to (`_professor_hits`) are
+untouched. The estimate and the faculty record read names this way too: see «One reading of a
+teacher's name, three doors» below.
 `tests/unit/test_the_full_name_finds_the_short_grade_class.py`.
 
 ## A swap carries each cell's FORMATTING, not only its text (2026-11-17)
@@ -290,9 +291,39 @@ whatever the month says.
 of the one table the scheduler's host matcher and the host read as well) from the **query only**,
 before the substring and the abbreviation readings. The schedule **cell** is left untouched: a
 title written INTO the professor column is the separate, parked false positive
-(`token-que-e-titulo-ou-particula`), not this. A query that is a title ALONE keeps its tokens, so
-it designates nobody by the name rules rather than reading the whole faculty back.
+(`token-que-e-titulo-ou-particula`), not this. A query that is a title ALONE designates nobody
+rather than reading the whole faculty back.
 `tests/unit/test_the_schedule_query_drops_the_rewrites_title.py`.
+
+## One reading of a teacher's name, three doors
+
+The two sections above taught the LISTING to read a name; the estimate and the faculty record still
+matched a plain substring. So «Professor Belmira Toledano» and «Belmira Souto Toledano» listed two
+classes, had no faculty record, and were «No professor matching…» when the coordination asked what
+she is owed. The three doors now ask `_professor_designates`:
+
+| door | asked of | two people fit |
+|---|---|---|
+| `get_professor_schedule` (`_visible`) | each class's professor cell | both, each line with its name |
+| `estimate_professor_pay` (`_resolve_professor`) | every spelling of each person (`_people_designated` over `_professor_groups`) | refused, both named: one figure cannot be about two people |
+| `get_professor_info` | every spelling of each person the professors tab declares (`_declared_people`) | both, each record with its name |
+
+- **One spelling designated is the whole person.** The record door answers with every row the tab
+  keeps of them, under whichever spelling.
+- **A full name answers for its owner.** «Belmira Toledano» is also a short way to write «Belmira
+  Souto Toledano»; with both on file, a spelling typed in full that no other person's spelling
+  contains is that person. Without this, «name one of them» would have no answer.
+- **A title alone is nobody**, also when its letters are inside a name («dra» in «Valdrana») or the
+  cell carries a title. Where the sheet writes that word in several names, the estimate's refusal
+  still lists them. The cost: somebody whose surname is a title («Mestre») is asked for by more than
+  the surname.
+- **The calendar's destination did not widen.** `calendar_recipient` finds the address on the
+  professors tab, and then in the registry (`_registry_address`), by the plain folded substring: a
+  name read generously may show a record, not choose a mailbox. So a professor these doors find by a
+  title or a longer name can still have «no e-mail address on file» for a calendar; naming them as
+  the sheet does answers it.
+
+`tests/unit/test_a_teachers_name_is_read_one_way_through_three_doors.py`.
 
 ## The coordination's e-mail: the tenant's tags, filled from these tools (R-T13, 2026-10-22)
 
