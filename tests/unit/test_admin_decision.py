@@ -188,7 +188,7 @@ async def test_a_keyword_the_entry_guard_verified_stands_for_it():
     assert out.recorded and out.reason == "ok"
 
 
-@pytest.mark.parametrize("claim", ["true", "True", 1, [True], object()], ids=repr)
+@pytest.mark.parametrize("claim", ["true", "True", 1, [True], object()], ids=["str-true", "str-True", "int-1", "list-true", "object"])
 async def test_only_the_literal_true_is_that_verdict(claim):
     log = await large_waiting()
     before = await snapshot(log, "req-l")
