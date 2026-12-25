@@ -182,6 +182,9 @@ by which a privileged change waits for the administrator's decision. No tool rea
   and floors are taken in whole hundredths. NaN, an infinity, a `bool`, more than two decimals and
   an amount of 10**12 or more are a `LedgerError`. A countable unit is unchanged, except for that
   ceiling.
+- **`examples/run_with_db.py`** sketches the whole `AppointmentStore` port again: `list` takes
+  `guest_id` and `put_host` exists. `tests/unit/test_examples_import.py` imports every example and
+  looks up each name it takes from this library, and from a sibling that is installed.
 - **`parse_amount`** refuses NaN, an infinity, a `bool` and a number too large to be finite, with
   the refusal it already gives an invalid amount.
 

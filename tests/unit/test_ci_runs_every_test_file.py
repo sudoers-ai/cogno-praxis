@@ -336,6 +336,7 @@ def test_the_invariant_would_notice_an_uninvoked_file(pytestconfig):
     assert _covers(".", "tests/unit/test_packaging.py")
     assert not _covers("tests", "examples/test_never_run.py")
     assert not _covers("tests/integration", "tests/integration_helpers/test_x.py")
+    assert _covers("tests", "tests/unit") and not _covers("tests/unit", "tests")
     assert _is_test_module("test_x.py") and _is_test_module("x_test.py")
     assert not _is_test_module("conftest.py") and not _is_test_module("test_data.json")
 
@@ -363,7 +364,9 @@ def test_which_paths_run_only_on_a_conditional_job_is_a_decision_not_a_drift(pyt
     quietly leaving that gate is what this assertion is watching for."""
     found = invocations(_fallback_scope(pytestconfig))
     gated = {p for p, _, is_pr in found if is_pr}
-    conditional = {p for p, _, _ in found} - gated
+    # A folder INSIDE a gated one has not left the gate: the release runs `tests/unit` alone, and a
+    # pull request runs it as part of `tests`.
+    conditional = {p for p, _, _ in found if not any(_covers(g, p) for g in gated)}
     assert conditional == NIGHTLY_ONLY, (
         "the set of paths only a conditional job invokes has changed. A path that moved OUT of "
         "the pull-request gate is a suite quietly leaving CI; one that moved IN needs "

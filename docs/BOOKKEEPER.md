@@ -282,7 +282,9 @@ blank string is nobody's, so a store of your own lists nothing for it. The blank
 not part of it, in the caller or in the row: an entry stored as `"emp-1 "` is `emp-1`'s, so a store
 of your own compares with `authorship.recorded_by`. Nothing else is folded, and `EMP-1` is not
 `emp-1`. Every public method of the service that takes a caller is
-enumerated by `tests/unit/test_every_bookkeeper_door_refuses_a_blank_caller.py`.
+enumerated by `tests/unit/test_every_bookkeeper_door_refuses_a_blank_caller.py`, and every tool of
+the three verticals with an owner on their rows by
+`tests/unit/test_every_door_refuses_a_caller_without_identity.py`.
 
 See `docs/HOST_INTEGRATION.md` for the scheduler's wiring; the bookkeeper mirrors it. The full
 port plan (phases, tests, benches), historical, is in `docs/BOOKKEEPER_PLAN.md`.
