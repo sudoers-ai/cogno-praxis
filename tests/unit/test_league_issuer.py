@@ -187,6 +187,18 @@ async def test_a_row_of_somebody_else_never_becomes_a_code(wrong):
         await personal(tokens)
 
 
+@pytest.mark.parametrize("word", ["liga", "_exit", "first-knots", "First_knots"])
+async def test_what_is_not_a_course_gives_no_code_and_writes_nothing(word):
+    entry, tokens = replace(OPENING_BLOCK, discipline_id=word), store()
+    with pytest.raises(TokenRefused, match="course"):
+        await entry_code(tokens, entry=entry)
+    with pytest.raises(TokenRefused, match="course"):
+        await I.issue_entry(HERO, DAY, scope=SCOPE, contact=CONTACT, tokens=tokens, entry=entry, policy=POLICY)
+    with pytest.raises(TokenRefused, match="course"):
+        await personal(tokens, opening=entry)
+    assert await tokens.of_contact(SCOPE, CONTACT) == []
+
+
 async def test_two_heroes_with_one_event_are_refused():
     tokens = store()
     await personal(tokens)

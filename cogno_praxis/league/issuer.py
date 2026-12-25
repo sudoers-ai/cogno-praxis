@@ -27,6 +27,7 @@ from cogno_praxis.league.tokens import (
     TokenRefused,
     TokenStore,
     check_reissue,
+    is_course,
     opening_code_of,
 )
 
@@ -75,7 +76,8 @@ async def issue_entry_code(member: Member, *, scope: str, tokens: TokenStore, en
                            policy: LeaguePolicy, term: Term = Term()) -> "Optional[str]":
     """The entry code of somebody who is already a member, the same one every time it is asked for in a round.
     ``None`` when the league has no course for the entry, or when the day to count from is not known
-    (:func:`entry_opened_on`). A member of another company is refused."""
+    (:func:`entry_opened_on`). A member of another company is refused, and so is an entry for what is not a
+    course (:func:`~cogno_praxis.league.tokens.is_course`), which is a configuration to repair."""
     if member.scope != scope:
         raise ValueError("the member is of another company")
     opened_on = entry_opened_on(member, term)
@@ -102,11 +104,14 @@ async def issue_personal(tokens: TokenStore, *, scope: str, event_key: str, hero
     ``opened_on``. All of that counts for a new event only. For a known one the code is the first, whatever
     has changed since.
 
-    With no hero or no contact the token would be a whole class's, so that is refused before anything is
-    written. What the store answers is checked before the code is made, so a row of somebody else never
-    becomes a code (:class:`~cogno_praxis.league.tokens.TokenRefused`). An error of the store is raised."""
+    With no hero or no contact the token would be a whole class's, and a reserved word is no course
+    (:func:`~cogno_praxis.league.tokens.is_course`), so those are refused before anything is written. What the
+    store answers is checked before the code is made, so a row of somebody else never becomes a code
+    (:class:`~cogno_praxis.league.tokens.TokenRefused`). An error of the store is raised."""
     if not hero or not contact:
         raise TokenRefused("a personal opening says whose it is")
+    if not is_course(opening.discipline_id):
+        raise TokenRefused("the course of an opening is not a course")
     if type(days) is not int:
         raise TokenRefused("days must be an int")
     try:

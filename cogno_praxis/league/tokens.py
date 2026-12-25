@@ -48,7 +48,7 @@ from cogno_praxis.league.records import COURSE_ID_RE, FINAL_EXAM
 
 __all__ = [
     "OPENING", "CREDIT", "BADGE", "QUESTION_PLACE", "TOKEN_KINDS",
-    "REASON_WORK", "REASON_QUESTION", "REASON_EXTRA", "REASONS", "LEAGUE_COURSE",
+    "REASON_WORK", "REASON_QUESTION", "REASON_EXTRA", "REASONS", "LEAGUE_COURSE", "RESERVED_COURSES",
     "LeagueToken", "TokenRefused", "TokenStore", "InMemoryTokenStore",
     "is_course", "new_number", "same_number", "validate_token", "check_reissue", "check_extras",
     "question_place", "opening_code_of", "badge_code_of", "credit_of",
@@ -159,13 +159,17 @@ def _day(value: object, name: str) -> date:
     return day
 
 
+#: The two words that look like the id of a course and are none. A course called :data:`LEAGUE_COURSE` would
+#: have no limit of extra credits, and one called :data:`~cogno_praxis.league.records.FINAL_EXAM` would be
+#: passed by the last exam.
+RESERVED_COURSES = (LEAGUE_COURSE, FINAL_EXAM)
+
+
 def is_course(value: object) -> "TypeGuard[str]":
     """Whether ``value`` may be the id of a course that opens:
-    :data:`~cogno_praxis.league.records.COURSE_ID_RE`, and neither of the two reserved words. A course called
-    :data:`LEAGUE_COURSE` would have no limit of extra credits, and one called
-    :data:`~cogno_praxis.league.records.FINAL_EXAM` would be passed by the last exam."""
+    :data:`~cogno_praxis.league.records.COURSE_ID_RE`, and none of :data:`RESERVED_COURSES`."""
     return (isinstance(value, str) and COURSE_ID_RE.fullmatch(value) is not None
-            and value not in (LEAGUE_COURSE, FINAL_EXAM))
+            and value not in RESERVED_COURSES)
 
 
 # ── the number ───────────────────────────────────────────────────────────────────────────────────────
@@ -330,7 +334,10 @@ class TokenStore(Protocol):
         returns the highest there is; do the read and the write under one lock of the member's level, or two
         deliveries at once are paid twice."""
 
-    async def by_number(self, scope: str, number: int) -> "Optional[LeagueToken]": ...
+    async def by_number(self, scope: str, number: int) -> "Optional[LeagueToken]":
+        """The row with this number, or ``None``. The number alone proves nothing: whoever saw a code in a room
+        can write another one with the same number in it, and this finds the row. Before an opening code that
+        somebody brought is honoured, compare ALL of it with :func:`opening_code_of` of the row."""
 
     async def class_opening(self, scope: str, group: str, course: str, level: str) -> "Optional[LeagueToken]":
         """The last opening a class was given, by ``issued_at`` and then by ``number``. A member's own is
