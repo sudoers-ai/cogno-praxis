@@ -158,7 +158,7 @@ def test_numbers_are_compared_in_constant_time(monkeypatch):
 
 @pytest.mark.parametrize("one", [0, -1, 1 << 24, True, None, "5", 5.0], ids=repr)
 def test_what_is_no_number_is_the_same_as_nothing(one):
-    assert not T.same_number(one, one)
+    assert not T.same_number(one, one) and not T.same_number(one, 5) and not T.same_number(5, one)
 
 
 async def test_a_number_is_looked_for_without_stopping_at_the_first_match(monkeypatch):
@@ -185,11 +185,25 @@ def test_the_module_writes_no_log():
 
 @pytest.mark.parametrize("row", [
     opening(), opening(number=0), opening(number=1 << 24), credit("c", number=9), badge(number=9),
-    opening(number=9, opened_on=None), opening(number=9, due_on=None), opening(number=9, due_on="soon"),
-], ids=["not_issued", "zero", "too_big", "credit", "badge", "no_start", "no_end", "unreadable"])
+    opening(number=9, kind=BADGE), opening(number=9, opened_on=None), opening(number=9, due_on=None), opening(number=9, due_on="soon"),
+], ids=["not_issued", "zero", "too_big", "credit", "badge", "badge_with_days", "no_start", "no_end", "unreadable"])
 def test_only_a_stored_opening_has_its_code(row):
     with pytest.raises(TokenRefused):
         T.opening_code_of(row)
+
+
+@pytest.mark.parametrize("name", ["opened_on", "due_on"])
+def test_a_stored_day_that_cannot_be_read_is_named(name):
+    with pytest.raises(TokenRefused) as refused:
+        T.opening_code_of(opening(number=9, **{name: "soon"}))
+    assert str(refused.value).split()[0] == name
+
+
+def test_the_first_number_and_the_first_hero_are_like_any_other():
+    assert T.same_number(1, 1) and T.same_number((1 << 24) - 1, (1 << 24) - 1) and not T.same_number(1, 2)
+    assert T.opening_code_of(opening(number=1)).startswith("OS-")
+    assert T.badge_code_of(badge(number=1)).startswith("BRASAO-")
+    assert T.credit_of(credit("c", hero=1, coins=5)) == Credit("c", 5, "")
 
 
 @pytest.mark.parametrize("row", [badge(), badge(number=True), credit("c", number=9), opening(number=9)],
@@ -223,12 +237,16 @@ BAD = {
     "no_course": opening(course=""), "no_group": credit("c", group=" "), "group_none": opening(group=None),
     "level": opening(level="expert"), "level_none": credit("c", level=None),
     "kind": opening(kind="receipt"), "kind_none": opening(kind=None),
+    "kind_with_a_release": replace(place(), kind="receipt"),
     "hours": opening(hours=1024), "hours_below": opening(hours=-1), "hours_bool": opening(hours=True),
     "hours_float": opening(hours=15.5), "hours_clock": opening(hours="15:30"),
     "minutes": opening(minutes=1024), "minutes_float": opening(minutes=30.0), "hint": opening(hint_pct=101),
+    "minutes_below": opening(minutes=-1), "hint_below": opening(hint_pct=-1),
     "hint_nan": opening(hint_pct=float("nan")),
     "opening_reason": opening(reason=REASON_WORK), "opening_coins": opening(coins=1),
-    "opening_value": opening(value=1), "opening_complete": opening(complete=True),
+    "opening_value": opening(value=1), "opening_value_below": opening(value=-1),
+    "opening_coins_below": opening(coins=-1), "badge_below": badge(-1),
+    "place_value_below": replace(place(), value=-1), "opening_complete": opening(complete=True),
     "hero_alone": opening(hero=HERO), "contact_alone": opening(contact=CONTACT),
     "contact_none": opening(contact=None), "contact_blank": opening(hero=HERO, contact="  "),
     "hero_false": opening(hero=False), "hero_too_big": opening(hero=1 << 30, contact=CONTACT),
@@ -245,7 +263,7 @@ BAD = {
     "credit_end": credit("c", due_on="2031-04-18"), "question_complete": credit("c", complete=True),
     "complete_int": work("w", 5, complete=1),
     "badge_nobody": badge(hero=0), "badge_no_contact": badge(contact=""), "badge_reason": badge(reason="extra"),
-    "badge_coins": badge(coins=1), "badge_too_big": badge(16_384), "badge_end": badge(due_on="2031-04-18"),
+    "badge_coins": badge(coins=1), "badge_coins_below": badge(coins=-1), "badge_too_big": badge(16_384), "badge_end": badge(due_on="2031-04-18"),
     "badge_complete": badge(complete=True),
     "place_nobody": place(hero=0), "place_no_contact": place(contact=""), "place_no_release": place(since=""),
     "place_value": replace(place(), value=1), "place_coins": replace(place(), coins=1),
@@ -275,10 +293,16 @@ def test_a_refusal_never_has_the_value(token, secret):
 
 @pytest.mark.parametrize("limit", [None, True, -1, 2.0, "3", float("inf"), float("nan")], ids=repr)
 def test_a_limit_of_extras_that_is_no_number_is_refused_and_never_unlimited(limit):
-    with pytest.raises(TokenRefused):
+    with pytest.raises(TokenRefused, match="^max_extras "):
         T.validate_token(opening(), max_extras=limit)
-    with pytest.raises(TokenRefused):
+    with pytest.raises(TokenRefused, match="^max_extras "):
         new_store(max_extras=limit)
+
+
+async def test_a_store_may_have_a_limit_of_none():
+    store = new_store(max_extras=0)
+    with pytest.raises(TokenRefused):
+        await store.issue(credit("x", reason=REASON_EXTRA))
 
 
 def test_with_a_limit_of_none_only_the_leagues_own_extras_pass():
@@ -296,6 +320,31 @@ def test_the_id_of_a_course(value, good):
     assert T.is_course(value) is good
 
 
+@pytest.mark.parametrize("name,value", [
+    ("hours", 1024), ("minutes", 1024), ("hint_pct", 101), ("hero", -1), ("coins", 1), ("value", 1),
+    ("due_on", "friday"), ("opened_on", "friday"), ("scope", ""), ("event_key", ""), ("course", ""), ("group", "")])
+def test_a_refusal_says_which_field(name, value):
+    with pytest.raises(TokenRefused) as refused:
+        T.validate_token(opening(**{name: value}), max_extras=1)
+    assert str(refused.value).split()[0] == name
+
+
+@pytest.mark.parametrize("name,token", [
+    ("contact", badge(contact="")), ("hero", badge(hero=0)), ("coins", badge(coins=1)), ("value", credit("c", 0)),
+    ("value", badge(-1)), ("value", replace(place(), value=1)), ("opened_on", place(since=""))],
+    ids=["contact", "hero", "coins", "value", "badge", "place", "opened_on"])
+def test_a_refusal_of_a_members_token_says_which_field(name, token):
+    with pytest.raises(TokenRefused) as refused:
+        T.validate_token(token, max_extras=1)
+    assert str(refused.value).split()[0] == name
+
+
+def test_a_token_says_nothing_it_was_not_given():
+    bare = LeagueToken(SCOPE, OPENING, "k")
+    assert (bare.number, bare.hero, bare.coins, bare.value, bare.hours, bare.minutes, bare.hint_pct) == (0,) * 7
+    assert (bare.opened_on, bare.due_on, bare.issued_at, bare.complete) == (None, None, None, False)
+
+
 @pytest.mark.parametrize("change", [
     {"scope": OTHER}, {"kind": QUESTION_PLACE}, {"hero": 5}, {"course": "lamps"}, {"level": "mid"},
     {"reason": REASON_EXTRA}, {"kind": BADGE}], ids=lambda c: next(iter(c)))
@@ -310,6 +359,7 @@ def test_what_an_event_may_change():
     T.check_reissue(opening(), opening(due_on="2031-05-30", group="elsewhere", hours=3))
     T.check_reissue(credit("c", 25), credit("c", 999, contact="contact-iris-2"))
     T.check_reissue(badge(), badge(course="lamps", level="mid"))
+    T.check_reissue(work("w", 25), work("w", 25, contact="contact-iris-2"))
 
 
 def test_the_work_and_the_badge_of_an_event_keep_their_number():
@@ -330,9 +380,9 @@ def test_a_credit_for_the_book():
 
 
 @pytest.mark.parametrize("token", [
-    opening(coins=5), badge(coins=5), place(), credit("x", coins=5, reason=REASON_EXTRA), credit("c", hero=0),
+    opening(coins=5), badge(coins=5), replace(credit("c", coins=5), kind=BADGE), place(), credit("x", coins=5, reason=REASON_EXTRA), credit("c", hero=0),
     credit("c", hero=-3), credit("", coins=5)],
-    ids=["opening", "badge", "place", "extra", "nobody", "below_zero", "no_event"])
+    ids=["opening", "badge", "badge_with_a_reason", "place", "extra", "nobody", "below_zero", "no_event"])
 def test_what_makes_no_new_coins(token):
     assert T.credit_of(token) is None
 
@@ -382,6 +432,7 @@ async def pays_only_what_the_work_grew(store):
     assert (first.coins, first.value, more.coins, more.value) == (60, 60, 35, 95)
     for total in (95, 80):
         assert await store.issue(work(f"w-again-{total}", total)) == more
+    assert await store.issue(work("w-1", 60)) == first
     assert await store.credited_work(SCOPE, HERO, COURSE, "junior") == 95
     assert await store.coin_total(SCOPE, HERO) == 95 and len(await store.of_hero(SCOPE, HERO)) == 2
     with pytest.raises(TokenRefused):
@@ -441,6 +492,7 @@ async def has_nothing_for_hero_zero(store):
 
 async def gives_a_badge_once_and_no_coins_for_it(store):
     first = await store.issue(badge(12))
+    assert first.coins == 0
     assert await store.issue(badge(12, course="lamps")) == first
     await store.issue(badge(11))
     assert [row.value for row in await store.badges_of(SCOPE, HERO)] == [11, 12]
@@ -518,7 +570,7 @@ def test_the_store_in_memory_is_a_token_store():
 ], ids=["by_number", "class_opening", "of_contact", "of_hero", "badges_of", "coin_total", "credited_work",
         "credits_since", "take_question_place"])
 async def test_a_question_without_a_company_is_refused(ask, scope):
-    with pytest.raises(TokenRefused):
+    with pytest.raises(TokenRefused, match="^scope "):
         await ask(new_store(), scope)
 
 
@@ -527,6 +579,26 @@ async def test_a_quota_that_is_no_number_is_refused_and_never_unlimited(quota):
     with pytest.raises(TokenRefused):
         await new_store().take_question_place(SCOPE, group=GROUP, course=COURSE, level="junior", since="x",
                                               hero=HERO, contact=CONTACT, quota=quota)
+
+
+@pytest.mark.parametrize("change", [{"hero": 0}, {"contact": ""}, {"group": ""}, {"course": ""}, {"level": "x"},
+                                    {"since": ""}], ids=lambda c: next(iter(c)))
+async def test_a_place_that_says_too_little_is_refused(change):
+    store = new_store()
+    with pytest.raises(TokenRefused):
+        await store.take_question_place(SCOPE, **{
+            "group": GROUP, "course": COURSE, "level": "junior", "since": "x", "hero": HERO, "contact": CONTACT,
+            "quota": 3, **change})
+    assert store._rows == {}
+
+
+async def test_the_credits_since_a_time_are_in_the_order_they_were_issued():
+    clock = Clock()
+    store = new_store(now=clock)
+    await store.issue(credit("later"))
+    clock.at = START - timedelta(hours=1)
+    await store.issue(credit("sooner"))
+    assert [row.event_key for row in await store.credits_since(SCOPE, "2031-03-09")] == ["sooner", "later"]
 
 
 @pytest.mark.parametrize("since", ["", "yesterday", None, 7], ids=repr)

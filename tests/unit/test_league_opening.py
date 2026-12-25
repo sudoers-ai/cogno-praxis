@@ -173,6 +173,15 @@ async def test_a_bad_request_is_refused_whole(change):
     assert tokens._rows == {}
 
 
+@pytest.mark.parametrize("name,change", [
+    ("scope", {"scope": ""}), ("group", {"group": ""}), ("course", {"course": ""}), ("hours", one(hours=1024)),
+    ("minutes", one(minutes=1024)), ("hint_pct", one(hint_pct=101)), ("due_on", one(due_on="soon"))],
+    ids=lambda v: v if isinstance(v, str) else "")
+def test_a_refusal_says_which_field(name, change):
+    with pytest.raises(OpeningRefused, match=f"^{name} "):
+        plan_openings(**asked(**change))
+
+
 def test_the_highest_rate_and_the_whole_hint_are_accepted():
     level, = plan_openings(**asked(**one(hours=1023, minutes=1023, hint_pct=100))).levels
     assert (level.hours, level.minutes, level.hint_pct) == (1023, 1023, 100)
