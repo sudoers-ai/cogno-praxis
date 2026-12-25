@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased — the voice prompts carry no emoji clause; `league`: public names, course tokens, the entry block, stories, narrations, plays, exams, the practice lab and the token book; `scheduler`: the reader of the appointment listing; `admin`: administrative changes awaiting a decision; `seller`: orders, payment receipts and the images of a catalogue item
+## Unreleased — the voice prompts carry no emoji clause; `league`: public names, course tokens, the entry block, stories, narrations, plays, exams, the practice lab and the token book; `scheduler`: the reader of the appointment listing and the service the contact named; `admin`: administrative changes awaiting a decision; `seller`: orders, payment receipts and the images of a catalogue item
 
 ### Added — `admin`: administrative changes awaiting a decision
 
@@ -121,6 +121,13 @@ by which a privileged change waits for the administrator's decision. No tool rea
   `rekey_map_from_dicts`, `safe_moves` and `apply_catalog_rekey` say what a saved catalogue moves
   or removes. Pillow is imported inside `reencode` only; without it the call raises
   `ImagingUnavailable`.
+
+### Added — `scheduler.catalog`: the service the contact named
+
+- **`service_id_by_said(sid, items, said, *, names_written_in)`**: the catalog id of the ONE item
+  the contact's own words name, when the `service_id` an executor passed resolves nothing (it read
+  a translation, so «Coloração» arrived as «coloration»). An argument that resolves wins, and two
+  names, two items of one name or none change nothing. The reader of names in a text is the caller's.
 
 ## 0.1.20 — `league`: the `AFIL-` sponsor code
 
