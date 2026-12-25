@@ -584,10 +584,15 @@ import sys
 from cogno_mcp import MCPDispatcher, stdio_session
 
 async with stdio_session(sys.executable, args=["-m", "cogno_praxis.scheduler.server"]) as s:
-    dispatcher = await MCPDispatcher.create(s)
+    # `AsCaller` is examples/as_caller.py: who is writing, said by the host in every call
+    dispatcher = AsCaller(await MCPDispatcher.create(s), identity_id="ana", role="GUEST")
     # bind to the SECRETARY persona + run the pipeline:
     await pipe.run_turn(ctx, cfg, dispatcher=dispatcher)     # cogno-soma
 ```
+
+**The agenda refuses a call that does not carry the caller's role.** Listing, confirming, completing,
+moving and cancelling take `identity_id` and `role`, which the host fills and the model never sees. See
+[`docs/HOST_INTEGRATION.md` §8](docs/HOST_INTEGRATION.md), «Whose rows a call may touch».
 
 Tool **annotations** (`readOnlyHint` / `destructiveHint`) flow through cogno-mcp into
 the EGO's read-only mask + confirmation gate — e.g. `cancel_appointment` is destructive,

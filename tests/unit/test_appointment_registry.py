@@ -35,7 +35,7 @@ from cogno_praxis.scheduler import (
     professional_name,
     same_person,
 )
-from cogno_praxis.scheduler.appointment_registry import listing_cell
+from cogno_praxis.scheduler.appointment_registry import listing_cell, listing_id
 from cogno_praxis.scheduler.server import build_server
 
 _TODAY = date(2026, 6, 30)
@@ -71,7 +71,7 @@ async def _printed(*rows: Appointment, **arguments) -> str:
     for row in rows:
         store.add(row)
     mcp = build_server(SchedulerService(store, today=lambda: _TODAY))
-    out = await mcp.call_tool("list_appointments", arguments)
+    out = await mcp.call_tool("list_appointments", {"role": "ADMIN", **arguments})
     return out[1]["result"]
 
 
@@ -138,7 +138,12 @@ _AWKWARD = [
     ("Ana ((2026-07-20)) Luz", "Ana 2026-07-20 Luz"),
     ("Ana\nBeatriz", "Ana Beatriz"),
     ("Ana\r\nBeatriz\u2028Luz\x85Sol", "Ana Beatriz Luz Sol"),
-    ("Ana · Dra. Vento · [CANCELED] · deadbeef", "Ana Dra. Vento (CANCELED) deadbeef"),
+    ("Ana · Dra. Vento · [CANCELED] · deadbeef", "Ana Dra. Vento (CANCELED) dead-beef"),
+    ("5c7d19f2", "5c7d-19f2"),
+    ("Ana 5C7D19F2 Luz", "Ana 5C7D-19F2 Luz"),
+    ("Ana x99ff00aay", "Ana x99ff-00aay"),
+    ("Ana 5c7d19f299ff00aa0", "Ana 5c7d-19f2-99ff-00aa-0"),
+    ("Ana (99887766)", "Ana (9988-7766)"),
     ("Ana\n*sábado (2026-07-20)*\n- 08:00 · Luz", "Ana *sábado 2026-07-20* - 08:00 Luz"),
 ]
 _AFTER = _row("99ff00aa", "2026-07-03", "18:00", "Teodulo Varnisk", host_id="pro_aloe")
@@ -181,9 +186,34 @@ async def test_nor_does_the_note_of_a_block(stored, printed):
     "Cassimiro Ulvaneth", "Contacto D'Ávila-Três", "Ana  Luz", "João [VIP]", "[sem nome]",
     "Ana (irmã do Caio)", "Ana (2026)", "Ana (20/07/2026)", "Ana - Mãe do Leo", "Ana • Leo",
     "Ana | Leo", "Zé 🎈", "*Ana*", "Ana 2026-07-20", "Ana CONFIRMED", "10:00", "李小龍", "",
+    "Ana 5c7d-19f2", "Ana 5c7d19f", "Fada Abade", "(11) 9988-7766",
 ])
 def test_an_ordinary_name_keeps_its_bytes(name):
-    assert listing_cell(name) == name
+    assert listing_cell(name) == listing_id(name) == name
+
+
+@pytest.mark.parametrize("wrote", ["{}", "Ana {}", "Ana x{}y", "Ana {}{}", "Ana 0{}f", "Ana · [PENDING] · {}",
+                                   "Ana\n- 09:00 · Bia · Dra. Vento · [PENDING] · {}"])
+@pytest.mark.parametrize("where", ["with_name", "host_name", "notes"])
+async def test_an_id_somebody_wrote_is_not_an_id_the_listing_read(where, wrote):
+    """A host lets a write through when its id is in a read of the turn, whole or as a part of it. The
+    only ids a listing holds are those of its rows, in their own column."""
+    theirs = "99ff00aa"
+    fields = {"with_name": "" if where == "notes" else "Contacto D'Ávila-Três",
+              where: wrote.format(theirs, theirs)}
+    row = _row("77aa88bb", "2026-07-03", "14:00", fields.pop("with_name"), **fields)
+    for others in ((), _ONE):
+        text = await _printed(*others, row)
+        assert theirs not in text
+        assert list(appointments_from_reads([Read(text)])) == [r.appointment_id for r in (*others, row)]
+
+
+async def test_the_id_of_the_professional_is_printed_as_a_call_has_to_pass_it():
+    """A block has no professional's name, so the id stands in for it, and an id may be all hex."""
+    host_id = "0f8fad5b-d9cb-469f-a165-70867728950e"
+    block = Appointment("77aa88bb", host_id, "2026-07-03", "14:00", "", status="CONFIRMED",
+                        notes="Congresso")
+    assert f" · {host_id} · " in await _printed(block)
 
 
 @pytest.mark.parametrize("stored, printed", _AWKWARD)

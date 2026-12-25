@@ -72,11 +72,11 @@ def test_a_revived_long_booking_cannot_land_on_one_made_inside_its_interval():
     st, svc = _svc(_CATALOG)
     x = svc.book("pro_quintino", TOMORROW, "10:00", "Belmira Quostral",
                  service_id="service:Coloração Vendrim")
-    svc.cancel(x.appointment_id, "mudou de ideia")
+    svc.cancel(x.appointment_id, "mudou de ideia", role="ADMIN")
     svc.book("pro_quintino", TOMORROW, "11:00", "Odilse Ferrantim",
              service_id="service:Manicure Ostral")
     with pytest.raises(SchedulerError, match="cannot return to the agenda"):
-        svc.update_status(x.appointment_id, "CONFIRMED")
+        svc.update_status(x.appointment_id, "CONFIRMED", role="ADMIN")
     assert _active(st) == [("11:00", 30)]                      # no overlap survives
     assert st.appointments[x.appointment_id].status == CANCELED
 
@@ -85,10 +85,10 @@ def test_control_a_revival_with_nothing_in_its_interval_returns():
     st, svc = _svc(_CATALOG)
     x = svc.book("pro_quintino", TOMORROW, "10:00", "Belmira Quostral",
                  service_id="service:Coloração Vendrim")
-    svc.cancel(x.appointment_id, "mudou de ideia")
+    svc.cancel(x.appointment_id, "mudou de ideia", role="ADMIN")
     svc.book("pro_quintino", TOMORROW, "14:00", "Odilse Ferrantim",
              service_id="service:Manicure Ostral")
-    appt, changed = svc.update_status(x.appointment_id, "CONFIRMED")
+    appt, changed = svc.update_status(x.appointment_id, "CONFIRMED", role="ADMIN")
     assert changed and appt.status == "CONFIRMED"
     assert _active(st) == [("10:00", 120), ("14:00", 30)]
 
@@ -99,11 +99,11 @@ def test_a_reschedule_and_a_revival_write_through_update_if_free():
     st, svc = _svc(_CATALOG, store)
     x = svc.book("pro_quintino", TOMORROW, "10:00", "Belmira Quostral",
                  service_id="service:Coloração Vendrim")
-    svc.reschedule(x.appointment_id, LATER, "14:00")
+    svc.reschedule(x.appointment_id, LATER, "14:00", role="ADMIN")
     assert (store.guarded_updates, store.plain_updates) == (1, 0)
-    svc.cancel(x.appointment_id, "mudou de ideia")
+    svc.cancel(x.appointment_id, "mudou de ideia", role="ADMIN")
     plain_after_cancel = store.plain_updates
-    svc.update_status(x.appointment_id, "CONFIRMED")
+    svc.update_status(x.appointment_id, "CONFIRMED", role="ADMIN")
     assert store.guarded_updates == 2 and store.plain_updates == plain_after_cancel
 
 
@@ -114,7 +114,7 @@ def test_control_a_routine_confirm_keeps_the_plain_update():
     x = svc.book("pro_quintino", TOMORROW, "10:00", "Belmira Quostral",
                  service_id="service:Coloração Vendrim")
     assert x.status == "PENDING"                    # the professional does not auto-confirm
-    svc.update_status(x.appointment_id, "CONFIRMED")
+    svc.update_status(x.appointment_id, "CONFIRMED", role="ADMIN")
     assert store.guarded_updates == 0 and store.plain_updates == 1
 
 
@@ -151,7 +151,7 @@ def test_a_long_reschedule_onto_lunch_is_refused_with_where_it_fits():
     x = svc.book("pro_quintino", TOMORROW, "09:00", "Belmira Quostral",
                  service_id="service:Coloração Vendrim")
     with pytest.raises(SchedulerError) as exc:
-        svc.reschedule(x.appointment_id, LATER, "11:00")
+        svc.reschedule(x.appointment_id, LATER, "11:00", role="ADMIN")
     assert "Starts where it fits" in str(exc.value)
     assert st.appointments[x.appointment_id].time == "09:00"
 

@@ -25,7 +25,7 @@ from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations
 
 from cogno_praxis.render import Field, render_block
-from cogno_praxis.scheduler.appointment_registry import listing_cell
+from cogno_praxis.scheduler.appointment_registry import listing_cell, listing_id
 from cogno_praxis.scheduler.catalog import (
     CatalogTotalError,
     catalog_from_config,
@@ -169,11 +169,13 @@ def _appt_record(a: Appointment) -> "dict[str, str]":
 
     The three free texts (the name, the professional's, the note of a block) go through
     ``listing_cell``: the line is read back by position, and a name that carried the separator or
-    a bracketed status would be read as cells of its own. An ordinary name keeps its bytes."""
+    a bracketed status would be read as cells of its own, or, with something shaped like an
+    appointment's id in it, as an id this listing never read. An ordinary name keeps its bytes, and
+    so does the professional's id when it stands in for the name."""
     who = (listing_cell(a.with_name) if a.with_name.strip()
            else f"[BLOQUEIO: {listing_cell(a.notes) or 'Bloqueado'}]")
     return {"day": _day_header(a.date), "time": a.time, "who": who,
-            "host": listing_cell(a.host_name) or listing_cell(a.host_id),
+            "host": listing_cell(a.host_name) or listing_id(a.host_id),
             "status": f"[{a.status}]", "id": a.appointment_id}
 
 

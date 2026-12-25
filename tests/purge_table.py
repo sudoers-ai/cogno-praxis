@@ -18,7 +18,7 @@ from cogno_praxis.scheduler.store import CONFIRMED, Appointment, Host
 SPELLINGS = ("g-1", " g-1", "g-1 ", "  g-1  ", "\tg-1\n")
 BLANKS = ("", "   ", "\t\n", None)
 
-_THEIRS = frozenset({"their agenda", "their booking", "their older booking"})
+_THEIRS = frozenset({"their agenda", "their older agenda", "their booking", "their older booking"})
 #: ``(stored, asked, the appointments that go)``.
 CASES: "list[tuple[str, Any, frozenset[str]]]" = [
     *((stored, asked, _THEIRS) for stored in SPELLINGS for asked in SPELLINGS),
@@ -34,10 +34,18 @@ CASES: "list[tuple[str, Any, frozenset[str]]]" = [
 CASE_IDS = [f"stored {stored!r}, asked {asked!r}" for stored, asked, _ in CASES]
 
 
+def _older(stored: str) -> "tuple[str, str]":
+    """Two more spellings of the same id, one only the schedule holds and one only the catalogue. No
+    question of :data:`CASES` is asked in either, so a store finds each where it is or not at all."""
+    return f"\r{stored}", f"{stored}\r"
+
+
 def _seed(store: Any, stored: str) -> None:
-    for host_id in (stored, "g-10", "dr"):
+    in_the_schedule, in_the_catalogue = _older(stored)
+    for host_id in (stored, in_the_catalogue, "g-10", "dr"):
         store.put_host(Host(host_id, "Dr. Tavorin", "GP"))
-    rows = [("their agenda", stored, "c-7", "Zilda"), ("their booking", "dr", stored, "Ana"),
+    rows = [("their agenda", stored, "c-7", "Zilda"),
+            ("their older agenda", in_the_schedule, "c-8", "Ivo"), ("their booking", "dr", stored, "Ana"),
             # a spelling no professional's row has: only the listing of a guest finds it
             ("their older booking", "dr", f"{stored} ", "Ana"),
             ("longer id", "g-10", "g-10", "Bob"), ("longer at the front", "dr", "xg-1", "Cid"),
@@ -58,7 +66,8 @@ def check_purge(store: Any, neighbour: Any, stored: str, asked: Any, gone: "froz
     _seed(store, stored)
     _seed(neighbour, stored)
     appointments, hosts = _held(store)
-    no_longer_listed = {stored} if gone == _THEIRS else {"g-10"} if "longer id" in gone else set()
+    no_longer_listed = ({stored, _older(stored)[1]} if gone == _THEIRS
+                        else {"g-10"} if "longer id" in gone else set())
 
     assert store.purge_identity(asked) == len(gone)
 

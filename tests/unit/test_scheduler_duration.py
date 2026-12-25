@@ -145,7 +145,7 @@ def test_reschedule_a_long_booking_onto_an_occupied_interval_is_refused_with_alt
     svc.book("krusvel", TOMORROW, "14:30", "Odilse Trankave Murno", service_id="service:manicure")
     # Move the 2-hour colour to 14:00 → its [14:00,16:00) swallows the 14:30 manicure → refuse.
     with pytest.raises(SchedulerError) as ei:
-        svc.reschedule(colour.appointment_id, TOMORROW, "14:00")
+        svc.reschedule(colour.appointment_id, TOMORROW, "14:00", role="ADMIN")
     assert "already booked" in str(ei.value)
     # The colour did not move.
     assert svc.store.get(colour.appointment_id).time == "09:00"
@@ -155,7 +155,7 @@ def test_reschedule_a_long_booking_to_a_free_interval_moves_it():
     svc = _svc([_service("coloracao", 120, ["krusvel"])])
     colour = svc.book("krusvel", TOMORROW, "09:00", "Belmira Quostral Vendrim",
                       service_id="service:coloracao")
-    moved = svc.reschedule(colour.appointment_id, LATER, "14:00")
+    moved = svc.reschedule(colour.appointment_id, LATER, "14:00", role="ADMIN")
     assert moved.date == LATER and moved.time == "14:00" and moved.duration_minutes == 120
 
 

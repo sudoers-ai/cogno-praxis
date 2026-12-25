@@ -23,7 +23,8 @@ import sys
 from cogno_mcp import MCPDispatcher, stdio_session
 
 async with stdio_session(sys.executable, args=["-m", "cogno_praxis.scheduler.server"]) as s:
-    scheduler = await MCPDispatcher.create(s)
+    # who is asking, in every call: the agenda refuses one with no role (`examples/as_caller.py`)
+    scheduler = AsCaller(await MCPDispatcher.create(s), identity_id=contact.id, role=contact.role)
     # compose with other sources the persona allows:
     from cogno_anima.tools import CompositeDispatcher
     dispatcher = CompositeDispatcher([scheduler, cortex_skills, native_tools])
@@ -376,20 +377,38 @@ variables (`PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD`) — see the README, «Dev
 ### Whose rows a call may touch
 
 Send `identity_id` and `role` with every scheduler call that takes them. The library does not know who
-is calling: a call with no `role` is not scoped by one, and on the four that change an appointment that
-means **the owner is not checked**.
+is calling, so **a call that does not say it is refused**, before the store is asked. No role, a blank
+one and a value that is no text are the same: nobody said. A role the vertical does not know is not
+staff: it reads the bookings of its own id and changes nothing. A role is read whatever its case and
+exactly as it is written otherwise: `" ADMIN "` is one the vertical does not know.
 
 | Door | Whose rows, with a `role` | A blank id | With no `role` |
 | --- | --- | --- | --- |
-| `list_appointments` | a `GUEST` reads the bookings whose `guest_id` is their id, an `EMPLOYEE` the agenda whose `host_id` is, an oversight role all of them | an empty list, unless the role is an oversight one | an id and no filter: the bookings of that guest. A filter (`host_id`, `guest_id`, `with_name`): what the filter names, whoever asks. Neither: the whole scope |
-| `cancel_appointment`, `reschedule_appointment`, `confirm_appointment`, `complete_appointment` | the same rows, and any other is refused | refused, unless the role is an oversight one | **the owner is not checked**: the id of the appointment is enough, whatever `identity_id` says |
+| `list_appointments` | a `GUEST` reads the bookings whose `guest_id` is their id, an `EMPLOYEE` the agenda whose `host_id` is, an oversight role all of them, or the part a filter (`host_id`, `guest_id`, `with_name`) names. For the others a filter is ignored | refused, unless the role is an oversight one | refused, whatever id or filter comes with it |
+| `cancel_appointment`, `reschedule_appointment`, `confirm_appointment`, `complete_appointment` | the same rows, and any other is refused; a role the vertical does not know changes none | refused, unless the role is an oversight one | refused, whether or not the appointment exists |
 | `purge_identity`, on both scheduler stores | takes no role: the agenda, the bookings and the catalogue entry of that id | removes nothing | call it from your own deletion of a person, never for a visitor |
 | `OrderStore.list(identity_id=…)` | takes no role: the orders of that contact. `None` is no filter, the whole tenant | an empty list | the host decides who may ask |
 | `InMemoryOrderReceiptStore.delete_for_identity` | takes no role: the receipts that contact sent | removes nothing | call it from your own deletion of a person |
 
 A booking made for somebody with no id has no owner either, so only an oversight role and the
-professional read it afterwards. A call with no role is the standalone demo's, not a way to say «a
-visitor»: a visitor you have no id for is a `GUEST` with a blank one.
+professional read it afterwards. A visitor you have no id for is a `GUEST` with a blank one: they may
+book, and are refused a listing, because «No appointments found.» would be an answer nobody looked up.
+Give a visitor an id of the session and they read and change what they booked in it.
+
+A refusal is a failed tool result, and the model reads its sentence. The two that say who is asking is
+missing are your wiring, not the contact's mistake: `examples/as_caller.py` is the smallest wrapper that
+fills the three fields and hides them from the model.
+
+**The library obeys the `role` it is given.** Take `role` and `identity_id` from your own session, and
+strip any that arrive inside a model's tool-call arguments: a call in which the model wrote
+`role="ADMIN"` is answered as an administrator's.
+
+**Four tools that write take no role, and a host must gate them itself**: `block_schedule`,
+`set_schedule_settings`, `set_auto_confirm` and `book_appointment`. Whoever holds one runs it, on any
+professional's agenda. The example does not offer the first three to a visitor and refuses them by
+name, and in `book_appointment` it writes the visitor's own id as `guest_id`, whatever the model wrote.
+Staff book for a client, so there it writes no `guest_id`: add the client's, if your host knows it.
+The reads of the roster, the catalogue, the free hours and the settings take no role either.
 
 A persistent store of your own answers a blank id the same way: `cogno_praxis.authorship` has the two
 functions the library compares with, `caller_id` and `recorded_by`.

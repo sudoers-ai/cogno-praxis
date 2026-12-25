@@ -112,6 +112,7 @@ async def main() -> None:
                     help="scripted message (repeatable); omit for the interactive REPL")
     args = ap.parse_args()
 
+    from as_caller import AsCaller
     from cogno_mcp import MCPDispatcher, stdio_session
     from cogno_soma import Pipeline, SessionRunner, TurnConfig
     from cogno_synapse import CachingEmbedder, OllamaBackend, OllamaEmbedder
@@ -133,7 +134,8 @@ async def main() -> None:
     # in-memory demo catalog (Dr. Silva, Dr. Souza, Ana Reception) — cogno-mcp
     # bridges its tools into the EGO's ToolDispatcher contract.
     async with stdio_session(sys.executable, args=["-c", SERVER_LAUNCHER]) as s:
-        disp = await MCPDispatcher.create(s)
+        # The agenda refuses a call that does not say who is asking: here it is always Ana.
+        disp = AsCaller(await MCPDispatcher.create(s), identity_id="ana", role="GUEST")
         sess = SessionRunner(pipe, cfg, dispatcher=disp,
                              persona_id="SECRETARY", mcp_module="scheduler")
 

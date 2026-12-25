@@ -111,7 +111,7 @@ async def test_book_then_list_then_cancel_flow():
         {"host_id": "dr_silva", "date": "2026-07-01", "time": "09:00", "with_name": "Zilda"}))
     assert "Booked" in booked and "CONFIRMED" in booked   # dr_silva auto_confirms
 
-    listed = _text(await mcp.call_tool("list_appointments", {"with_name": "Zilda"}))
+    listed = _text(await mcp.call_tool("list_appointments", {"with_name": "Zilda", "role": "ADMIN"}))
     # the listing now shows the professional's DISPLAY name (host_name), not the raw host_id
     assert "Zilda" in listed and "Dr. Tavorin" in listed
 
@@ -128,7 +128,7 @@ async def test_complete_appointment_tool():
         {"host_id": "dr_silva", "date": "2026-07-01", "time": "09:00", "with_name": "Zilda"}))
     appt_id = booked.split()[1].rstrip(":")
     clock["d"] = date(2026, 7, 1)          # the consultation day arrives
-    out = _text(await mcp.call_tool("complete_appointment", {"appointment_id": appt_id}))
+    out = _text(await mcp.call_tool("complete_appointment", {"appointment_id": appt_id, "role": "ADMIN"}))
     assert f"Appointment {appt_id} is now COMPLETED" in out
 
 
@@ -156,16 +156,16 @@ async def test_neither_status_verb_can_reach_CANCELED():
     # parameter" is not observable from an exception, and asserting one would have been a test
     # that passes for the wrong reason. Assert the EFFECT: the extra argument changes nothing.
     out = _text(await mcp.call_tool(
-        "confirm_appointment", {"appointment_id": appt_id, "new_status": "CANCELED"}))
+        "confirm_appointment", {"appointment_id": appt_id, "new_status": "CANCELED", "role": "ADMIN"}))
     assert "is now CONFIRMED" in out, f"confirm honoured a smuggled status: {out!r}"
 
     clock["d"] = date(2026, 7, 1)
     out = _text(await mcp.call_tool(
-        "complete_appointment", {"appointment_id": appt_id, "new_status": "CANCELED"}))
+        "complete_appointment", {"appointment_id": appt_id, "new_status": "CANCELED", "role": "ADMIN"}))
     assert "is now COMPLETED" in out, f"complete honoured a smuggled status: {out!r}"
 
     # …and the row's real status in the history listing, which prints one per line.
-    history = _text(await mcp.call_tool("list_appointments", {"include_history": True}))
+    history = _text(await mcp.call_tool("list_appointments", {"include_history": True, "role": "ADMIN"}))
     row = next(line for line in history.splitlines() if appt_id in line)
     assert "[COMPLETED]" in row and "CANCELED" not in row, row
 
@@ -174,8 +174,8 @@ async def test_neither_status_verb_can_reach_CANCELED():
         "book_appointment",
         {"host_id": "dr_souza", "date": "2026-07-02", "time": "09:00", "with_name": "Bia"}))
     other_id = other.split()[1].rstrip(":")
-    _text(await mcp.call_tool("cancel_appointment", {"appointment_id": other_id}))
-    history = _text(await mcp.call_tool("list_appointments", {"include_history": True}))
+    _text(await mcp.call_tool("cancel_appointment", {"appointment_id": other_id, "role": "ADMIN"}))
+    history = _text(await mcp.call_tool("list_appointments", {"include_history": True, "role": "ADMIN"}))
     row = next(line for line in history.splitlines() if other_id in line)
     assert "[CANCELED]" in row, row
 
@@ -188,7 +188,7 @@ async def test_confirm_noop_says_already():
         "book_appointment",
         {"host_id": "dr_silva", "date": "2026-07-01", "time": "09:00", "with_name": "Zilda"}))
     appt_id = booked.split()[1].rstrip(":")   # already CONFIRMED (auto_confirm)
-    out = _text(await mcp.call_tool("confirm_appointment", {"appointment_id": appt_id}))
+    out = _text(await mcp.call_tool("confirm_appointment", {"appointment_id": appt_id, "role": "ADMIN"}))
     assert "ALREADY CONFIRMED" in out and "no change" in out
 
 
@@ -198,10 +198,10 @@ async def test_list_appointments_status_filter_tool():
                                              "time": "09:00", "with_name": "Zilda"})
     # dr_silva auto_confirms → nothing PENDING; the filter says so AND points at the
     # CONFIRMED row (a bare miss reads as "nothing to act on" — see the hint test below)
-    out = _text(await mcp.call_tool("list_appointments", {"status": "PENDING"}))
+    out = _text(await mcp.call_tool("list_appointments", {"status": "PENDING", "role": "ADMIN"}))
     assert out.startswith("No PENDING appointments found")
     assert "another status" in out
-    conf = _text(await mcp.call_tool("list_appointments", {"status": "confirmed"}))
+    conf = _text(await mcp.call_tool("list_appointments", {"status": "confirmed", "role": "ADMIN"}))
     assert "Zilda" in conf and "[CONFIRMED]" in conf
 
 
@@ -212,14 +212,14 @@ async def test_cancel_tool_with_reason():
         {"host_id": "dr_silva", "date": "2026-07-01", "time": "10:00", "with_name": "Zilda"}))
     appt_id = booked.split()[1].rstrip(":")
     out = _text(await mcp.call_tool(
-        "cancel_appointment", {"appointment_id": appt_id, "reason": "no longer needed"}))
+        "cancel_appointment", {"appointment_id": appt_id, "reason": "no longer needed", "role": "ADMIN"}))
     assert "Cancelled" in out and "no longer needed" in out
 
 
 async def test_empty_state_messages():
     empty = build_server(SchedulerService(InMemoryAppointmentStore(), today=lambda: _TODAY))
     assert "No schedulable hosts" in _text(await empty.call_tool("list_schedulable_hosts", {}))
-    assert "No appointments" in _text(await empty.call_tool("list_appointments", {}))
+    assert "No appointments" in _text(await empty.call_tool("list_appointments", {"role": "ADMIN"}))
 
 
 async def test_schedule_settings_tools():
@@ -276,7 +276,7 @@ async def test_reschedule_tool_moves_appointment():
     appt_id = booked.split()[1].rstrip(":")
     out = _text(await mcp.call_tool(
         "reschedule_appointment",
-        {"appointment_id": appt_id, "new_date": "2026-07-01", "new_time": "11:00"}))
+        {"appointment_id": appt_id, "new_date": "2026-07-01", "new_time": "11:00", "role": "ADMIN"}))
     assert "Rescheduled" in out and "11:00" in out
     # 09:00 is free again, 11:00 is now taken
     avail = _text(await mcp.call_tool(
@@ -405,14 +405,14 @@ def test_seed_appointments_from_env(monkeypatch):
          "time": "14:00", "with_name": "Paula", "status": "CONFIRMED", "guest_id": "paula"},
     ]))
     svc = _seeded_service()
-    appts = {a.appointment_id: a for a in svc.list_appointments(host_id="dr_souza")}
+    appts = {a.appointment_id: a for a in svc.list_appointments(host_id="dr_souza", role="ADMIN")}
     assert set(appts) == {"e4d1a201", "b7c3f902"}          # exactly the seeded rows, ids kept
     assert appts["e4d1a201"].status == "PENDING"
     assert appts["b7c3f902"].with_name == "Paula"
 
     # unset → no seeding (production path untouched)
     monkeypatch.delenv("COGNO_SCHEDULER_SEED", raising=False)
-    assert _seeded_service().list_appointments(host_id="dr_souza") == []
+    assert _seeded_service().list_appointments(host_id="dr_souza", role="ADMIN") == []
 
 
 async def test_empty_status_filter_hints_other_statuses():
@@ -425,10 +425,10 @@ async def test_empty_status_filter_hints_other_statuses():
     await mcp.call_tool("book_appointment", {
         "host_id": "dr_silva", "date": day, "time": "09:00", "with_name": "Zilda"})
     # dr_silva auto-confirms → the row is CONFIRMED, not PENDING
-    out = _text(await mcp.call_tool("list_appointments", {"status": "PENDING"}))
+    out = _text(await mcp.call_tool("list_appointments", {"status": "PENDING", "role": "ADMIN"}))
     assert "No PENDING appointments found" in out
     assert "another status" in out and "WITHOUT" in out
     # a miss with NO other rows stays a plain miss (no misleading hint)
     out2 = _text(await mcp.call_tool("list_appointments",
-                                     {"status": "COMPLETED", "with_name": "Bruno"}))
+                                     {"status": "COMPLETED", "with_name": "Bruno", "role": "ADMIN"}))
     assert "another status" not in out2

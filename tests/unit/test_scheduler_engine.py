@@ -155,7 +155,7 @@ def test_policies_off_by_default_allow_multiple_bookings():
     svc = _svc()                                 # default config → no policy guards
     svc.book("dr_silva", _WED, "09:00", "Ana")
     svc.book("dr_silva", _WED, "11:00", "Ana")   # 2nd active for Ana → allowed (guard off)
-    assert len(svc.list_appointments(with_name="Ana")) == 2
+    assert len(svc.list_appointments(with_name="Ana", role="ADMIN")) == 2
 
 
 def test_booking_window_rejects_far_dates():
@@ -179,7 +179,7 @@ def test_single_active_blocks_second_appointment():
 def test_single_active_lets_you_rebook_after_cancel():
     svc = _svc(config=SchedulerConfig({"max_active_per_client": 1}))
     a = svc.book("dr_silva", _WED, "09:00", "Ana")
-    svc.cancel(a.appointment_id)                                   # frees the active slot
+    svc.cancel(a.appointment_id, role="ADMIN")                                   # frees the active slot
     svc.book("dr_silva", _WED, "11:00", "Ana")                    # now allowed
 
 
