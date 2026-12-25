@@ -1,6 +1,17 @@
 # Changelog
 
-## Unreleased — the voice prompts carry no emoji clause; `league`: public names, course tokens, the entry block, stories, narrations, plays, exams, the practice lab and the token book; `scheduler`: the reader of the appointment listing
+## Unreleased — the voice prompts carry no emoji clause; `league`: public names, course tokens, the entry block, stories, narrations, plays, exams, the practice lab and the token book; `scheduler`: the reader of the appointment listing; `admin`: administrative changes awaiting a decision
+
+### Added — `admin`: administrative changes awaiting a decision
+
+The charter of `cogno_praxis.admin` grows: beside its two read-only tools it now owns the machinery
+by which a privileged change waits for the administrator's decision. No tool reaches it.
+
+- **`cogno_praxis.admin.changes`**: the record of a change request and its closed lifecycle in one
+  pure function, `apply_transition`; the `ChangeLog` port, `InMemoryChangeLog`, `ChangeRequest`,
+  `ChangeRecord`, `ChangeClassification`, `ConfigChange` and `canonical_json`. Only the requester
+  decides, a decision is taken once, and a size only escalates. `ConfigChange` takes the list of
+  fields a request may set (`allowed`), which has no default.
 
 ### Added
 

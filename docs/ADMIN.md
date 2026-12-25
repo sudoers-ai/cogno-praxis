@@ -1,4 +1,4 @@
-# The admin vertical (`cogno_praxis.admin`) — what NEO reads
+# The admin package (`cogno_praxis.admin`) — what NEO reads, and how a change waits for a decision
 
 NEO is an administrator persona. It talks only to the platform administrator, analyses the
 business verticals of this package, and improves their skills — the prompt slots, the texts of
@@ -11,7 +11,12 @@ here:
 - two pure rule modules: the size of a proposed change (`impact.py`: does it correct or add,
   what does it touch, how big is it) and its three-layer summary (`summary.py`).
 
-Requesting a change, running it, reviewing it and merging it are not here. Neither is the
+Beside it, and not reachable from its server, the package owns the machinery by which an
+administrative change WAITS FOR A DECISION: the record and its one lifecycle. A host calls it in
+process; no tool offers it to a model. See
+[Administrative changes awaiting a decision](#administrative-changes-awaiting-a-decision).
+
+Running a change, opening its pull request, merging it and applying it are not here. Neither is the
 orchestration of NEO's turns: they are the host's, whatever it decides about where they live.
 
 ## The two tools
@@ -212,6 +217,51 @@ person.
 
 Every line is one line (whitespace collapsed) of at most `MAX_LINE_CHARS` characters, cut with
 `…`. A field nobody filled reads `não informado`, and a missing count reads `?`, never `0`.
+
+## Administrative changes awaiting a decision
+
+Modules a host imports and drives itself. They keep no secret, read no environment, open no
+connection and register no tool; `tests/unit/test_admin_server.py` holds their source to the same
+no-I/O rule as the rest of the package.
+
+| Module | What it owns |
+|---|---|
+| `admin.changes` | the record of a change, its closed lifecycle (`apply_transition`, the one definition), the `ChangeLog` port and its in-memory twin, the canonical JSON |
+
+### What the host passes in
+
+| What | Where | Without it |
+|---|---|---|
+| the fields a configuration request may set (`allowed`) | `ConfigChange`, `ConfigChange.from_json` | **no default**: the call is a `TypeError`. An empty list refuses every field |
+| who decides (`by`) | `transition` | required: it must be the record's `actor` |
+| the stores | the `ChangeLog` port | an in-memory twin; a persistent adapter is the host's |
+| the clock | `InMemoryChangeLog(clock=…)` | UTC now; it must be timezone-aware |
+
+### The lifecycle (`admin.changes`)
+
+| From | To | Rule beyond the table |
+|---|---|---|
+| `queued` | `running`, `withdrawn`, `awaiting_decision` | only the requester withdraws; only a configuration request goes straight to `awaiting_decision` |
+| `running` | `awaiting_review`, `failed` | `awaiting_review` needs a `pr_url` |
+| `awaiting_review` | `approved`, `awaiting_decision`, `failed` | `approved` needs a SMALL classification, `awaiting_decision` a LARGE one |
+| `awaiting_decision` | `approved`, `refused`, `adjust_requested` | only the requester; an adjustment needs a comment |
+| `adjust_requested` | `running`, `withdrawn` | only the requester withdraws |
+| `approved` | `merged`, `failed`, `served` | `served` straight from here is a configuration request's, with its `result` |
+| `merged` | `served` | needs the full `served_sha` |
+
+- **A classification only escalates.** Once `large`, a re-run cannot make it `small`.
+- **A decision is taken once.** The record leaves `awaiting_decision` with it, so a second one is an
+  `IllegalTransition`. There is no expiry: a request waits until its requester decides.
+- **Each field has its moves** (`FIELDS_BY_SOURCE`). `decision` is derived from the move and never
+  passed; `actor`, `request_text`, `kind` and `config` are written once, at `create`.
+- **An error quotes nothing**: it names statuses and field names, never a value.
+- **A store adapter** builds the first record with `new_record` and every later one with
+  `apply_transition`, holds the row between the read and the write, and appends to the history. It
+  never writes a rule of its own.
+
+`ChangeClassification` is what a record keeps (the size, the reasons and WHO said so). It is not
+`impact.Classification`, which is what the classifier answers and names nobody; a record refuses
+the second.
 
 ## Wiring it into a host is the host's job
 

@@ -1,13 +1,29 @@
-"""``admin`` — the READ-ONLY vertical of the NEO administrator persona.
+"""``admin`` — the platform administrator's vertical: what it READS, and the machinery by which an
+administrative change WAITS FOR A DECISION.
 
-NEO talks only to the platform administrator. It analyses the business verticals of this package
-and proposes improvements to their skills (prompts, tool texts, tools). This vertical gives it
-what it needs to READ them — two read-only tools (``server.py``) over a static reading of the
-package (``service.py``) — plus two pure rule modules: the size of a proposed change
-(``impact.py``) and the three-layer summary of it (``summary.py``). Requesting, running and merging
-a change are not here; wiring the vertical into a host is the host's (``docs/ADMIN.md``).
+Two halves that do not touch each other:
+
+* **the read-only server** the administrator persona (NEO) uses. NEO talks only to the platform
+  administrator, analyses the business verticals of this package and proposes improvements to their
+  skills (prompts, tool texts, tools). Two read-only tools (``server.py``) over a static reading of
+  the package (``service.py``), plus two pure rule modules: the size of a proposed change
+  (``impact.py``) and the three-layer summary of it (``summary.py``);
+* **the decision machinery** a host calls in process, never a tool: the record of a change and its
+  one lifecycle (``changes.py``). It keeps no secret and opens no connection: the list of fields a
+  change may touch and the database adapter are the host's.
+
+Running a change, merging it and applying it are not here; wiring either half into a host is the
+host's (``docs/ADMIN.md``).
 """
 
+from cogno_praxis.admin.changes import (
+    ChangeClassification,
+    ChangeLog,
+    ChangeRecord,
+    ChangeRequest,
+    ConfigChange,
+    InMemoryChangeLog,
+)
 from cogno_praxis.admin.impact import (
     MAX_SMALL_DIFF_LINES,
     RULES,
@@ -48,4 +64,10 @@ __all__ = [
     "ChangeReport",
     "Summary",
     "render",
+    "ChangeClassification",
+    "ChangeLog",
+    "ChangeRecord",
+    "ChangeRequest",
+    "ConfigChange",
+    "InMemoryChangeLog",
 ]
