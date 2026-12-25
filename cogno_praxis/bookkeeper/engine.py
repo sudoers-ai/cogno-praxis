@@ -7,6 +7,7 @@ orchestration in the service (mirrors ``scheduler/engine.py``).
 
 from __future__ import annotations
 
+import math
 import re
 from datetime import date
 from typing import Iterable, Optional
@@ -85,8 +86,13 @@ def parse_amount(raw: object) -> float:
     An argument that names no number, or more than one, is REFUSED with a reason that tells
     the model to ASK the user — never to guess or approximate. See :data:`_NUMBER_RUN`.
     """
+    if isinstance(raw, bool):
+        raise BookkeeperError(f"no amount in {raw!r}." + _ASK_DONT_GUESS)
     if isinstance(raw, (int, float)):
-        amount = float(raw)
+        try:
+            amount = float(raw)
+        except OverflowError:                       # an int with more digits than a float holds
+            amount = math.inf
     else:
         text = str(raw).strip()
         negative = "-" in text
@@ -116,6 +122,8 @@ def parse_amount(raw: object) -> float:
             raise BookkeeperError(f"invalid amount: {raw!r}." + _ASK_DONT_GUESS) from exc
         if negative:
             amount = -amount
+    if not math.isfinite(amount):
+        raise BookkeeperError(f"invalid amount: {amount}." + _ASK_DONT_GUESS)
     if amount <= 0:
         raise BookkeeperError(f"amount must be positive, got {amount}." + _ASK_DONT_GUESS)
     return round(amount, 2)

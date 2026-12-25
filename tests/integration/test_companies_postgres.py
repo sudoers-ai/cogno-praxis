@@ -2,7 +2,7 @@
 
 Needs no DSN: the suite aims at ``cogno_praxis_test`` on the local server by itself and
 auto-skips when nothing is listening there (see ``conftest.resolve_test_dsn``).
-``COGNO_TEST_PG_DSN`` overrides, and a database whose name does not say "test" is refused at
+``COGNO_TEST_PG_DSN`` overrides, and any database but that one, on this machine, is refused at
 collection — this test ``DROP TABLE tenant_companies``.
 
 That table name is the reason this file is more careful than its siblings: it is NOT a table
@@ -82,6 +82,17 @@ def test_an_upsert_never_replaces_the_recorded_author_IN_POSTGRES():
     `tests/unit/test_companies_service.py`, so the two adapters cannot disagree on a blank
     author again."""
     _an_upsert_never_replaces_the_recorded_author(_fresh_store("acme"))
+
+
+def test_a_company_stored_with_a_blank_around_its_author_is_still_that_persons():
+    store = _fresh_store("acme")
+    svc = CompanyService(store)
+    assert svc.register("Acme", identity_id=" u1 ").created_by_user_id == "u1"
+    with psycopg.connect(DSN, autocommit=True) as c:                        # a row written before
+        c.execute("UPDATE tenant_companies SET created_by_user_id = 'u1 '")
+    assert [c.name for c in svc.list_visible(identity_id="u1", role="GUEST")] == ["Acme"]
+    assert svc.list_visible(identity_id="U1", role="GUEST") == []
+    assert svc.update("acme", segment="varejo", identity_id="u1", role="GUEST").changes
 
 
 def test_the_scope_isolates_tenants():

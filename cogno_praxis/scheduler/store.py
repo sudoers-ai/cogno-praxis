@@ -16,6 +16,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Optional, Protocol, runtime_checkable
 
+from cogno_praxis.authorship import caller_id, recorded_by
+
 # Appointment lifecycle (aligned with the parent SaaS scheduler module).
 PENDING = "PENDING"        # booked by a guest, awaiting confirmation
 CONFIRMED = "CONFIRMED"    # approved
@@ -127,6 +129,9 @@ class AppointmentStore(Protocol):
     def booked_times(self, host_id: str, date: str) -> set[str]: ...
     def add(self, appointment: Appointment) -> None: ...
     def get(self, appointment_id: str) -> Optional[Appointment]: ...
+    # `guest_id=None` is "no filter"; a BLANK one is nobody's, so it lists nothing — never the blocks
+    # and the bookings with no owner. The blanks around an id are not part of it, in the argument or
+    # in the row (`cogno_praxis.authorship.recorded_by`).
     def list(self, *, host_id: Optional[str] = None, guest_id: Optional[str] = None,
              with_name: Optional[str] = None) -> list[Appointment]: ...
     def update(self, appointment: Appointment) -> None: ...
@@ -147,6 +152,20 @@ class InMemoryAppointmentStore:
 
     def put_host(self, host: Host) -> None:
         self.hosts[host.host_id] = host
+
+    def purge_identity(self, identity_id: str) -> int:
+        """Remove every row of a deleted identity: the appointments where it is the professional or
+        the guest, and its entry in the bookable catalogue. Returns how many appointments went. The
+        blanks around an id are not part of it, in the argument or in a row, and a blank id is
+        nobody's: it removes nothing."""
+        me = caller_id(identity_id)
+        gone = [key for key, a in self.appointments.items()
+                if recorded_by(a.host_id, me) or recorded_by(a.guest_id, me)]
+        for key in gone:
+            del self.appointments[key]
+        for host_id in [host_id for host_id in self.hosts if recorded_by(host_id, me)]:
+            del self.hosts[host_id]
+        return len(gone)
 
     def booked_times(self, host_id: str, date: str) -> set[str]:
         return {a.time for a in self.appointments.values()
@@ -204,7 +223,7 @@ class InMemoryAppointmentStore:
         if host_id is not None:
             out = [a for a in out if a.host_id == host_id]
         if guest_id is not None:
-            out = [a for a in out if a.guest_id == guest_id]
+            out = [a for a in out if recorded_by(a.guest_id, guest_id)]
         if with_name is not None:
             out = [a for a in out if a.with_name.lower() == with_name.lower()]
         return out

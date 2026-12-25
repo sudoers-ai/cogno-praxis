@@ -654,8 +654,9 @@ pytest tests/integration -q     # scheduler server over stdio via cogno-mcp (the
                                 # defaults are what CI's postgres service serves). Auto-skips
                                 # if nothing is listening. Those tests DROP TABLE, so the
                                 # database NAME is never taken from any of them: it is always
-                                # `cogno_praxis_test`. COGNO_TEST_PG_DSN overrides, and a name
-                                # without "test" in it is refused at collection.
+                                # `cogno_praxis_test`. COGNO_TEST_PG_DSN overrides the server,
+                                # and a connection that does not certainly end in that database
+                                # on this machine is refused at collection.
 ruff check cogno_praxis tests examples scripts && mypy cogno_praxis scripts   # as CI runs them
 python examples/host_min.py     # spawn the server + run a reception flow
 ```

@@ -2,7 +2,7 @@
 
 Needs no DSN: the suite aims at ``cogno_praxis_test`` on the local server by itself and
 auto-skips when nothing is listening there (see ``conftest.resolve_test_dsn``).
-``COGNO_TEST_PG_DSN`` overrides, and a database whose name does not say "test" is refused at
+``COGNO_TEST_PG_DSN`` overrides, and any database but that one, on this machine, is refused at
 collection — these tests ``DROP TABLE bookkeeper_transactions`` and ``bookkeeper_clients``.
 
 This docstring used to read ``postgresql://postgres:test@localhost:55432/cogno``: "test" in
@@ -61,6 +61,36 @@ def test_full_bookkeeper_flow_through_postgres():
     assert removed is not None and removed["amount"] == 30.0
     assert svc.get_summary("emp-1", "EMPLOYEE")["total_income"] == 50.0
 
+    store.close()
+
+
+def test_a_blank_id_lists_and_removes_no_entry_of_the_table():
+    store = _fresh_store("acme")
+    svc = BookkeeperService(store, today=lambda: _TODAY)
+    ghost = svc.add_outcome("unsigned", 80, "")                 # an entry with no author
+    svc.add_outcome("signed", 30, "emp-1")
+    for blank in ("", "   "):
+        assert store.list(identity_id=blank) == []
+        assert svc.get_summary(blank, "EMPLOYEE")["outcome_count"] == 0
+        assert not svc.remove_by_search("", blank, confirm_tx_id=ghost.tx_id).committed
+    assert svc.get_summary("", "ADMIN")["outcome_count"] == 2   # oversight reads it, still there
+    store.close()
+
+
+def test_an_entry_stored_with_a_blank_around_its_author_is_still_that_persons():
+    store = _fresh_store("acme")
+    svc = BookkeeperService(store, today=lambda: _TODAY)
+    kept = svc.add_outcome("signed", 30, " emp-1 ")
+    assert store.get(kept.tx_id).identity_id == "emp-1"         # recorded without the blanks
+    for author in ("emp-1 ", "\temp-1", "emp-10", "EMP-1"):      # rows written before, and neighbours
+        old = svc.add_outcome("older", 5, "someone")
+        with psycopg.connect(DSN, autocommit=True) as c:
+            c.execute("UPDATE bookkeeper_transactions SET identity_id = %s WHERE tx_id = %s",
+                      (author, old.tx_id))
+    assert {t.identity_id for t in store.list(identity_id="emp-1")} == {"emp-1", "emp-1 ", "\temp-1"}
+    assert svc.get_summary("emp-1 ", "EMPLOYEE")["outcome_count"] == 3
+    assert [t.identity_id for t in store.list(identity_id="EMP-1")] == ["EMP-1"]
+    assert svc.get_summary("emp-1", "EMPLOYEE", date_from="2026-07-11")["outcome_count"] == 0
     store.close()
 
 

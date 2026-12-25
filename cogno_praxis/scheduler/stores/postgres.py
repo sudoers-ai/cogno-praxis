@@ -15,6 +15,7 @@ from typing import Optional
 
 import psycopg
 
+from cogno_praxis.authorship import caller_id, recorded_by
 from cogno_praxis.logsafe import id_sha
 from cogno_praxis.scheduler.store import ACTIVE_STATUS, Appointment, Host, SlotTakenError
 
@@ -193,15 +194,30 @@ class PgAppointmentStore:
         cross-schema FK can exist — the host calls this on identity deletion instead. Without
         it, a deleted professional's appointments linger and resurface the moment the same
         channel id is ever re-registered (live: a re-onboarded contact promoted to EMPLOYEE
-        inherited a week of old test bookings)."""
-        if not identity_id:
+        inherited a week of old test bookings).
+
+        The blanks around an id are not part of it, in the argument or in a row
+        (:mod:`cogno_praxis.authorship`), so a row written before ids were trimmed goes too. A
+        blank id is nobody's: it removes nothing. :meth:`InMemoryAppointmentStore.purge_identity`
+        answers the same."""
+        me = caller_id(identity_id)
+        if not me:
             return 0
+        # The tables only narrow, by containment, and `recorded_by` decides, as in `list`. The two
+        # ids are named in the DELETE as well: a row written after these reads goes with the rest.
+        booked = [a.appointment_id for a in self.list(guest_id=me)]
+        spelled = [identity_id, me, *(host_id for (host_id,) in self._conn.execute(
+            "SELECT DISTINCT host_id FROM appointments WHERE scope = %s AND strpos(host_id, %s) > 0 "
+            "UNION "
+            "SELECT host_id FROM schedule_hosts WHERE scope = %s AND strpos(host_id, %s) > 0",
+            (self._scope, me, self._scope, me)).fetchall() if recorded_by(host_id, me))]
         cur = self._conn.execute(
-            "DELETE FROM appointments WHERE scope = %s AND (host_id = %s OR guest_id = %s)",
-            (self._scope, identity_id, identity_id))
+            "DELETE FROM appointments WHERE scope = %s "
+            "AND (host_id = ANY(%s) OR guest_id = ANY(%s) OR appointment_id = ANY(%s))",
+            (self._scope, spelled, spelled, booked))
         self._conn.execute(
-            "DELETE FROM schedule_hosts WHERE scope = %s AND host_id = %s",
-            (self._scope, identity_id))
+            "DELETE FROM schedule_hosts WHERE scope = %s AND host_id = ANY(%s)",
+            (self._scope, spelled))
         return cur.rowcount or 0
 
     def sync_hosts(self, hosts: "list[Host]") -> None:
@@ -370,19 +386,26 @@ class PgAppointmentStore:
 
     def list(self, *, host_id: Optional[str] = None, guest_id: Optional[str] = None,
              with_name: Optional[str] = None) -> list[Appointment]:
+        if guest_id is not None and not caller_id(guest_id):
+            return []                    # nobody's bookings: a blank id owns no row, and no block
         sql = f"SELECT {_APPT_COLS} FROM appointments WHERE scope = %s"
         params: list = [self._scope]
         if host_id is not None:
             sql += " AND host_id = %s"
             params.append(host_id)
         if guest_id is not None:
-            sql += " AND guest_id = %s"
-            params.append(guest_id)
+            # The table only narrows: a row whose guest CONTAINS the id, so one stored with a blank
+            # around it is among them. `recorded_by` decides, below, as it does in every store.
+            sql += " AND strpos(guest_id, %s) > 0"
+            params.append(caller_id(guest_id))
         if with_name is not None:
             sql += " AND lower(with_name) = lower(%s)"
             params.append(with_name)
         sql += " ORDER BY date, time"
-        return [_appt(r) for r in self._conn.execute(sql, params).fetchall()]
+        found = [_appt(r) for r in self._conn.execute(sql, params).fetchall()]
+        if guest_id is None:
+            return found
+        return [a for a in found if recorded_by(a.guest_id, guest_id)]
 
     def update(self, appointment: Appointment) -> None:
         a = appointment

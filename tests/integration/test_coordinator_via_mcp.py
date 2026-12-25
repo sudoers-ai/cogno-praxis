@@ -6,7 +6,6 @@ server's annotations (confirm_swap is destructive → confirmation gate), and ex
 Uses the in-memory demo store (no Google), so it runs in CI; no network.
 """
 
-import os
 import sys
 from pathlib import Path
 
@@ -17,12 +16,13 @@ pytest.importorskip("cogno_mcp", reason="cogno-mcp not installed")
 
 from cogno_mcp import MCPDispatcher, stdio_session  # noqa: E402
 
+from tests.integration.child_env import child_env  # noqa: E402
+
 _ROOT = Path(__file__).resolve().parents[2]                    # the cogno_praxis package root
 SERVER = str(_ROOT / "cogno_praxis" / "coordinator" / "server.py")
 # Point the spawned subprocess at THIS checkout so it imports our coordinator even when an
 # editable install of cogno_praxis (without it) would otherwise shadow it (worktree/CI parity).
-_ENV = {**os.environ, "PYTHONPATH": os.pathsep.join(
-    [str(_ROOT), os.environ.get("PYTHONPATH", "")]).rstrip(os.pathsep)}
+_ENV = child_env(_ROOT)
 
 
 @pytest.mark.asyncio

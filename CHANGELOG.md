@@ -143,6 +143,67 @@ by which a privileged change waits for the administrator's decision. No tool rea
   `email_fields.render_email_forms`, as a send does, and always asks for the HTML and the signature,
   which a send draws only when its body carries a table.
 
+### Security
+
+- **`bookkeeper`: a caller with no identity is the author of nothing.** With a blank `identity_id`
+  (`""`, whitespace or `None`) and a role that is not an oversight one, `get_summary` counts no
+  entry, `search` finds none and `remove_by_search` proposes and deletes none, and both stores list
+  nothing for a blank id. An oversight role still reads the whole book. The rule is
+  `cogno_praxis.authorship` (`caller_id`, `recorded_by`), which `companies` now reads too.
+- **`bookkeeper`, `companies`: the blanks around an id are not part of it, on either side.** Every
+  door records an author without them, and a row already stored with one is still read, changed and
+  removed by the person it names. Nothing else is folded: `EMP-1` and `emp-1` are two people. A
+  store of your own compares the same way (`recorded_by(row_author, identity_id)`).
+- **`scheduler`: a GUEST with no id is answered an empty agenda.** `list_appointments` with the role
+  `GUEST`, `EMPLOYEE` or one it does not know, and a blank `identity_id`, lists nothing, whatever the
+  filters: not the bookings taken for somebody with no id, and not a professional's blocks. A host
+  that sends that role with an empty id now reads «No appointments found.» where it could read those
+  rows. To show such a visitor their booking, give them a stable id and pass it as `guest_id` when
+  booking. A call with no role is not scoped by one, so send the role with every call that has it.
+  Nothing changes for an oversight role or for a caller with an id. A guest's id follows the rule
+  above: `book` records it without the blanks around it, and both stores compare without them.
+- **`seller`: a blank `identity_id` is the customer of no order and the sender of no receipt.**
+  `InMemoryOrderStore.list(identity_id="")` answered the orders with no customer, and
+  `InMemoryOrderReceiptStore.delete_for_identity` erased the receipts with no sender. Both answer
+  nothing now, and both leave the blanks around an id out of the comparison. `identity_id=None` is
+  still "no filter" for `list`. An adapter of your own compares the same way (`recorded_by`).
+- **`docs/HOST_INTEGRATION.md` lists every scheduler door a role scopes, in one table.**
+  `cancel_appointment`, `reschedule_appointment`, `confirm_appointment` and `complete_appointment`
+  check no owner when they are called with no `role`; the last two were not named. No behaviour
+  changes.
+- **`scheduler`: deleting a person reaches their rows however the id was written.**
+  `PgAppointmentStore.purge_identity` removes the agenda, the bookings and the catalogue entry of an
+  id whatever blanks are around it, in the argument or in the row; before, a row stored with one
+  outlived the deletion and nothing said so. A blank id removes nothing. The in-memory store has the
+  method too, with the same answers.
+- **`bookkeeper.server`: importing the module opens nothing.** The server is built only when the
+  module is run (`python -m cogno_praxis.bookkeeper.server`), as the scheduler's and the companies
+  vertical's already were. The module-level `mcp` is gone: `build_server(service)` is the way to one.
+- **A server the integration tests spawn is given a closed environment.** It carries what a Python
+  process needs to start and no address of a database, whatever the shell that runs the tests holds.
+- **The integration tests run only in `cogno_praxis_test`, on this machine.** The guard before the
+  `DROP TABLE`s takes the name whole and reads `COGNO_TEST_PG_DSN` with the driver's own parser and
+  the libpq environment. What does not certainly end there is refused at collection: every host of a
+  list has to be this machine, and a database one of the servers' own variables opens
+  (`COGNO_PG_DSN`, `COGNO_BOOKKEEPER_DSN`, `COGNO_COMPANY_DSN`, `COGNO_SCHEDULER_DSN`) is in use,
+  whatever its name and however its port is written (`05432` is 5432). The refusal does not repeat a
+  database name that may be a piece of a password with an unescaped slash. Nothing in the package
+  changes.
+
+### Fixed
+
+- **`bookkeeper.ledger`: a non-countable unit keeps its fraction.** An amount of up to two decimals
+  is read back as it was written, by `posting`, `legs` and `balance`, on `Ledger` and
+  `AsyncPgLedger`, and posting it again under the same key is the same posting. Sums, comparisons
+  and floors are taken in whole hundredths. NaN, an infinity, a `bool`, more than two decimals and
+  an amount of 10**12 or more are a `LedgerError`. A countable unit is unchanged, except for that
+  ceiling.
+- **`examples/run_with_db.py`** sketches the whole `AppointmentStore` port again: `list` takes
+  `guest_id` and `put_host` exists. `tests/unit/test_examples_import.py` imports every example and
+  looks up each name it takes from this library, and from a sibling that is installed.
+- **`parse_amount`** refuses NaN, an infinity, a `bool` and a number too large to be finite, with
+  the refusal it already gives an invalid amount.
+
 ## 0.1.20 — `league`: the `AFIL-` sponsor code
 
 ### Added

@@ -5,13 +5,13 @@ connection, reads the environment or writes anything — the two tools in ``serv
 shells over :class:`AdminService`.
 
 **The tool surface is read from the SOURCE (``ast``), never by building the servers.** Building a
-vertical's FastMCP object means importing its ``server.py``, and importing is where the side
-effects are: ``bookkeeper/server.py`` and ``coordinator/server.py`` build a module-level ``mcp`` on
-import, and the bookkeeper's reads ``COGNO_BOOKKEEPER_DSN`` / ``COGNO_PG_DSN`` and opens Postgres
-when one is set. The scheduler has no module-level ``mcp`` for exactly that reason (its comment:
-building it on import opened two connections per subprocess). A reader that imported the servers
-inside a host process would connect wherever that host's environment points. So every vertical is
-read the same way — the admin vertical included — and the reading is static:
+vertical's FastMCP object means importing its ``server.py``, and importing is where a module can
+have side effects: ``coordinator/server.py`` builds a module-level ``mcp`` from its environment on
+import, and a server that opened its store there would connect wherever the environment of the host
+process points. The verticals that persist build theirs only when run
+(``tests/unit/test_a_spawned_server_opens_no_real_database.py``), but a reader that depends on every
+module keeping that rule is one module away from breaking it. So every vertical is read the same way
+— the admin vertical included — and the reading is static:
 
 * a tool is a function decorated ``@<x>.tool(...)`` (or ``@<x>.tool``) anywhere in ``server.py``,
   in source order — the order FastMCP registers them;

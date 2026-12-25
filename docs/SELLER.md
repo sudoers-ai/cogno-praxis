@@ -24,6 +24,7 @@ call them, the audit of WHO did something, and every sentence a person reads.
 | Each move writes one `OrderEvent` in the same step; a refused move writes none. | `transition` |
 | An event says `system`, `staff` or `validator`, never a name. | `EVENT_KINDS` |
 | A contact's claim to have paid is stamped once and moves no status. | `mark_claimed` |
+| A listing by `identity_id` has that contact's orders. A blank id lists nothing, never the orders with no customer; `None` is no filter. | `list` |
 | What each contact paid is one row per contact AND currency; two currencies are never summed. | `paid_by_customer` |
 
 | From | To | Who |
@@ -60,7 +61,8 @@ is built.
 
 `content` is the base64 of the bytes, so a cipher that takes text encrypts it unchanged. A
 persistent adapter encrypts that column; the in-memory store keeps it in plaintext. The sweep is
-`purge_expired_receipts`; scheduling it is the host's.
+`purge_expired_receipts`; scheduling it is the host's. `delete_for_identity` erases one contact's
+receipts, and a blank id erases none.
 
 ## Images of a catalogue item (`seller.item_images`)
 

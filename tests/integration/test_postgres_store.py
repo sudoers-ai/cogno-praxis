@@ -2,8 +2,8 @@
 
 Needs no DSN: the suite aims at ``cogno_praxis_test`` on the local server by itself and
 auto-skips when nothing is listening there (see ``conftest.resolve_test_dsn``).
-``COGNO_TEST_PG_DSN`` overrides. These tests ``DROP TABLE``, so the database name must
-contain "test" or ``conftest.py`` aborts the run at collection — the example this docstring
+``COGNO_TEST_PG_DSN`` overrides. These tests ``DROP TABLE``, so it must open that same database
+on this machine or ``conftest.py`` aborts the run at collection — the example this docstring
 used to carry ended in ``/cogno``, the demo box's LIVE database.
 
 Proves the full scheduler flow round-trips through Postgres, the ``appointments`` table is
@@ -30,6 +30,7 @@ from cogno_praxis.scheduler.catalog import KIND_SERVICE, CatalogItem  # noqa: E4
 from cogno_praxis.scheduler.service import SchedulerError            # noqa: E402
 from cogno_praxis.scheduler.store import Appointment                 # noqa: E402
 from cogno_praxis.scheduler.stores.postgres import PgAppointmentStore  # noqa: E402
+from tests.purge_table import CASE_IDS, CASES, check_purge           # noqa: E402
 
 _TODAY = date(2026, 6, 30)   # Tuesday → 2026-07-01 is a working Wednesday
 
@@ -156,6 +157,18 @@ def test_purge_identity_removes_host_and_guest_rows():
     store.close()
 
 
+@pytest.mark.parametrize("stored, asked, gone", CASES, ids=CASE_IDS)
+def test_the_purge_table_through_postgres(stored, asked, gone):
+    # The same table the in-memory store answers in the unit suite, on the server that deletes.
+    store = _drop_and_store("acme")
+    neighbour = PgAppointmentStore(DSN, "other")            # another company, same tables
+    try:
+        check_purge(store, neighbour, stored, asked, gone)
+    finally:
+        store.close()
+        neighbour.close()
+
+
 def test_two_sided_visibility_survives_postgres():
     # The doctor-sees-the-guest's-booking fix, end-to-end vs real Postgres: a guest books with a
     # professional (auto_confirm off → PENDING); the SAME row must be found by BOTH the doctor
@@ -185,6 +198,31 @@ def test_two_sided_visibility_survives_postgres():
                         "WHERE scope='clinic' AND appointment_id=%s",
                         (appt.appointment_id,)).fetchone()
     assert row == ("ana_id", "Dr. Heitor Lacerda")
+    store.close()
+
+
+def test_a_guest_with_no_id_reads_no_row_and_a_blank_around_an_id_is_not_part_of_it():
+    store = _drop_and_store("acme")
+    store.add_host(Host("dr_silva", "Dr. Tavorin", "GP"))
+    svc = SchedulerService(store, today=lambda: _TODAY)
+    nobodys = svc.book("dr_silva", "2026-07-01", "09:00", "Zilda")          # a booking with no owner
+    (block,) = svc.block_schedule("dr_silva", "2026-07-01", start_time="10:00")
+    mine = svc.book("dr_silva", "2026-07-01", "11:00", "Ana", guest_id=" g-1 ")
+    other = svc.book("dr_silva", "2026-07-01", "14:00", "Bob", guest_id="g-10")
+    assert store.get(mine.appointment_id).guest_id == "g-1"                 # recorded without them
+    with psycopg.connect(DSN, autocommit=True) as c:                        # a row written before
+        c.execute("UPDATE appointments SET guest_id = 'g-1 ' WHERE appointment_id = %s",
+                  (mine.appointment_id,))
+    for blank in (None, "", "  "):
+        assert svc.list_appointments(identity_id=blank, role="GUEST", include_history=True) == []
+    for blank in ("", "  "):
+        assert store.list(guest_id=blank) == []
+    for caller in ("g-1", " g-1"):
+        assert [a.appointment_id for a in svc.list_appointments(identity_id=caller, role="GUEST")] \
+            == [mine.appointment_id]
+    assert svc.cancel(mine.appointment_id, identity_id="g-1", role="GUEST")[1]
+    assert {a.appointment_id for a in store.list()} \
+        == {nobodys.appointment_id, block.appointment_id, mine.appointment_id, other.appointment_id}
     store.close()
 
 

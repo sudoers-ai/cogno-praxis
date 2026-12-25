@@ -88,7 +88,8 @@ stored e-mail templates with `stage=email_templates`. The one line of the admin 
 ## Modules that log nothing
 
 The admin server, the bookkeeper, the companies vertical, the closer, the interviewer, the league,
-the narrator and the three commercial personas (SDR, SELLER, AFTERSALES) log nothing.
+the narrator, the three commercial personas (SDR, SELLER, AFTERSALES) and the rule of who recorded a
+row log nothing.
 
 - `cogno_praxis`
 - `cogno_praxis.admin`
@@ -100,6 +101,7 @@ the narrator and the three commercial personas (SDR, SELLER, AFTERSALES) log not
 - `cogno_praxis.admin.service`
 - `cogno_praxis.admin.summary`
 - `cogno_praxis.aftersales`
+- `cogno_praxis.authorship`
 - `cogno_praxis.bookkeeper`
 - `cogno_praxis.bookkeeper.arithmetic`
 - `cogno_praxis.bookkeeper.durability`

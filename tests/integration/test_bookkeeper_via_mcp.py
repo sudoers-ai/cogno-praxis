@@ -6,7 +6,6 @@ server's annotations, and execute mapped to ToolResult. Requires the mcp SDK + c
 (auto-skips otherwise); no network.
 """
 
-import os
 import sys
 from pathlib import Path
 
@@ -17,14 +16,15 @@ pytest.importorskip("cogno_mcp", reason="cogno-mcp not installed")
 
 from cogno_mcp import MCPDispatcher, stdio_session  # noqa: E402
 
+from tests.integration.child_env import child_env  # noqa: E402
+
 _ROOT = Path(__file__).resolve().parents[2]
 SERVER = str(_ROOT / "cogno_praxis" / "bookkeeper" / "server.py")
 # Point the spawned subprocess at THIS checkout so it imports our bookkeeper even when an
 # editable install of cogno_praxis would otherwise shadow it (worktree/CI parity). Without it
 # this file measures whichever checkout happens to be installed — a green that belongs to
 # somebody else's tree. Same block, same reason, as test_coordinator_via_mcp.py.
-_ENV = {**os.environ, "PYTHONPATH": os.pathsep.join(
-    [str(_ROOT), os.environ.get("PYTHONPATH", "")]).rstrip(os.pathsep)}
+_ENV = child_env(_ROOT)
 
 
 @pytest.mark.asyncio

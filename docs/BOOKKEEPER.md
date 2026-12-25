@@ -18,8 +18,8 @@ opaque strings the host resolves/authorizes.
 | `store.py` | Domain types (`Client`, `Transaction`) + the `BookkeeperStore` Protocol + `InMemoryBookkeeperStore`. `Transaction` carries `unit`/`account` for the ledger (below). |
 | `ledger.py` | The generic double-entry ledger (`Ledger`, `Leg`, `Posting`) — balanced postings, idempotency by key, account floors. No money semantics, no tool, no logging. |
 | `stores/postgres.py` | `PgBookkeeperStore` (the cash-book adapter) + `AsyncPgLedger` (the ledger over the host's async pool) + the additive schema migration. |
-| `service.py` | `BookkeeperService` — orchestrates engine+store, applies **role visibility** (EMPLOYEE sees own; oversight sees all). Raises `BookkeeperError`; the server maps to recoverable tool errors. |
-| `server.py` | `build_server(service)` → FastMCP. `python -m cogno_praxis.bookkeeper.server` runs the stdio server. |
+| `service.py` | `BookkeeperService` — orchestrates engine+store, applies **role visibility** (EMPLOYEE sees own; oversight sees all; a blank identity recorded nothing, see «Host integration»). Raises `BookkeeperError`; the server maps to recoverable tool errors. |
+| `server.py` | `build_server(service)` → FastMCP. `python -m cogno_praxis.bookkeeper.server` runs the stdio server; importing the module opens nothing. |
 | `prompts/{system,scope,limits,voice}.txt` | The BOOKKEEPER persona prompts (the host loads them). |
 
 ## Tools (LLM-facing)
@@ -222,7 +222,12 @@ Three rules are the whole contract:
   posting is refused if it would breach the floor, so two concurrent debits cannot both pass.
 
 A **countable** unit (the default) moves in whole units — a leg amount must be an `int`; a `float`
-(or a `bool`) is refused. `balance(account)`, `legs(account)` and `posting(key)` are the reads —
+(or a `bool`) is refused. A non-countable unit (`countable=False`) keeps the cash-book's precision,
+two decimals: an `int`, a `float` or a `Decimal` goes in, a `float` comes back, and 5.5 is 5.5 in
+`posting`, `legs` and `balance` and when the same key is posted again. Sums, comparisons and floors
+are taken in whole hundredths. In either kind of unit an amount the `numeric(14,2)` column cannot
+hold as it was given is refused with `LedgerError` and nothing is written: NaN, an infinity, more
+than two decimals, 10**12 or more. `balance(account)`, `legs(account)` and `posting(key)` are the reads —
 all three on `Ledger` and on `AsyncPgLedger` alike.
 
 `posting(key)` returns the `Posting` under a key (its legs, in write order, and the `on` date it
@@ -268,6 +273,18 @@ The host spawns this server over stdio and injects per-tenant config through the
 Role visibility is the host's concern: it wraps the dispatcher (`RoleScopedDispatcher`) to pin
 the caller's `identity_id` + role, so an EMPLOYEE only sees their own transactions and an
 oversight role sees the whole scope — the vertical only maps role→visibility (mechanics).
+
+A caller with no id (`""`, whitespace, `None`) recorded nothing (`cogno_praxis/authorship.py`, the
+one rule this vertical and `companies` read). `get_summary` counts no entry for them, `search` finds
+none and `remove_by_search` proposes and deletes none; an entry recorded with no author is read by
+an oversight role only. `BookkeeperStore.list(identity_id=None)` is the port's "no filter" and a
+blank string is nobody's, so a store of your own lists nothing for it. The blanks around an id are
+not part of it, in the caller or in the row: an entry stored as `"emp-1 "` is `emp-1`'s, so a store
+of your own compares with `authorship.recorded_by`. Nothing else is folded, and `EMP-1` is not
+`emp-1`. Every public method of the service that takes a caller is
+enumerated by `tests/unit/test_every_bookkeeper_door_refuses_a_blank_caller.py`, and every tool of
+the three verticals with an owner on their rows by
+`tests/unit/test_every_door_refuses_a_caller_without_identity.py`.
 
 See `docs/HOST_INTEGRATION.md` for the scheduler's wiring; the bookkeeper mirrors it. The full
 port plan (phases, tests, benches), historical, is in `docs/BOOKKEEPER_PLAN.md`.

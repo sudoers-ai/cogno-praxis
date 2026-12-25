@@ -9,6 +9,11 @@ only the transactions they recorded; an oversight role (SUPERVISOR/ADMIN/OWNER) 
 scope. Recording is always attributed to the caller's ``identity_id``; ``remove_by_search`` only
 removes the caller's OWN entries (a guardrail — no cross-identity deletion).
 
+**A blank identity recorded nothing** (:mod:`cogno_praxis.authorship`): a caller with no id —
+``""``, whitespace, ``None`` — has no entries of their own, so a scoped read answers nothing and a
+removal finds nothing. An entry whose author was never recorded belongs to the business, and only
+an oversight role reads it.
+
 **Removal proposes before it commits** (:class:`RemovalOutcome`): ``remove_by_search`` READS the
 ledger first, and a call that does not name a row writes nothing — it answers with the entry it
 would remove. See the class docstrings below for why that read is the whole point.
@@ -22,6 +27,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timezone
 from typing import Callable, Optional
 
+from cogno_praxis.authorship import caller_id
 from cogno_praxis.bookkeeper.engine import (
     INCOME,
     OUTCOME,
@@ -140,7 +146,7 @@ class BookkeeperService:
         cname = normalize_name(client_name)
         if cname:
             client_id = self._store.upsert_client(cname).client_id
-        tx = Transaction(tx_id=_new_id(), kind=INCOME, identity_id=identity_id, description=desc,
+        tx = Transaction(tx_id=_new_id(), kind=INCOME, identity_id=caller_id(identity_id), description=desc,
                          amount=amt, tx_date=resolve_date(tx_date, self._today()),
                          client_id=client_id, client_name=cname, created_at=_now())
         self._store.add(tx)
@@ -152,22 +158,37 @@ class BookkeeperService:
         desc = normalize_name(description)
         if not desc:
             raise BookkeeperError("description is required")
-        tx = Transaction(tx_id=_new_id(), kind=OUTCOME, identity_id=identity_id, description=desc,
+        tx = Transaction(tx_id=_new_id(), kind=OUTCOME, identity_id=caller_id(identity_id), description=desc,
                          amount=amt, tx_date=resolve_date(tx_date, self._today()), created_at=_now())
         self._store.add(tx)
         return tx
 
     # ── reading (read-only, role-scoped) ───────────────────────────────
-    def _scope(self, identity_id: str, role: str) -> Optional[str]:
-        """The identity filter for a read: None (all) for oversight, else the caller's own id."""
-        return None if is_oversight(role) else identity_id
+    def _own(self, identity_id: str, *, kind: Optional[str] = None, date_from: Optional[str] = None,
+             date_to: Optional[str] = None) -> list[Transaction]:
+        """The entries this caller recorded, most-recent first — none at all for a blank id.
+
+        The store is not asked about a blank id: its port reads ``identity_id=None`` as "no
+        filter", so passing a missing id on would return everybody's rows.
+        """
+        me = caller_id(identity_id)
+        if not me:
+            return []
+        return self._store.list(kind=kind, identity_id=me, date_from=date_from, date_to=date_to)
+
+    def _visible(self, identity_id: str, role: str, *, kind: Optional[str] = None,
+                 date_from: Optional[str] = None,
+                 date_to: Optional[str] = None) -> list[Transaction]:
+        """The entries a read may show: the whole scope for oversight, else the caller's own."""
+        if is_oversight(role):
+            return self._store.list(kind=kind, date_from=date_from, date_to=date_to)
+        return self._own(identity_id, kind=kind, date_from=date_from, date_to=date_to)
 
     def get_summary(self, identity_id: str, role: str, *,
                     date_from: str = "", date_to: str = "") -> dict:
-        who = self._scope(identity_id, role)
         df, dt = (date_from or None), (date_to or None)
-        incomes = self._store.list(kind=INCOME, identity_id=who, date_from=df, date_to=dt)
-        outcomes = self._store.list(kind=OUTCOME, identity_id=who, date_from=df, date_to=dt)
+        incomes = self._visible(identity_id, role, kind=INCOME, date_from=df, date_to=dt)
+        outcomes = self._visible(identity_id, role, kind=OUTCOME, date_from=df, date_to=dt)
         totals = summarize((t.amount for t in incomes), (t.amount for t in outcomes))
         return {**totals, "income_count": len(incomes), "outcome_count": len(outcomes),
                 "incomes": [self._row(t) for t in incomes],
@@ -180,8 +201,7 @@ class BookkeeperService:
     def search(self, query: str, identity_id: str, role: str, *,
                date_from: str = "", date_to: str = "") -> list[dict]:
         require_searchable(query)
-        who = self._scope(identity_id, role)
-        rows = self._store.list(identity_id=who, date_from=date_from or None, date_to=date_to or None)
+        rows = self._visible(identity_id, role, date_from=date_from or None, date_to=date_to or None)
         hits = [t for t in rows if matches_entry(t.description, t.client_name,
                                                  t.amount, query)]
         return [self._row(t) for t in hits]
@@ -216,7 +236,7 @@ class BookkeeperService:
         steps exist to prevent.
         """
         require_searchable(query)
-        rows = self._store.list(identity_id=identity_id)   # own only, most-recent first
+        rows = self._own(identity_id)              # own only, most-recent first
         hits = [t for t in rows if matches_entry(t.description, t.client_name,
                                                  t.amount, query)]
         if not hits:

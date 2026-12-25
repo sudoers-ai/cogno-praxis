@@ -9,8 +9,9 @@ the MCP boundary, and the host that connects over stdio/HTTP need not share the 
 Multi-tenancy is just *which* store/DSN you build here (one process per tenant, or a
 tenant-scoped DSN); the scheduler itself stays tenant-agnostic.
 
-The module-level demo server (``cogno_praxis.scheduler.server:mcp``) is in-memory and is
-NOT for production — this file is what you point your stdio/HTTP runner at instead.
+The shipped entrypoint (``python -m cogno_praxis.scheduler.server``) is in memory until its DSN is
+set, and then uses this package's own Postgres adapter — this file is what you point your stdio/HTTP
+runner at when the store is yours.
 
     python examples/run_with_db.py        # serves over stdio, backed by the adapter below
 """
@@ -19,6 +20,7 @@ from __future__ import annotations
 
 from typing import Optional
 
+from cogno_praxis.authorship import recorded_by
 from cogno_praxis.scheduler.server import build_server
 from cogno_praxis.scheduler.service import SchedulerService
 from cogno_praxis.scheduler.store import Appointment, Host
@@ -43,6 +45,9 @@ class MyAppointmentStore:
     def get_host(self, host_id: str) -> Optional[Host]:
         return self._hosts.get(host_id)
 
+    def put_host(self, host: Host) -> None:
+        self._hosts[host.host_id] = host
+
     def booked_times(self, host_id: str, date: str) -> set[str]:
         from cogno_praxis.scheduler.store import ACTIVE_STATUS
         return {a.time for a in self._appts.values()
@@ -54,11 +59,13 @@ class MyAppointmentStore:
     def get(self, appointment_id: str) -> Optional[Appointment]:
         return self._appts.get(appointment_id)
 
-    def list(self, *, host_id: Optional[str] = None,
+    def list(self, *, host_id: Optional[str] = None, guest_id: Optional[str] = None,
              with_name: Optional[str] = None) -> list[Appointment]:
         out = list(self._appts.values())
         if host_id is not None:
             out = [a for a in out if a.host_id == host_id]
+        if guest_id is not None:             # whose booking it is: one rule, for every store
+            out = [a for a in out if recorded_by(a.guest_id, guest_id)]
         if with_name is not None:
             out = [a for a in out if a.with_name.lower() == with_name.lower()]
         return out

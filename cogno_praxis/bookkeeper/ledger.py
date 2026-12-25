@@ -21,7 +21,10 @@ Three rules are the whole contract:
 
 A **countable** unit (the default) moves in whole units — a leg amount must be an ``int``, and a
 float is refused — because a thing you can count has no cents. A non-countable unit (``countable=
-False``) carries the cash-book's own rounding and is not what this module was written for.
+False``) carries the cash-book's own precision, two decimal places: 5.5 is written, read back and
+re-posted as 5.5, and an amount with more places than the book keeps is refused instead of being
+recorded as another number. Sums, comparisons and floors are taken in whole hundredths, never on
+binary floats.
 
 Nothing here logs.
 """
@@ -32,7 +35,8 @@ import itertools
 from collections import Counter
 from dataclasses import dataclass
 from datetime import date, datetime, timezone
-from typing import Callable, Iterable, Optional, Protocol, runtime_checkable
+from decimal import ROUND_HALF_UP, Decimal
+from typing import Any, Callable, Iterable, Optional, Protocol, runtime_checkable
 
 from cogno_praxis.bookkeeper.engine import LEG, BookkeeperError, resolve_date
 from cogno_praxis.bookkeeper.store import Transaction
@@ -57,9 +61,16 @@ class LedgerError(BookkeeperError):
     host catches both the cash-book's and the ledger's refusals."""
 
 
+#: No leg reaches this: the table's column is ``numeric(14,2)``, twelve digits before the point.
+_MAX_AMOUNT = 10 ** 12
+
+
 @dataclass(frozen=True)
 class Leg:
-    """One signed movement of one account. A debit is negative, a credit positive."""
+    """One signed movement of one account. A debit is negative, a credit positive.
+
+    ``amount`` is typed for the countable unit this module is written for. In a non-countable
+    ledger it is a ``float`` of at most two decimals, the cash-book's own type for money."""
 
     account: str
     amount: int
@@ -88,33 +99,76 @@ class LedgerStore(Protocol):
     def legs_of_account(self, account: str, unit: str) -> list[Transaction]: ...
 
 
+def _cents(amount: object) -> int:
+    """An amount as whole hundredths, the precision the book keeps.
+
+    Every sum, comparison and floor goes through here. A row read back from the table is a
+    ``Decimal`` and the caller's amount a ``float``: ``Decimal("5.10") == 5.1`` is false, and
+    three floats that balance on paper need not add up to zero."""
+    return int((Decimal(str(amount)) * 100).to_integral_value(ROUND_HALF_UP))
+
+
+def _stored_amount(amount: Any, *, countable: bool) -> Any:
+    """A stored amount as a leg carries it: a whole ``int`` for a countable unit, else a ``float``
+    of two decimals."""
+    return int(amount) if countable else _cents(amount) / 100
+
+
+def _checked_amount(amount: Any, *, countable: bool) -> Any:
+    """The amount a leg may carry, or :class:`LedgerError`.
+
+    A ``bool`` is not a quantity, a value that is not a finite number is not an amount, and one the
+    column cannot hold — too large, or with more than two decimals — is refused, not altered."""
+    if countable:
+        if type(amount) is not int:
+            raise LedgerError(
+                f"a countable unit moves in whole units; {amount!r} is not an int")
+    elif isinstance(amount, bool) or not isinstance(amount, (int, float, Decimal)):
+        raise LedgerError(f"a leg amount is a number, not {type(amount).__name__}")
+    elif not isinstance(amount, int) and not Decimal(amount).is_finite():
+        raise LedgerError("a leg amount is a finite number")
+    if not -_MAX_AMOUNT < amount < _MAX_AMOUNT:
+        raise LedgerError("a leg amount must stay below 10**12, the most the book can hold")
+    if countable:
+        return amount
+    exact = Decimal(str(amount))
+    if exact != exact.quantize(Decimal("0.01")):
+        raise LedgerError("a leg amount has at most two decimal places; round it before posting")
+    return _stored_amount(amount, countable=False)
+
+
 def check_legs(legs: Iterable[Leg], *, countable: bool) -> tuple[Leg, ...]:
     """Validate a posting's legs and return them as a tuple, or raise :class:`LedgerError`.
 
-    Balanced (sum zero), non-empty, every account named, and — for a countable unit — every
-    amount a plain ``int`` (``type(a) is int``; a ``bool`` is not a count and a ``float`` with no
-    exact cents is not a whole unit)."""
+    Balanced (sum zero), non-empty, every account named, and every amount one the unit can carry:
+    a plain ``int`` for a countable unit (``type(a) is int``; a ``bool`` is not a count and a
+    ``float`` with no exact cents is not a whole unit), a finite number of at most two decimals
+    for a non-countable one."""
     legs = tuple(legs)
     if not legs:
         raise LedgerError("a posting needs at least one leg")
+    checked = []
     for leg in legs:
         if not leg.account:
             raise LedgerError("every leg names an account")
-        if countable and type(leg.amount) is not int:
-            raise LedgerError(
-                f"a countable unit moves in whole units; {leg.amount!r} is not an int")
-    total = sum(leg.amount for leg in legs)
+        checked.append(Leg(leg.account, _checked_amount(leg.amount, countable=countable)))
+    total = sum(_cents(leg.amount) for leg in checked)
     if total != 0:
         raise LedgerError(
-            f"the legs of a posting must sum to zero (they sum to {total}); value is moved "
+            f"the legs of a posting must sum to zero (they sum to {_shown(total)}); value is moved "
             "between accounts, never created or destroyed")
-    return legs
+    return tuple(checked)
+
+
+def _shown(total: int) -> str:
+    """A sum of hundredths as the reader wrote its amounts: 100 → "1", 150 → "1.5"."""
+    return f"{Decimal(total) / 100:f}"
 
 
 def _same_posting(existing: Iterable[Leg], proposed: Iterable[Leg]) -> bool:
     """True if two sets of legs are the same posting — same (account, amount) multiset, any order."""
-    return (Counter((leg.account, leg.amount) for leg in existing)
-            == Counter((leg.account, leg.amount) for leg in proposed))
+    return (Counter((leg.account, _cents(leg.amount)) for leg in existing)
+            == Counter((leg.account, _cents(leg.amount)) for leg in proposed))
 
 
 class Ledger:
@@ -163,8 +217,8 @@ class Ledger:
         # floor. Read each such account's balance and refuse before writing anything.
         debited_floored = sorted({leg.account for leg in legs if leg.amount < 0} & floored_set)
         for account in debited_floored:
-            delta = sum(leg.amount for leg in legs if leg.account == account)
-            if self.balance(account) + delta < 0:
+            delta = sum(_cents(leg.amount) for leg in legs if leg.account == account)
+            if _cents(self.balance(account)) + delta < 0:
                 raise LedgerError(
                     f"account {account!r} would go below its floor of 0; nothing was posted")
 
@@ -177,8 +231,8 @@ class Ledger:
 
     def balance(self, account: str) -> int:
         """The account's balance in this ledger's unit — the signed sum of its legs (0 if none)."""
-        total = sum(t.amount for t in self._store.legs_of_account(account, self._unit))
-        return int(total) if self._countable else total  # type: ignore[return-value]
+        total = sum(_cents(t.amount) for t in self._store.legs_of_account(account, self._unit))
+        return _stored_amount(Decimal(total) / 100, countable=self._countable)
 
     def legs(self, account: str) -> list[Leg]:
         """Every leg of an account in this ledger's unit, as :class:`Leg` values."""
@@ -199,10 +253,10 @@ class Ledger:
                       key=_leg_index)
         if not rows:
             return None
-        legs = tuple(Leg(account=t.account, amount=int(t.amount)) for t in rows)
+        legs = tuple(self._legs(rows))
         return Posting(key=key, unit=self._unit, memo=rows[0].description, on=rows[0].tx_date,
                        legs=legs)
 
-    @staticmethod
-    def _legs(rows: Iterable[Transaction]) -> list[Leg]:
-        return [Leg(account=t.account, amount=int(t.amount)) for t in rows]
+    def _legs(self, rows: Iterable[Transaction]) -> list[Leg]:
+        return [Leg(account=t.account, amount=_stored_amount(t.amount, countable=self._countable))
+                for t in rows]

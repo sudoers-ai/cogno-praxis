@@ -47,15 +47,15 @@ server, and `companies` ships only a `scope.txt`. `admin` lists itself, flagged 
 
 ### Why the tool surface is read from the source, not from a built server
 
-Building a vertical's FastMCP object means importing its `server.py`, and the import is where the
-side effects are:
-- `bookkeeper/server.py` and `coordinator/server.py` build a module-level `mcp` on import;
-- the bookkeeper's reads `COGNO_BOOKKEEPER_DSN` / `COGNO_PG_DSN` and opens Postgres when one is
-  set.
+Building a vertical's FastMCP object means importing its `server.py`, and the import is where a
+module can have side effects:
+- `coordinator/server.py` builds a module-level `mcp` from its environment on import;
+- a server that opened its store there would connect to whatever the environment of the host process
+  points at.
 
-The scheduler has no module-level `mcp` for that reason: building it on import opened two
-connections per subprocess. A reader that imported the servers inside a host process would
-connect to whatever that host's environment points at.
+The verticals that persist (`bookkeeper`, `companies`, `scheduler`) have no module-level `mcp` for
+that reason: they build their server only when run. A reader that depended on every module keeping
+that rule would be one module away from breaking it.
 
 So every vertical, `admin` included, is read with `ast`, and nothing is imported:
 - a tool is a function decorated `@<x>.tool(...)` (or `@<x>.tool`), in source order;
