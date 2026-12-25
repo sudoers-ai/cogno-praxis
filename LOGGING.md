@@ -91,6 +91,10 @@ The admin server, the bookkeeper, the companies vertical, the closer, the interv
 the narrator, the three commercial personas (SDR, SELLER, AFTERSALES) and the rule of who recorded a
 row log nothing.
 
+`cogno_praxis.league.check` is a command (`python -m cogno_praxis.league.check <folder>`) and the only
+module that prints. What it prints is its answer to whoever ran it: a file, a key and a closed word
+for each problem of a package, never a value in it.
+
 - `cogno_praxis`
 - `cogno_praxis.admin`
 - `cogno_praxis.admin.chain`
@@ -141,26 +145,47 @@ row log nothing.
 - `cogno_praxis.honorifics`
 - `cogno_praxis.interviewer`
 - `cogno_praxis.league`
+- `cogno_praxis.league.animation`
+- `cogno_praxis.league.answer_keys`
 - `cogno_praxis.league.book`
+- `cogno_praxis.league.check`
 - `cogno_praxis.league.coins`
+- `cogno_praxis.league.deadline`
 - `cogno_praxis.league.economy`
 - `cogno_praxis.league.entry`
 - `cogno_praxis.league.errors`
 - `cogno_praxis.league.exam`
+- `cogno_praxis.league.exam_document`
+- `cogno_praxis.league.gallery`
 - `cogno_praxis.league.grade`
+- `cogno_praxis.league.issuer`
 - `cogno_praxis.league.keys`
 - `cogno_praxis.league.lab`
 - `cogno_praxis.league.lab_summary`
 - `cogno_praxis.league.names`
 - `cogno_praxis.league.narration`
+- `cogno_praxis.league.opening`
+- `cogno_praxis.league.pack`
+- `cogno_praxis.league.path`
+- `cogno_praxis.league.phrasebook`
 - `cogno_praxis.league.play`
+- `cogno_praxis.league.ports`
 - `cogno_praxis.league.private_link`
 - `cogno_praxis.league.promotion`
+- `cogno_praxis.league.question_bank`
+- `cogno_praxis.league.records`
 - `cogno_praxis.league.registry`
+- `cogno_praxis.league.registry_file`
 - `cogno_praxis.league.rotation`
 - `cogno_praxis.league.scan`
 - `cogno_praxis.league.sponsor`
+- `cogno_praxis.league.sponsor_codes`
+- `cogno_praxis.league.stores`
 - `cogno_praxis.league.story`
+- `cogno_praxis.league.texts`
+- `cogno_praxis.league.titles`
+- `cogno_praxis.league.tokens`
+- `cogno_praxis.league.workers`
 - `cogno_praxis.logsafe`
 - `cogno_praxis.narrator`
 - `cogno_praxis.render`
@@ -180,6 +205,34 @@ row log nothing.
 - `cogno_praxis.seller.receipt_store`
 - `cogno_praxis.seller.receipts`
 - `cogno_praxis.textfold`
+
+## What the league tells the application
+
+The modules of `cogno_praxis.league` write no line. Some of them tell the `events` hook the application gives
+them what happened (`league.ports.Events`): one closed word and closed fields. The application writes the
+line, in its own words. Every one of these has `scope` too, which is the application's identifier of the
+company, for a digest and not for the line. No field has a code, the number of a token, a hero, a name, a
+text of a document or the message of an exception.
+
+| Word | Told by | Fields | When |
+|---|---|---|---|
+| `text_broken` | `league.texts` | `key` (of the text), `code` (why, a closed word) | a company's own wording cannot be used, and the package's went out |
+| `bank_read` | `league.question_bank` | `persona`, `course` (an id), `questions`, `skipped` (counts) | a bank was read from its document, not from the cache |
+| `bank_refused` | `league.question_bank` | `persona`, `reason` (one of `BANK_REASONS`), `line` (0) | a document of questions was left out |
+| `bank_failed` | `league.question_bank` | `persona`, `op` (`list_documents` or `get_original`), `error` (a class name, or `NoBytes`) | a read failed, and `BankUnavailable` was raised |
+| `exam_document_refused` | `league.exam_document` | `persona`, `reason` (one of `EXAM_REASONS`), `line` (0 for the whole document) | an exam's document was left out |
+| `exam_document_failed` | `league.exam_document` | `persona`, `op`, `error`, as in `bank_failed` | a read failed, and `BankUnavailable` was raised |
+| `path_reserved` | `league.path` | `course` (`liga` or `_exit`), `n` (how many times it is in the list) | the path is on and one of its courses has a reserved word, so there is no path |
+| `term_step` | `league.deadline` | `step` (`reopen`), `result` (`ok`), `n` (1) | a member who was out came back and a new round began |
+| `sponsor_code` | `league.sponsor_codes` | `outcome` (`generated`, `limit`, `not_allowed`, `collision`, `linked`, `not_found`, `already`) | a code was asked for or redeemed |
+| `chain_unreadable` | `league.registry_file` | `error` (a class) | a chain of sponsors could not be read, so the member is not a hero |
+| `debt_unreadable` | `league.titles` | `error` (a class, or `no_answer`) | a debt could not be read before a title |
+| `gallery_sent` | `league.gallery` | `channel`, `kind`, `form` (`animation`, `image`, `link`, `instead`) | an item was delivered |
+| `gallery_failed` | `league.gallery` | `channel`, `form`, `delivery` (`refused`, `unsure`) | one attempt did not end in a delivery |
+| `gallery_unreadable` | `league.gallery` | `channel`, `error` (a class) | the ledger did not answer, and nothing was sent |
+| `gallery_not_booked` | `league.gallery` | `channel`, `error` (a class), `delivery` | the ledger did not take the line of a send |
+
+`league.book` has a hook of its own, `on_event(action, result, n)`, with closed words and a count.
 
 ## What a line carries
 

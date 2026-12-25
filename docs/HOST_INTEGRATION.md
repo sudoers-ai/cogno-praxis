@@ -429,15 +429,106 @@ the package owns the **domain arithmetic and parsing** — what a token means, w
 worth, what the grade is — and the host owns **everything stateful and every decision to act**. The
 host holds the records (which e-mails a contact owns, which codes it has already emitted, each
 balance), reads every clock and passes the time in as `now`, and decides which of these functions a
-persona may reach and whether to surface any of them as its own tool. One module, `league.book`, writes
-to the ledger the host hands it, over the host's own connections; otherwise the package keeps no state
-and opens no connection. Each function treats its input as text from a stranger. Some answer a bad one
-with a verdict and others refuse by raising (`LeagueKeyError` for a code, `LeagueDataError`,
+persona may reach and whether to surface any of them as its own tool. The engine modules write only
+through what the host hands them (the ledger of `league.book`, a token store, a store of members, a ledger
+of sends, a channel), over the host's own connections; the package keeps no state and opens no connection.
+Each function treats its input as text from a stranger. Some answer a bad one with a verdict and others
+refuse by raising (`LeagueKeyError` for a code, `TokenRefused` for a token, `LeagueDataError`,
 `LabDataError` or `UnreadableSheet` for stored data), so the host catches those and branches on the
 refusal.
 The `league` package docstring is the module map. The engine modules, which run the league around
 those codes, are imported by path and described, with what the host supplies to each, in
 [`LEAGUE.md`](LEAGUE.md).
+
+### 9.1 What the league engine asks of the host
+
+- **Storage**: the protocols of `cogno_praxis.league.stores`, over the records of
+  `cogno_praxis.league.records`. A method that answers `bool` is True for the one call that wrote, and
+  the engine pays, sends or announces on nothing else. An outage is an exception, never an empty
+  answer.
+- **Channels**: `cogno_praxis.league.ports.Sender`. Answer `REFUSED` only when the message certainly did
+  not arrive: anything else that failed is `UNSURE`, and nothing sends it again on its own.
+- **Texts**: a package (`load_pack`), or `Texts` built from wherever the host keeps its wording. Run
+  `python -m cogno_praxis.league.check <folder>` before a deploy; it ends with 0, 1 (refused) or 2 (not
+  read).
+- **A company's own wording**: `OwnTexts.read`. Pass what the page saves through `text_defect` first, and
+  what is already stored too, before the first start. An empty one means the company has none.
+- **The log**: `Events` gets a closed word and closed fields, never a text. The host writes the line.
+- **Documents of questions and exams**: a store with `list_documents(owner)` and `get_original(owner, id,
+  version=...)`, the words of the documents (`BankGrammar`, `ExamGrammar`), the function that names their
+  owner and `refused_profiles`, every reader that stands for the people who are asked or for a whole room.
+- **Answer keys**: give a turn, a search, an agent or an attachment an `AnswerKeySeal`, never the store
+  itself. Only the loader of the exams and the page of whoever manages them read it. Name in `passes` the
+  writes that go through, and no read. Where people and agents share a route, pass
+  `when=a_model_is_reading` and open `read_by_a_model()` around the agent's call. Refuse to publish an answer
+  key to the people who are asked where a document is written.
+
+### 9.2 Codes, the course path and the deadline
+
+- **Storage**: `cogno_praxis.league.tokens.TokenStore`. The event key is unique per company, `issue` returns
+  the row that is already there, and the number is unique per company. `issue`, the limit of extras and
+  `take_question_place` are decided under one lock, or two calls at once pass both. Run `validate_token`
+  before writing and `check_reissue` on what was there. `by_number` finds a row by a number anybody may have
+  seen: compare the code that was brought with `opening_code_of(row)`, all of it, before you honour it.
+- **A code is a credential.** The modules return it and never send it. A code with a hero is for that member's
+  private chat only; `room_text` refuses one in a room. Do not log a code or its number.
+- **The path**: `course_path` reads the `path` block, `PathWords` the words your members use. Give it `scope`
+  and `events` where you load the configuration: `path_reserved` says that a reserved word among the courses
+  switched the path off. Pass `next_step` the member's hero: a contact may have had another.
+- **The deadline**: `term_config` takes your numbers. Catch `TermUnreadable` where one member is read among
+  many, report it and go on to the next. Give no code while `is_out(term)` is true.
+- **Opening for a class**: `open_class`. After `OpeningPartial` run it again; the levels already open come back
+  with the same codes.
+
+### 9.3 Sponsors, the public file and titles
+
+`league.sponsor_codes` needs the seven methods of `MembersStore` it calls. `use_sponsor_code` must spend a
+code with ONE conditional write: two people who redeem it together may not both have it. Show the person one
+refusal, whatever the reason was.
+
+`league.registry_file` takes the rows you read and the key you derived from a secret of your own, one to a
+company. Publish only while `registry_enabled` says so. Ask `read_chain_verdict` and `effective_title` in every
+place that needs to know who is a hero, so that the file, a check and a room agree.
+
+`league.titles` has no numbers: write a `PromotionDefaults`. Ask `debt_blocks_title` when a member requests a title AND
+again before you grant it, with a door that reads the debt then. `None` for the door is a company without an economy;
+a door that could not read answers `None`, and that blocks. Judge with `promotion.promotion_verdict` before `issue_title`,
+which asks nothing.
+
+### 9.4 The gallery of a room
+
+Implement `league.gallery.GallerySender` over your channels: `image_to_room`, `animation_to_room` (it reads the
+company's own file and picks the format the channel plays) and `to_room`. Answer `REFUSED` only when you know
+the message did not arrive: a lost answer is `UNSURE`, and nothing is sent after it.
+Call `send_gallery_item` once at a time for a group, after what the room was waiting for has been delivered. It
+takes the configuration and the limits of ONE company and sends to the group it is handed. Read the `GallerySend`
+it returns: `reason` says why nothing went, and `booked=False` that a send will count towards no limit.
+Leave `failed_counts` as it is, on. Turned off, a send that did not arrive counts for nothing, so a channel that
+is down is tried at every call, with no limit.
+
+`league.animation.convert_gif` takes a processor for a while: run it off the event loop. It needs
+`pip install "cogno-praxis[images]"`. Keep the files in a folder of the company, by the names `shas()` gives, and ask
+`is_sha256` before a name reaches a path. The library opens no address of an item: if you do, look at where it leads.
+
+### 9.5 Before you adopt it over what you already have
+
+The engine refuses what a looser implementation lets through, and somebody may count on it. Count these in each
+company's rows and documents first, and decide what to do with each one that is there:
+
+1. **Texts**: the wordings a company saved that `text_defect` refuses, because the package's goes out in their
+   place; and the lines of `SENT_ROOM_NOTICE` whose `ref` does not name the person and the room, because whoever
+   was told under another reference is told again.
+2. **Questions and exams**: the documents whose title is almost a mark (a typing error, no colon, or another case
+   or accent in a bank's), which are not read and which an `AnswerKeySeal` does not hide either; the answer lines
+   with something after the letter, because only the letter is read and «B or C» is B; and the courses with a
+   reserved word, whose document is refused.
+3. **The path, the entry and the deadline**: in `path.courses` and in `entry.discipline`, a reserved word or an id
+   that `is_course` refuses for its shape (a hyphen, a capital). The first switches the path off and the second
+   gives no entry code. And the stored days that cannot be read, which raise.
+4. **Sponsors and titles**: a `member_opens` that is not a boolean, which is a no; and the invitations stored with
+   a time and no zone, or with a `Z` on Python 3.10, which have expired.
+5. **The gallery**: the items `read_gallery` leaves out, which stop being sent, and a block stored under another
+   key, which is a gallery that is off.
 
 ## 10. Rules a host imports beside a vertical
 

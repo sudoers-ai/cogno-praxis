@@ -1,0 +1,3 @@
+{"example.greeting": "Hello, {name}.",
+ "example.receipt": "Receipt {code}, {date}.",
+ "example.team_note": "{n} files were read."}

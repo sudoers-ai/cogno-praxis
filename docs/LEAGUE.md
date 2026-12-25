@@ -7,9 +7,9 @@ the league around those codes. They are imported by path, one module at a time, 
 (`preview`, `read_stories`, …) only say what they do next to the module's name.
 
 The same line holds for all of them: the package computes, and the application that imports it keeps
-the records, sends the messages and reads the clock. One module writes, `league.book`, and only to the
-ledger it is given. A `validate_*` function refuses with `league.errors.LeagueDataError`, whose message
-is a closed word. The tolerant readers (`read_stories`, `read_narrations`, `read_call_ref`) drop what is
+the records, sends the messages and reads the clock. What a module writes or sends goes through something
+the application hands it: a ledger, a store or a channel. A `validate_*` function refuses with
+`league.errors.LeagueDataError`, whose message is a closed word. The tolerant readers (`read_stories`, `read_narrations`, `read_call_ref`) drop what is
 malformed instead of refusing it, and that is about the shape of a document, not a promise that nothing
 raises: a number no document should hold, such as infinity, may still raise Python's own error. The
 readers of a code (`read_certificate` and the rest of `league.keys`) refuse by raising
@@ -19,7 +19,41 @@ The engine modules have no number of their own for what a league decides, such a
 or a wait. Those are arguments without a default, and the ones in these examples are invented.
 
 Every example here runs as a test (`tests/unit/test_league_docs_examples.py`), and everything in
-them is invented.
+them is invented. The README has more.
+
+## What the engine asks of the application
+
+| Module | What it does |
+|---|---|
+| `league.records` | one frozen record for each thing the application stores, and the words of its columns |
+| `league.stores` | the protocols of that storage, with what each method promises in its docstring |
+| `league.ports` | the channels, the token book, the clock and the hook for what happened |
+| `league.texts`, `league.phrasebook` | which texts there are, how one is filled, and how a value is said inside one |
+| `league.pack`, `league.check` | a package of all that the engine does not know, read whole or refused, from code or from the command line |
+
+A record says what it holds and gives nothing away by omission: a member nobody described is blocked, and a
+send nobody confirmed was not delivered. A `repr` has no address, no room and no name. A method that answers
+`bool` is True for the ONE call that wrote. An outage is an exception, and a damaged record comes back as it
+is stored, so that neither is read as «there is none».
+
+Stored forms, which do not change: the words of `league.records`, the names of the blocks of the configuration
+(`CONFIG_BLOCKS`), and the `|refused` after the reference of a reserved send that did not arrive.
+
+## The texts of a league
+
+The engine has no sentence in it. A module declares the texts it may ask for, each with a key, who
+reads it and the fields it is filled with, and the application brings the wording:
+
+- `load_pack(folder)` reads a package (`league.json`, `texts/<language>.json`,
+  `phrases/<language>.json`) and refuses it with every problem found. `examples/league_pack` is one. The two
+  marks of its `documents` end in a colon, by the same rule as the `title` of a `BankGrammar` or an
+  `ExamGrammar`.
+- An application that keeps its wording elsewhere builds `Texts` itself and goes through the same
+  checks. A key without wording stops the start, never a reply.
+- A company may write its own wording of a text. One that cannot be used gives way to the package's,
+  and `events` hears `text_broken` with the key and a closed word.
+- What a whole room reads is a `RoomText`, and only `room_text` makes one. It refuses a text with the
+  opening code of one person or the invitation to a group.
 
 ## Telling a story
 
@@ -73,6 +107,9 @@ target `<persona>#H<story>` and the start payload `liga_<reference>`.
 | `league.exam` | an exam in a private chat: its rules, one person's record of it, the clock, the score, the grading that fails closed and the wait between attempts |
 | `league.lab` | the judging of a practice lab: an answer, a pasted `LAB1` package, a pair of certificates, and the answer sheet, whose public view never has an answer |
 | `league.lab_summary` | the rating a student gives, and the counts a team sees, which name nobody |
+| `league.question_bank` | the questions of a course in a document: the reader, the choice and the order of the options |
+| `league.exam_document` | the document of an exam: the reader, which refuses it whole, the draw of an attempt and the answers |
+| `league.answer_keys` | a store of documents without its answer keys |
 
 ```python
 from datetime import datetime, timedelta, timezone
@@ -119,14 +156,26 @@ Stored forms, which do not change: the exam record (`exam.to_json`), the `exam` 
 configuration, the lines of the `LAB1` package, the answer sheet and its fingerprint, the result codes
 of the lab, the keys `<course>:<stage>` and `<course>:fim` of a lab record, and the keys of the summary.
 
+The questions come from documents of the application. `load_banks` and `load_exams` find them by their title,
+refuse one that the people who are asked may open, and tell `events` why a document was left out. A bank skips
+a question that is malformed and counts it; an exam with one is refused whole, because its questions decide
+who passes. `BankUnavailable` means the store did not answer: say so, and never «there is no question».
+
+An answer key sits among the other documents of a company, so give every other reader an `AnswerKeySeal`. It
+hides the document from lists, searches and reads by id, and the original file with it. It does not stop
+anybody from publishing one: refuse that where a document is written, with the same `is_exam_title`.
+
+Stored forms, which do not change: the marks of the two documents, the id of an exam's question, and the seeds of
+the choice, of the draw and of the order of the options.
+
 ## The token book
 
 | Module | What it does |
 |---|---|
 | `league.book` | the loans, purchases, charges and credits of `league.economy`, written as postings on a double-entry ledger, and the standing of a member |
 
-It is the one module of the package that writes, and it writes only to the ledger it is given. Each
-event has a posting key of its own, so running an operation again moves nothing.
+It writes only to the ledger it is given. Each event has a posting key of its own, so running an operation
+again moves nothing.
 
 ```python
 import asyncio
@@ -187,3 +236,94 @@ Stored forms, which do not change: the unit `TOKEN`; the accounts `heroi:<n>`, `
 `catalogo:<course>`, `criacao` and `dividas`; the posting keys `cria:`, `emp:`, `cob:`, `preco:` and
 `mestre:`; the memo `quitacao`; the words of an event; the `economy` block of the configuration; and the
 `EXTRATO-` code.
+
+## Codes, the course path and the deadline
+
+| Module | What it does |
+|---|---|
+| `league.tokens` | the one row behind every code and every coin, its checks, the `TokenStore` protocol and a store in memory |
+| `league.issuer` | the one place where a member's own opening code is made |
+| `league.path` | the courses in sequence: where a member is, the code of an open step, and what a request names |
+| `league.opening` | the levels of a course, opened for a class |
+| `league.deadline` | the days a member has to finish the path, the step that is due and the new round |
+
+A code is made from the stored row, so asking for it again gives the same bytes with the first deadline, on
+whatever day. A new round of a member has codes of its own. A code with a hero in it belongs to one person:
+these modules return it to who asked, send nothing, and `league.texts.room_text` refuses one in a room.
+
+What the application supplies:
+
+- the table of the tokens, behind `TokenStore`, with `validate_token` and `check_reissue` deciding what a row
+  may be;
+- the `path`, `entry` and `term` blocks of the configuration, read closed: malformed in any part, there is no
+  path and no deadline;
+- the words its members use for a level and a course (`PathWords`), the usual numbers of the deadline and the
+  range of each (`term_config`), and the courses it does not open (`refused`);
+- the day, in the company's zone.
+
+A course is what `tokens.is_course` says. Two words are reserved (`RESERVED_COURSES`) and are no course in the
+entry, in the path, in an opening, in a document or in a package: `liga`, which the credits outside any course
+have, and `_exit`, the key of the last exam. An entry with one gets no code: `TokenRefused`, and nothing is
+written. A path with one is off, all of it, and `events` hears `path_reserved` with the word when `course_path`
+is given the hook.
+
+A number finds a row and proves nothing. Whoever saw a code in a room can write another with its number, so
+compare the whole of an opening code somebody brings with `opening_code_of` of the row `by_number` found.
+
+A day that cannot be read raises `TermUnreadable`: it is neither «nothing is due» nor «they are out».
+`OpeningOutdated` says which levels a newer opening replaced, and what changed; `OpeningPartial` says which are
+stored, and asking again finishes the rest.
+
+Stored forms, which do not change: the words of a token (`TOKEN_KINDS`, `REASONS`), the event keys
+`entrada|<hero>`, `trilha|<hero>|<course>|<level>` and `abertura|<group>|<course>|<level>|...`, the `|v<n>`
+of a later round, the group `liga:entrada`, and the `OS-` and `BRASAO-` codes.
+
+## Sponsors, the public registry and titles
+
+| Module | What it does |
+|---|---|
+| `league.sponsor_codes` | the codes a sponsor invites with: drawn within a limit, listed, and spent once |
+| `league.registry_file` | the public file of the registry, and the one reading of who is a hero |
+| `league.titles` | a company's rules for a title, what a member has done, when a request expires, and the code |
+
+`league.sponsor`, `league.registry` and `league.promotion` judge; these three read what they judge by and
+write down the answer. Every reason not to accept an invitation has the same answer, so that nobody learns
+from it whose code it is. The file is the same bytes for the same rows, has nobody who is not listed, and
+refuses two rows of one hero. One title of one hero is one code, however often it is granted, and a debt is
+asked about twice: when the title is requested and when it is granted.
+
+What the application supplies: the methods of `MembersStore` they call; the key the file is sealed with; the
+names of the titles and the two words of the status; and the numbers and the rules of a promotion
+(`PromotionDefaults`), none of which has a default.
+
+Stored forms, which do not change: the public file, its fields and their order; the event key
+`titulo:<hero>:<title>`; and the `promotion` and `registry` blocks of the configuration.
+
+## The gallery of a room
+
+| Module | What it does |
+|---|---|
+| `league.gallery` | a collection of links and files: its checks, the item a room has seen least, and its send |
+| `league.animation` | an uploaded GIF, checked at every frame, and the animated WebP made from it |
+
+It is off unless `enabled` is the boolean, and it sends to the group it is handed and to no other. The pause,
+the limit of the company's day and the group's own are asked before every send, and a ledger that cannot be
+read sends nothing. A send that may have arrived is not repeated, as a link or as another item, unless
+`repeat_unsure` is turned on.
+
+An item is booked with `SendLedger.record`, once, delivered or not, under the reference of the item and the
+group. It is never reserved, because the same reference comes round again, so a refused one has no `|refused`
+line, and it counts towards the day of the group like the others. That is the default, `failed_counts=True`.
+With `False` a send that is not known to have arrived counts for nothing: while a channel fails there is no limit
+to the tries, neither the group's nor the company's, whose day has only what was delivered. An application that
+worked that way and wants to go on has to say so in the call.
+
+What the application supplies: the kinds and the sizes (`GalleryRules`, `AnimationLimits`), none with a
+default; the channels (`GallerySender`); the ledger of sends; the folder of the files, by the names `shas()`
+gives; and Pillow, from the `images` extra, for `convert_gif` alone.
+
+An application that keeps the block under another key, or shows a refusal under another word, translates them
+where it calls: a configuration without `gallery_media` is a gallery that is off.
+
+Stored forms, which do not change: the `gallery_media` block, the reference `<digest>:<group>`, the words a
+collection is refused with, and the names of the files.

@@ -1,0 +1,9 @@
+{"pack": 1, "name": "Example League", "languages": ["en"],
+ "titles": ["White", "Yellow", "Orange", "Green", "Blue", "Brown", "Black"],
+ "courses": [{"id": "example_course", "name": "Example Course", "steps": 12}],
+ "badges": {"1": "Example Badge"},
+ "documents": {"questions": "Example questions:", "exams": "Example exam:"},
+ "parts": [],
+ "own_texts": {"example.greeting": {"audience": "private", "fields": ["name"]},
+               "example.receipt": {"audience": "private", "fields": ["code", "date"]},
+               "example.team_note": {"audience": "team", "fields": ["n"]}}}

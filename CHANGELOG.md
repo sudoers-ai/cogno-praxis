@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased — the voice prompts carry no emoji clause; `league`: public names, course tokens, the entry block, stories, narrations, plays, exams, the practice lab and the token book; `scheduler`: the reader of the appointment listing and the service the contact named; `admin`: administrative changes awaiting a decision; `seller`: orders, payment receipts and the images of a catalogue item; stored e-mail templates and their preview
+## Unreleased — the voice prompts carry no emoji clause; `league`: public names, course tokens, the entry block, stories, narrations, plays, exams, the practice lab, the token book and the contract, questions, codes, sponsors, titles and gallery of the engine; `scheduler`: the reader of the appointment listing and the service the contact named; `admin`: administrative changes awaiting a decision; `seller`: orders, payment receipts and the images of a catalogue item; stored e-mail templates and their preview
 
 ### Added — `admin`: administrative changes awaiting a decision
 
@@ -90,6 +90,58 @@ by which a privileged change waits for the administrator's decision. No tool rea
   a `save_contract` that keeps the terms of a loan, a lock per member and, optionally, an `on_event` hook
   that gets closed words and a count. The module logs nothing.
 - **`cogno_praxis.textfold`**: `fold`, the accent-and-case fold for comparing two texts.
+
+### Added — `league`: what the engine asks of the application, and the rules around its codes
+
+The contract between the modules that run a league and the application that hosts one, and the first of those
+modules. They are imported by path. Every number is the caller's, every store and channel is a protocol, no
+sentence a person reads is in the package, and nothing here logs: what happened goes to an `events` hook as a
+closed word. `docs/LEAGUE.md` describes them, and its examples and the README's run as tests.
+
+- **`league.records`**, **`league.stores`**, **`league.ports`**: one frozen record for each thing the
+  application stores, the words of its columns, and the protocols of the storage, of the channels and of the
+  token book. `contract_of` answers `None` for a loan that cannot be read, and `outcome_of` counts a send that
+  raised as unsure.
+- **`league.texts`**, **`league.phrasebook`**: `TextSpec` declares a text and has no place for its wording;
+  `Texts` refuses to be built when one is missing or cannot be filled; a company's own wording that cannot be
+  used gives way to the package's; `room_text` keeps the opening code of one person and the invitation to a
+  group out of a room, whichever field brings it.
+- **`league.pack`** and **`python -m cogno_praxis.league.check <folder>`**: a package read whole or refused
+  with every problem, as a file, a key and one of seventeen reasons, never a value. `examples/league_pack` is
+  one, invented.
+- **`league.question_bank`**: `load_banks` reads a persona's documents of questions, in the words of a
+  `BankGrammar`, into one `QuestionBank` per course. `pick` and `shuffle` always answer the same for the same
+  member and attempt. The answers are read by `right_letter` and `explain` alone. A document that one of
+  `refused_profiles` may open is refused, and a read that fails is `BankUnavailable`, never an empty bank.
+- **`league.exam_document`**: `parse_exam` reads an exam in the words of an `ExamGrammar`, or refuses it whole
+  with a closed word and the number of a line. `ExamDocument` draws an attempt by an `ExamConfig` and says
+  whether a whole round fits. `is_exam_title` is the one reading of the mark in a title.
+- **`league.answer_keys`**: `AnswerKeySeal` wraps a store of documents and answers as if the answer keys were
+  not in it, by list, by search and by id, the original bytes included. What cannot be judged is hidden, and a
+  method it does not know is not there unless it is named. `read_by_a_model` marks the reads a model makes
+  through a door people use too.
+- **`league.tokens`**: one record for everything the league keeps a token for (an opening, a credit, a badge, a
+  place for a question), its checks, the `TokenStore` protocol and a store in memory. A number comes from the
+  system's random source and is compared in constant time. `is_course` says what is a course: `liga` and
+  `_exit` are reserved (`RESERVED_COURSES`), in the entry, in a document and in a package too.
+- **`league.issuer`**, **`league.path`**: the one place a member's own opening code is made, the same one with
+  its first deadline however often it is asked for, and a new one in a new round; and the order of the courses,
+  where a member is, the code of an open step, and which course and level a request names. A path that a reserved
+  word switched off is told to `events` as `path_reserved`.
+- **`league.opening`**, **`league.deadline`**: the levels of a course opened for a class, where one a newer
+  opening replaced is said, with what changed, and never handed out; and the days a member has, the step that is
+  due and the new round, where a day that cannot be read is `TermUnreadable`, never «nothing is due».
+- **`league.sponsor_codes`**, **`league.registry_file`**, **`league.titles`**: the invitation codes of a
+  sponsor, spent once and before the sponsor is written, with one answer for every refusal; the public file of
+  the registry, the same bytes for the same rows, which refuses two rows of one hero and to be written without
+  a key; and a company's rules for a title, when a request expires, and one code for one title.
+  `debt_blocks_title` is asked when a title is requested and again when it is granted.
+- **`league.gallery`**, **`league.animation`**: a collection of links and files checked for a room, and the item
+  a group has seen least sent to the group it is handed, off unless the boolean says otherwise and never
+  repeated when it may have arrived. A send that failed counts for the day of the group unless the caller turns
+  `failed_counts` off, and then nothing limits the tries; and an uploaded GIF checked at every frame against
+  limits the caller writes down, with the animated WebP made from it. The conversion needs Pillow, from the
+  `images` extra, and raises `AnimationUnavailable` without it.
 
 ### Changed (breaking) — `scheduler`: a call says who is asking
 

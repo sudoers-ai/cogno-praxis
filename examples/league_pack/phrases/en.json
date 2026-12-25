@@ -1,0 +1,11 @@
+{"words": {"level": {"beginner": "Level 1", "junior": "Level 2", "mid": "Level 3", "senior": "Level 4"},
+           "status": {"hero": "hero", "student": "student"},
+           "loan": {"no_loan": "none", "paid": "paid", "on_track": "open", "in_debt": "late"},
+           "outcome": {"delivered": "delivered", "refused": "refused", "unsure": "unsure"},
+           "filler": {"none": "none", "no_sponsor": "none"}},
+ "day": "{year}-{month}-{day}",
+ "moment": "{year}-{month}-{day} {hour}:{minute}",
+ "duration": {"minute": "{n} minute", "minutes": "{n} minutes", "hour": "{n} hour", "hours": "{n} hours"},
+ "together": {"between": ", ", "last": " & "},
+ "people": {"all": "{names}", "more": "{names} (+{n})", "none_shown": "(+{n})"},
+ "unnamed": "[{tail}]"}
