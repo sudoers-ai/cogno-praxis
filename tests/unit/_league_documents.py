@@ -1,13 +1,15 @@
-"""Documents of questions for the tests, all invented, and a store that has them.
+"""Documents of questions and of exams for the tests, all invented, and a store that has them.
 
-The texts are MARKERS: the right option and the reason carry words nothing else has (:data:`SECRETS`), so a
-leak is a search. The words of the grammar are invented too.
+The texts are MARKERS: the right option, the reason and the criteria carry words nothing else has
+(:data:`SECRETS`), so a leak is a search. The words of the grammars are invented too.
 """
 
 from __future__ import annotations
 
 from types import SimpleNamespace
 
+from cogno_praxis.league.exam import EASY, HARD, JUNIOR, MEDIUM, MID, SENIOR
+from cogno_praxis.league.exam_document import ExamGrammar
 from cogno_praxis.league.question_bank import BankGrammar, QuestionLines
 
 LINES = QuestionLines(course="Course", question="Question", answer="Answer", why=("Why", "Because"),
@@ -18,10 +20,16 @@ BANK = BankGrammar(
     level_words={"beginner": "ember", "junior": "spark", "mid": "flame", "senior": "blaze"},
     id_letters={"beginner": "G", "junior": "U", "mid": "A", "senior": "R"},
     lines=LINES, steps="Steps", extras="Extras")
+EXAM = ExamGrammar(
+    title="Example exam:", lines=LINES, kind="Exam", kind_exit="Whole path", level="Level",
+    difficulty="Difficulty", subject="Subject", criterion="Criterion",
+    levels={"upper floor": JUNIOR, "attic": MID, "roof": SENIOR},
+    difficulties={"plain": EASY, "mixed": MEDIUM, "steep": HARD},
+    exit_per_course=3, min_criteria=1, max_criteria=3)
 
 COURSE = "tea_blending"
 #: What only an answer has.
-SECRETS = ("@@RIGHT@@", "@@WHY@@", "@@READING@@")
+SECRETS = ("@@RIGHT@@", "@@WHY@@", "@@READING@@", "@@CRITERION@@")
 REFUSED = ("VISITOR", "ROOM")
 
 
@@ -37,6 +45,16 @@ def question(question_id: str, item: str = "step 1", *, right: str = "C", statem
 
 def bank_text(*questions: str, course: str = COURSE, head: str = "", section: str = "Ground floor") -> str:
     return f"# Example\n\nCourse: {course}\n{head}\n## {section}\n\n" + "".join(questions)
+
+
+def exam_question(level: str, difficulty: str, name: str, *, course: str = "", right: str = "B") -> str:
+    """One question of an exam: with options at the upper floor, and open anywhere else."""
+    answer = ([f"{x}) {'@@RIGHT@@ ' if x == right else ''}option {x} of {name}" for x in "ABCD"]
+              + [f"Answer: {right}"] if level == "Upper floor" else
+              [f"Criterion: @@CRITERION@@ one of {name}", f"Criterion: @@CRITERION@@ two of {name}"])
+    return "\n".join([f"Level: {level}", f"Difficulty: {difficulty}", f"Question: What is {name}?",
+                      f"Subject: subject of {name}", f"Reading: reading of {name}",
+                      *([f"Course: {course}"] if course else []), *answer]) + "\n\n"
 
 
 def document(title: object, *, id: str = "d1", version: "object" = 3, profiles: object = ("TEAM",)):
