@@ -33,7 +33,9 @@ jobs:
         python-version: ["3.10", "3.11", "3.12"]
     services:
       postgres:
-        image: public.ecr.aws/docker/library/postgres:16-alpine
+        # Docker Hub, as the sibling libraries pull theirs: the public AWS mirror answers
+        # "Data limit exceeded" to the shared runners now and then, and the job dies before a test runs.
+        image: postgres:16-alpine
         env:
           POSTGRES_PASSWORD: postgres
           # Named so the destructive-suite guard lets it through: the DROP TABLE
