@@ -26,10 +26,11 @@ This library follows the Cogno house rule: **libraries emit, the host configures
   (`SchedulerError`, `BookkeeperError`, `CompanyError`, `CoordinatorError`), which the FastMCP
   layer surfaces as a tool error (`isError=True`) → cogno-mcp maps it to `ToolResult(ok=False)`
   and the EGO self-corrects. The host decides how to surface real failures.
-- **WARNING** — 20 calls. A degradation or a refusal the operator has to know about, where
+- **WARNING** — 21 calls. A degradation or a refusal the operator has to know about, where
   raising would be worse than continuing: a sheet that could not be read, a configuration line
   that was skipped, a mailbox variable that is not valid JSON, an index that could not be
-  built, a seed file that could not be read whole.
+  built, a seed file that could not be read whole, a large administrative decision refused
+  because of its keyword.
 - **INFO** — 4 calls: the coordinator saying that `cogno-herald` is not installed, so no
   calendar mail is configured; a rehearsal seed of classes that was applied; the
   services/products catalog being written through an admin door (how many valid, how many
@@ -51,6 +52,7 @@ the logger, the event, the level, the `key=` fields and whether the line carries
 
 | Logger | Event | Level | When |
 |---|---|---|---|
+| `cogno_praxis.admin.decision` | `decision_refused` (`reason=mismatch\|keyword_not_configured\|missing`) | WARNING | a decision on a change request that is LARGE, or not classified, came from its requester without the right keyword, or no keyword is configured, or only one too weak for it: nothing was recorded. Never the keyword, what was given in its place, the request's id or its text |
 | `cogno_praxis.coordinator.config` | `spreadsheet_entry_skipped` (`reason=not_an_id`, `sheet_sha`, `value_len`) | WARNING | a `SPREADSHEETS` entry whose value does not look like a spreadsheet id was skipped |
 | `cogno_praxis.coordinator.config` | `spreadsheets_header_without_entries` | WARNING | a `SPREADSHEETS:` header was declared and no usable `KEY = ID` line followed it |
 | `cogno_praxis.coordinator.config` | `pay_figures_in_prose` (`keys`, `excerpts`) | WARNING | the persona rules describe pay figures in prose this configuration does not read; once per distinct set per process |
@@ -78,11 +80,12 @@ the logger, the event, the level, the `key=` fields and whether the line carries
 `sheet_unreadable` is ONE call, in a helper the four reads share, and `smtp_env_ignored` is two
 calls with the same fields: one row each. So are `seed_unreadable` (five calls) and
 `seed_skipped` (three), told apart by a literal `reason=`. A line of the coordinator
-opens with `stage=coordinator`; a line of the scheduler with `stage=scheduler`.
+opens with `stage=coordinator`; a line of the scheduler with `stage=scheduler`. The one line of
+the admin package opens with `stage=admin`.
 
 ## Modules that log nothing
 
-The admin vertical, the bookkeeper, the companies vertical, the closer, the interviewer, the league,
+The admin server, the bookkeeper, the companies vertical, the closer, the interviewer, the league,
 the narrator and the three commercial personas (SDR, SELLER, AFTERSALES) log nothing.
 
 - `cogno_praxis`
@@ -208,6 +211,7 @@ There is no class for text.
 | `pairs` | count | how many pairs of rows were not joined |
 | `path` | constant | `calendar` — the host's word for this send path |
 | `reason` | closed | the SQLSTATE of the Postgres error, or `unknown`; otherwise a literal |
+| `reason` in `cogno_praxis.admin.decision` | closed | why the keyword was refused: one of `admin.decision_keyword.KEYWORD_REASONS` |
 | `row` | count | the row within the range read, the header being row 1 |
 | `rows` | count | how many rows a seed file put into the store, all tabs |
 | `scope_sha` | digest | the scheduler scope |

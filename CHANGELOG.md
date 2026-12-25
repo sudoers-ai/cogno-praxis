@@ -20,7 +20,13 @@ by which a privileged change waits for the administrator's decision. No tool rea
   punctuation is none (`only_punctuation`). The keyword is the `secret` parameter, which has no
   default.
 - **`cogno_praxis.admin.chain`**: `HashChainedChangeLog` seals every move of any `ChangeLog` in one
-  global hash chain, and `verify_chain` names the first link that does not hold.
+  global hash chain, and `verify_chain` names the first link that does not hold. A value that cannot
+  be sealed is refused before anything is written. What the chain cannot detect is declared.
+- **`cogno_praxis.admin.decision`**: `decide`, the one path from a decision to the record: for a
+  large or unclassified request, who asks, then what the configured keyword allows (a weak one, by
+  `keyword_strength`, only a `refused`), then the keyword; then one sealed move. A refusal records
+  nothing and logs `event=decision_refused` with a closed reason; a comment that carries the keyword
+  is refused.
 
 ### Added
 

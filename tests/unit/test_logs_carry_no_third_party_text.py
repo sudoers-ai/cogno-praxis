@@ -65,6 +65,7 @@ _PINNED: "dict[str, set[str]]" = {
     "missing": {"','.join((name for (name, idx) in (('hours', h_idx), ('subject', s_idx)) "
                 "if idx is None))"},
     "reason": {"getattr(exc, 'sqlstate', None) or 'unknown'"},
+    "reason@cogno_praxis.admin.decision": {"check.reason"},      # decision_keyword.KEYWORD_REASONS
     "tab": {"tab"},
     "var": {"TENANT_SMTP_ENV"},
     "door": {"token"},

@@ -383,6 +383,7 @@ connection.
 | **`admin.changes`** | the record of a change and its closed lifecycle, one pure function (`apply_transition`) every store calls: only the requester decides, a decision is taken once, a size only escalates, each field is written by its own moves, and the history only grows. The fields a configuration request may set are the caller's, with no default |
 | **`admin.decision_keyword`** | the keyword a large decision needs: compared in constant time, refused when none is configured, never logged, returned or quoted. It also says how strong the configured one is and takes it out of a text, whatever its case, width, accents, separators, the punctuation around it or the characters no screen shows inside it. The keyword is a parameter with no default |
 | **`admin.chain`** | a tamper-evident hash chain over any change log: every move is sealed (one that cannot be is refused before it is written), and `verify_chain` names the first link that does not hold |
+| **`admin.decision`** | the one door from a decision to the record: who asks, what the configured keyword allows, the keyword, then one sealed move; a refusal records nothing |
 
 The database adapter, the routes, who may be told that a keyword was refused, and running, merging
 or applying the change are the host's. See
@@ -652,7 +653,7 @@ Every `.md` of this repository.
 - [`docs/ADMIN.md`](docs/ADMIN.md) — the read-only vertical of the NEO administrator persona: its
   two tools, why the tool surface is read from the source, the closed rules of a change's size, and
   the three-layer summary; and the administrative changes that await a decision: the lifecycle, the
-  keyword and the hash chain. Wiring either into a host is the host's.
+  keyword, the hash chain and `decide`. Wiring either into a host is the host's.
 - [`docs/BOOKKEEPER_PLAN.md`](docs/BOOKKEEPER_PLAN.md) — **historical.** The approved plan that
   ported the bookkeeper, in three phases across this repository and the host. It names files in
   other repositories and a count of tools that has since grown; `docs/BOOKKEEPER.md` is the

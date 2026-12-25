@@ -13,7 +13,8 @@ here:
 
 Beside it, and not reachable from its server, the package owns the machinery by which an
 administrative change WAITS FOR A DECISION: the record and its one lifecycle, the keyword a large
-decision needs, and the hash chain that seals every move. A host calls it in process; no tool offers it to a model. See
+decision needs, the hash chain that seals every move, and the one door from a decision to the
+record. A host calls it in process; no tool offers it to a model. See
 [Administrative changes awaiting a decision](#administrative-changes-awaiting-a-decision).
 
 Running a change, opening its pull request, merging it and applying it are not here. Neither is the
@@ -220,23 +221,25 @@ Every line is one line (whitespace collapsed) of at most `MAX_LINE_CHARS` charac
 
 ## Administrative changes awaiting a decision
 
-Modules a host imports and drives itself. They keep no secret, read no environment, open no
+Four modules a host imports and drives itself. They keep no secret, read no environment, open no
 connection and register no tool; `tests/unit/test_admin_server.py` holds their source to the same
-no-I/O rule as the rest of the package.
+no-I/O rule as the rest of the package, and `tests/unit/test_admin_decision.py` holds the server to
+not importing them.
 
 | Module | What it owns |
 |---|---|
 | `admin.changes` | the record of a change, its closed lifecycle (`apply_transition`, the one definition), the `ChangeLog` port and its in-memory twin, the canonical JSON |
 | `admin.decision_keyword` | the keyword a large decision needs: the comparison, how strong the configured one is, which decisions need it, and the mask that takes it out of a text |
 | `admin.chain` | the tamper-evident hash chain over any `ChangeLog`, the `ChainStore` port and its in-memory twin, and `verify_chain` |
+| `admin.decision` | `decide`: the keyword gate, then one sealed move |
 
 ### What the host passes in
 
 | What | Where | Without it |
 |---|---|---|
-| the configured keyword (`secret`) | `check_decision_keyword`, `keyword_strength`, `carries_decision_keyword`, `mask_decision_keyword` | **no default**: the call is a `TypeError`. `None` or a blank says "not configured": every large decision is refused, and nothing is masked |
+| the configured keyword (`secret`) | `check_decision_keyword`, `decide`, `keyword_strength`, `carries_decision_keyword`, `mask_decision_keyword` | **no default**: the call is a `TypeError`. `None`, a blank or only punctuation says "not configured": every large decision is refused, and nothing is masked |
 | the fields a configuration request may set (`allowed`) | `ConfigChange`, `ConfigChange.from_json` | **no default**: the call is a `TypeError`. An empty list refuses every field |
-| who decides (`by`) | `transition` | required: it must be the record's `actor` |
+| who decides (`by`) | `transition`, `decide` | required: it must be the record's `actor` |
 | the stores | `HashChainedChangeLog(inner, chain)` | in-memory twins; a persistent adapter is the host's |
 | the clock | `InMemoryChangeLog(clock=…)` | UTC now; it must be timezone-aware |
 
@@ -274,10 +277,12 @@ the second.
   `hmac.compare_digest`, so the time depends neither on where they differ nor on their length.
 - **It never leaves.** The answer is a boolean and a reason of a closed list. Nothing logs, returns
   or quotes either value.
-- **Its strength is a class** (`keyword_strength`): `weak_short` (under 16 characters),
-  `weak_digits_only`, `weak_single_word`, `weak_low_entropy`, `keyword_not_configured` or `ok`.
-  A host asks at start-up and before a decision, and refuses to approve or
-  adjust with a weak one; refusing a request only lowers the risk and may go through.
+- **Its strength is a class** (`keyword_strength`): `weak_short` (under the minimum,
+  `MIN_KEYWORD_CHARS` = 16 characters), `weak_digits_only`, `weak_punctuation_only`,
+  `weak_single_word`, `weak_low_entropy`, `keyword_not_configured` or `ok`. The whitespace and the
+  punctuation at its two ends do not count: a text is not asked for them either. `decide` approves
+  and adjusts nothing with a weak one; refusing a request only lowers the risk and may go through. A
+  host also asks at start-up, to say so early.
 - **The mask** (`mask_decision_keyword`) removes every whole-word occurrence, however it was written:
   another case, full-width letters, an accent, any punctuation around it, another dash or a minus
   sign, another run of spaces between the words of a phrase, a line break inside a word or between
@@ -308,6 +313,27 @@ does not hold, by a closed reason (`BREAK_REASONS`).
   else, shows either.
 - **The encoding is frozen.** `canonical_json` and the payload are what every stored chain was hashed
   with; two tests pin the bytes of an invented record and the head of an invented chain.
+
+### The decision (`admin.decision`)
+
+`decide(change_log, request_id, decision, keyword, by=…, secret=…, comment=…)` is the one path from a
+decision to the record.
+
+- A LARGE or unclassified request needs the keyword, and three things are asked in order. **Who
+  asks**: anybody but the record's requester gets the lifecycle's `IllegalTransition`, before the
+  keyword is read, so the answer says nothing about it. **What the configured keyword allows**: with
+  none, nothing; with a weak one (`keyword_strength`), only a `refused`. **The keyword** itself.
+- A refusal at the last two is a `DecisionOutcome` with `recorded=False` and a closed reason, and it
+  records nothing: no move, no link. `keyword_not_configured` covers none and one too weak.
+- A SMALL request needs none. The move then carries the classification that was read, so a request
+  escalated between the read and the move is refused and not approved without the keyword.
+- `keyword_verified=True` is for a host whose entry guard already found the keyword in the
+  administrator's message and removed it. Only the server may set it, and only the literal `True`
+  counts. It stands for the keyword given, never for the one configured: `secret` is passed all the
+  same, and a missing or weak one allows no more than without it.
+- A comment that carries the keyword is refused, after the keyword gate, so the refusal is no oracle.
+- One log line, on a keyword refusal: `event=decision_refused reason=<closed>`
+  ([`LOGGING.md`](../LOGGING.md)).
 
 ## Wiring it into a host is the host's job
 
