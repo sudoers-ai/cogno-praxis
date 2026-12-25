@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased — the voice prompts carry no emoji clause; `league`: public names, course tokens, the entry block, stories, narrations, plays, exams, the practice lab and the token book; `scheduler`: the reader of the appointment listing; `admin`: administrative changes awaiting a decision
+## Unreleased — the voice prompts carry no emoji clause; `league`: public names, course tokens, the entry block, stories, narrations, plays, exams, the practice lab and the token book; `scheduler`: the reader of the appointment listing and the service the contact named; `admin`: administrative changes awaiting a decision; `seller`: orders, payment receipts and the images of a catalogue item; stored e-mail templates and their preview
 
 ### Added — `admin`: administrative changes awaiting a decision
 
@@ -99,6 +99,49 @@ by which a privileged change waits for the administrator's decision. No tool rea
   flourish, no jargon», and the ⚠️ that marks a line of a list keeps its own rule. No other rule
   moved.
   `tests/unit/test_voice_prompts_leave_emoji_to_the_host.py` pins it.
+
+### Added — `seller`: what a sale leaves behind
+
+- **`cogno_praxis.seller.orders`**: `Order`, `OrderEvent`, `PaidByCustomer`, the `OrderStore` port
+  and `InMemoryOrderStore`, with `transition_reason` and `valid_ref`. The total is a `Decimal` and
+  nothing else enters; the status moves are a closed table with a closed set of refusal reasons;
+  only `staff` re-opens an order marked `paid` by mistake; every move writes one event. An
+  `order_id` or a `ref` already used in the tenant is a `ValueError`.
+- **`cogno_praxis.seller.receipts`** and **`cogno_praxis.seller.receipt_store`**: the file a
+  contact sends to show they paid. A closed list of types and a size ceiling
+  (`classify_receipt`), the order it is filed against (`open_charge_for_receipt`), the retention
+  (`receipt_expired`), and the `OrderReceiptStore` port with an in-memory store whose per-order cap
+  is one atomic step. The three sentences are `ReceiptPhrases`, which the caller writes; the
+  library has no default for them and refuses a table with no text in its default language.
+- **`cogno_praxis.seller.item_images`** and the **`images`** extra (`Pillow`): the images of one
+  catalogue item. `reencode` judges the format by the magic bytes, reads the body as that one alone,
+  judges the pixel budget by the header, and writes the pixels and nothing else (no EXIF, XMP,
+  comment or colour profile) as a JPEG or a PNG; `CatalogImage`, `CatalogImageMeta`
+  and `InMemoryCatalogImageStore` keep one main image per item; `plan_rekey`,
+  `rekey_map_from_dicts`, `safe_moves` and `apply_catalog_rekey` say what a saved catalogue moves
+  or removes. Pillow is imported inside `reencode` only; without it the call raises
+  `ImagingUnavailable`.
+
+### Added — `scheduler.catalog`: the service the contact named
+
+- **`service_id_by_said(sid, items, said, *, names_written_in)`**: the catalog id of the ONE item
+  the contact's own words name, when the `service_id` an executor passed resolves nothing (it read
+  a translation, so «Coloração» arrived as «coloration»). An argument that resolves wins, and two
+  names, two items of one name or none change nothing. The reader of names in a text is the caller's.
+
+### Added — stored e-mail templates and their preview
+
+- **`cogno_praxis.email_templates`**: the templates a tenant stores per persona. The save door
+  (`normalise_templates`, with `oversized_templates` before it) names every refusal; the turn door
+  (`parse_templates`) drops exactly those; `refused_stored` answers which stored ones and why. The
+  tenant's tags, hints, sources, scopes and removed names are read from its settings by one
+  function each, and `persona_labels`, `business_persona_ids` and `scope_refusal_for` say how a
+  refusal names a persona. No template ships here, and every sentence is a field of
+  `TemplateTexts`, checked when it is built. New log event: `email_template_dropped`.
+- **`cogno_praxis.email_preview`**: `preview_template` answers the subject, the text and the HTML
+  over an invented context whose words are `PreviewTexts`. It draws nothing of its own: it runs
+  `email_fields.render_email_forms`, as a send does, and always asks for the HTML and the signature,
+  which a send draws only when its body carries a table.
 
 ## 0.1.20 — `league`: the `AFIL-` sponsor code
 

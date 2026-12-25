@@ -12,9 +12,19 @@ the turn's table) and from the DOCUMENTS the company published for it, read this
 ``consult_documents`` — never a fixed product block. The moment to read is when it confirms each
 item and its value.
 
-Prompts only, deliberately (``allowed_modules=()``, ``conversational=True``): the persona
+The PERSONA is prompts only, deliberately (``allowed_modules=()``, ``conversational=True``): it
 borrows the runtime's built-in ``human_handoff`` to pass the confirmed order to the human team.
-There is no engine or MCP server here — just the four slots the host's persona registry loads.
+There is no MCP server here and no tool.
+
+Beside the prompts the package holds what a sale leaves behind, as rules a host imports in process
+and drives itself (``docs/SELLER.md``) — nothing here is offered to a model:
+
+* :mod:`cogno_praxis.seller.orders` — the order, its closed status moves and the trail of them;
+* :mod:`cogno_praxis.seller.receipts` and :mod:`cogno_praxis.seller.receipt_store` — the file a
+  contact sends to show they paid: what counts as one, what is kept and for how long;
+* :mod:`cogno_praxis.seller.item_images` — the images of a catalogue item: the re-encode every one
+  goes through (Pillow, the ``images`` extra) and what a new catalogue does to them.
+
 One of the three commercial personas built on the CLOSER mould (SDR → CLOSER → SELLER →
 AFTERSALES); they change role, not mechanics.
 """

@@ -38,7 +38,7 @@ import logging
 import re
 from dataclasses import dataclass, field
 from decimal import Decimal
-from typing import Optional, Sequence
+from typing import Any, Callable, Optional, Sequence
 
 from cogno_praxis.declared_values import value_keys
 from cogno_praxis.scheduler.names import _fold, host_candidates, host_label
@@ -738,6 +738,42 @@ def resolve_item_token(token: str, items: Sequence[CatalogItem]) -> Optional[Cat
     folded = _fold(tok)
     named = [it for it in items if _fold(it.name) == folded]
     return named[0] if len(named) == 1 else None
+
+
+def service_id_by_said(sid: str, items: "Sequence[Any]", said: str, *,
+                       names_written_in: "Callable[[str, Sequence[str]], Sequence[str]]"
+                       ) -> "Optional[str]":
+    """The catalog id for ``sid`` when it resolves NOTHING and the contact's own words (``said``)
+    name exactly ONE catalog item; ``None`` otherwise, and the caller leaves the argument as it
+    came.
+
+    An executor may read a translation of the message, so a service named «Coloração» reaches the
+    booking tools as «coloration», which :func:`resolve_item_token` (the exact id, else the one
+    folded NAME) lands on nothing. The words the contact wrote still name it. The argument wins
+    whenever it resolves; two names written, none, a name that two items have, an empty ``said`` or
+    no catalog change nothing, so this never guesses. Resolved when the booking is PROPOSED, the id is in the held call, and
+    a bare «sim», which names no service, books the right one.
+
+    ``names_written_in(text, names)`` is the caller's reader of names in a text: the members of
+    ``names`` whose words appear in ``text``, a name inside a longer one that was also written
+    left out. A catalog whose items cannot be read leaves the argument alone rather than raise."""
+    rows = list(items or ())
+    token = str(sid or "").strip()
+    if not token or not rows:
+        return None
+    try:
+        if resolve_item_token(token, rows) is not None:
+            return None                      # the argument resolves on its own
+    except Exception:  # noqa: BLE001 — an unreadable item: the argument is left as it came
+        return None
+    if not said:
+        return None
+    names = [str(getattr(it, "name", "") or "") for it in rows]
+    written = names_written_in(said, names)
+    if len(written) != 1 or names.count(written[0]) != 1:
+        return None                          # none, two, or two items of the one name
+    named = rows[names.index(written[0])]
+    return str(getattr(named, "item_id", "") or "") or None
 
 
 def services_for_choice(items: Sequence[CatalogItem]) -> "tuple[CatalogItem, ...]":

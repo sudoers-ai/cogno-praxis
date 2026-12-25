@@ -501,6 +501,36 @@ asyncio.run(main())
 
 See [`docs/HOST_INTEGRATION.md` §9](docs/HOST_INTEGRATION.md).
 
+## Selling: what a sale leaves behind (no server, imported in process)
+
+The **SELLER** persona is prompts only and never charges. What the sale leaves behind is a set of
+**rules, ports and in-memory stores** under `cogno_praxis.seller`, which a host imports and drives
+itself: no FastMCP server, no tool, no network, no model, no database, and no log line. A
+persistent adapter, the encryption at rest, the routes and every sentence a person reads are the
+host's.
+
+| Module | What it is |
+|---|---|
+| **`seller.orders`** | the order a charge is raised against: an exact `Decimal` total (a float is refused at construction), the closed table of status moves, the staff-only undo of a mistaken `paid`, one event per move, and the `OrderStore` port with its in-memory store |
+| **`seller.receipts`** | the pure rules over the file a contact sends to show they paid: the closed list of types and the size ceiling, the open order it is filed against, the retention that never reaches an open order. It reads no amount and moves no order. The three sentences a person reads are the caller's (`ReceiptPhrases`, no default) |
+| **`seller.receipt_store`** | the `OrderReceiptStore` port, its in-memory store with an atomic per-order cap, and the deadline sweep |
+| **`seller.item_images`** | the images of one catalogue item: the format read from the magic bytes, the pixel budget checked before a decode, the re-encode that writes the pixels and no metadata, one main image per item, and what saving the catalogue again moves or removes. The re-encode needs Pillow: `pip install "cogno-praxis[images]"`; without it the call raises `ImagingUnavailable` and the rest of the module works |
+
+See [`docs/SELLER.md`](docs/SELLER.md).
+
+## Stored e-mail templates and their preview (no server, imported in process)
+
+`cogno_praxis.email_fields` (above) says what a template may hold and renders it. Two modules sit on
+it, and neither ships a template or a sentence a host cannot replace:
+
+| Module | What it is |
+|---|---|
+| **`email_templates`** | the templates a tenant stores per persona, through two doors that share their checks: `normalise_templates` refuses by name at the save, `parse_templates` drops the same ones in a turn, and `refused_stored` says which and why. It also reads the tenant's tags, hints, sources and scopes from its settings. The refusals are `TemplateTexts` |
+| **`email_preview`** | `preview_template`: the send's own render over an invented context, always with the HTML and the signature, which a send draws only when its body carries a table. The invented values are `PreviewTexts` |
+
+A value never becomes markup, a second header line or a marker. See
+[`docs/EMAIL_TEMPLATES.md`](docs/EMAIL_TEMPLATES.md).
+
 ## Quickstart — a complete agent in 15 minutes
 
 The fastest way to *feel* the whole stack: `examples/secretary_demo.py` runs the
@@ -655,6 +685,10 @@ Every `.md` of this repository.
   administrator persona: its
   two tools, why the tool surface is read from the source, the closed rules of a change's size, and
   the three-layer summary. Wiring it into a host is the host's.
+- [`docs/SELLER.md`](docs/SELLER.md) — what a sale leaves behind: the order and its moves, the
+  payment receipts, the images of a catalogue item; the library's half and the host's.
+- [`docs/EMAIL_TEMPLATES.md`](docs/EMAIL_TEMPLATES.md) — the stored e-mail templates and their
+  preview: the two doors, the settings keys, the sentences a host replaces, what a value can never do.
 - [`docs/BOOKKEEPER_PLAN.md`](docs/BOOKKEEPER_PLAN.md) — **historical.** The approved plan that
   ported the bookkeeper, in three phases across this repository and the host. It names files in
   other repositories and a count of tools that has since grown; `docs/BOOKKEEPER.md` is the

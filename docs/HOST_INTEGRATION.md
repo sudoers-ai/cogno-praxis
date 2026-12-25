@@ -397,3 +397,18 @@ refusal.
 The `league` package docstring is the module map. The engine modules, which run the league around
 those codes, are imported by path and described, with what the host supplies to each, in
 [`LEAGUE.md`](LEAGUE.md).
+
+## 10. Rules a host imports beside a vertical
+
+Some of what a host needs is a rule and not a tool: it takes values, answers values, and no model
+reaches it. These are imported in process, as `league` is. What the host passes in is what the
+library does not know.
+
+| Rule | What the host passes in |
+|---|---|
+| `scheduler.catalog.service_id_by_said(sid, items, said, names_written_in=…)`: the catalog id of the ONE service the contact named, when the `service_id` an executor passed resolves nothing | the contact's own words, and its reader of names in a text: `names_written_in(text, names)` answers the members of `names` written in `text` |
+| `seller.orders`, `seller.receipts`, `seller.receipt_store`, `seller.item_images` ([`docs/SELLER.md`](SELLER.md)) | the persistent adapters, the cipher, and the three sentences about a receipt (`ReceiptPhrases`) |
+| `email_templates`, `email_preview` ([`docs/EMAIL_TEMPLATES.md`](EMAIL_TEMPLATES.md)) | the stored column and the settings, the persona the template is of, its registry of personas, and its sentences (`TemplateTexts`, `PreviewTexts`) |
+
+`service_id_by_said` runs in two places: when the booking is PROPOSED, so the id is already in the
+held call and a bare "yes" books it; and before a booking tool runs, for the calls nobody held.
