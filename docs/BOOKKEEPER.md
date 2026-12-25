@@ -18,7 +18,7 @@ opaque strings the host resolves/authorizes.
 | `store.py` | Domain types (`Client`, `Transaction`) + the `BookkeeperStore` Protocol + `InMemoryBookkeeperStore`. `Transaction` carries `unit`/`account` for the ledger (below). |
 | `ledger.py` | The generic double-entry ledger (`Ledger`, `Leg`, `Posting`) — balanced postings, idempotency by key, account floors. No money semantics, no tool, no logging. |
 | `stores/postgres.py` | `PgBookkeeperStore` (the cash-book adapter) + `AsyncPgLedger` (the ledger over the host's async pool) + the additive schema migration. |
-| `service.py` | `BookkeeperService` — orchestrates engine+store, applies **role visibility** (EMPLOYEE sees own; oversight sees all). Raises `BookkeeperError`; the server maps to recoverable tool errors. |
+| `service.py` | `BookkeeperService` — orchestrates engine+store, applies **role visibility** (EMPLOYEE sees own; oversight sees all; a blank identity recorded nothing, see «Host integration»). Raises `BookkeeperError`; the server maps to recoverable tool errors. |
 | `server.py` | `build_server(service)` → FastMCP. `python -m cogno_praxis.bookkeeper.server` runs the stdio server. |
 | `prompts/{system,scope,limits,voice}.txt` | The BOOKKEEPER persona prompts (the host loads them). |
 
@@ -268,6 +268,14 @@ The host spawns this server over stdio and injects per-tenant config through the
 Role visibility is the host's concern: it wraps the dispatcher (`RoleScopedDispatcher`) to pin
 the caller's `identity_id` + role, so an EMPLOYEE only sees their own transactions and an
 oversight role sees the whole scope — the vertical only maps role→visibility (mechanics).
+
+A caller with no id (`""`, whitespace, `None`) recorded nothing (`cogno_praxis/authorship.py`, the
+one rule this vertical and `companies` read). `get_summary` counts no entry for them, `search` finds
+none and `remove_by_search` proposes and deletes none; an entry recorded with no author is read by
+an oversight role only. `BookkeeperStore.list(identity_id=None)` is the port's "no filter" and a
+blank string is nobody's, so a store of your own lists nothing for it. An id is compared, and
+recorded, without the blanks around it. Every public method of the service that takes a caller is
+enumerated by `tests/unit/test_every_bookkeeper_door_refuses_a_blank_caller.py`.
 
 See `docs/HOST_INTEGRATION.md` for the scheduler's wiring; the bookkeeper mirrors it. The full
 port plan (phases, tests, benches), historical, is in `docs/BOOKKEEPER_PLAN.md`.

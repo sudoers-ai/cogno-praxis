@@ -16,6 +16,7 @@ from typing import Any, Optional
 
 import psycopg
 
+from cogno_praxis.authorship import caller_id
 from cogno_praxis.bookkeeper.engine import LEG, resolve_date
 from cogno_praxis.bookkeeper.ledger import Leg, LedgerError, Posting, _same_posting, check_legs
 from cogno_praxis.bookkeeper.store import Client, Transaction
@@ -143,6 +144,8 @@ class PgBookkeeperStore:
              date_from: Optional[str] = None, date_to: Optional[str] = None) -> list[Transaction]:
         # Wall (b): the cash-book reads see only BRL income/outcome — a leg in the SAME table (and
         # even in the same scope) is invisible here. See store.InMemoryBookkeeperStore.list.
+        if identity_id is not None and not caller_id(identity_id):
+            return []                    # nobody's entries: a blank id is not the blank author
         sql = (f"SELECT {_TX_COLS} FROM bookkeeper_transactions "  # nosec B608 — fixed columns
                "WHERE scope = %s AND kind IN ('income', 'outcome') AND unit = 'BRL'")
         params: list = [self._scope]
@@ -151,7 +154,7 @@ class PgBookkeeperStore:
             params.append(kind)
         if identity_id is not None:
             sql += " AND identity_id = %s"
-            params.append(identity_id)
+            params.append(caller_id(identity_id))
         if date_from is not None:
             sql += " AND tx_date >= %s"
             params.append(date_from)

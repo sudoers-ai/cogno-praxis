@@ -12,6 +12,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import List, Optional, Protocol, runtime_checkable
 
+from cogno_praxis.authorship import recorded_by
 from cogno_praxis.bookkeeper.engine import (  # noqa: F401 — re-exported for callers
     INCOME,
     LEG,
@@ -74,6 +75,8 @@ class BookkeeperStore(Protocol):
     def add(self, tx: Transaction) -> None: ...
     def get(self, tx_id: str) -> Optional[Transaction]: ...
     def remove(self, tx_id: str) -> None: ...
+    # `identity_id=None` is "no filter" (the oversight read); a BLANK one is nobody's, so it lists
+    # nothing — never the rows whose author was not recorded (`cogno_praxis.authorship`).
     def list(self, *, kind: Optional[str] = None, identity_id: Optional[str] = None,
              date_from: Optional[str] = None, date_to: Optional[str] = None) -> list[Transaction]: ...
 
@@ -117,7 +120,7 @@ class InMemoryBookkeeperStore:
         if kind is not None:
             out = [t for t in out if t.kind == kind]
         if identity_id is not None:
-            out = [t for t in out if t.identity_id == identity_id]
+            out = [t for t in out if recorded_by(t.identity_id, identity_id)]
         if date_from is not None:
             out = [t for t in out if t.tx_date >= date_from]
         if date_to is not None:

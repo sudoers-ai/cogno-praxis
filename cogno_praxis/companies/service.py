@@ -25,6 +25,7 @@ import time
 from dataclasses import dataclass
 from typing import Any, Callable, Optional
 
+from cogno_praxis.authorship import recorded_by
 from cogno_praxis.companies.confirmations import (
     DEFAULT_CONFIRMATION_TTL_S,
     ConfirmationStore,
@@ -274,7 +275,8 @@ class CompanyService:
     def _registered_by(row: Company, identity_id: str) -> bool:
         """Did ``identity_id`` register ``row``? A BLANK id registered nothing.
 
-        The ONE ownership rule, read by :meth:`_visible` (what a scoped caller sees) and by
+        The ONE ownership rule (:func:`cogno_praxis.authorship.recorded_by`, which the bookkeeper
+        reads too), read by :meth:`_visible` (what a scoped caller sees) and by
         :meth:`_mine_or_refuse` (what they may write). It is one function because it was two
         copies and they had drifted: the view refused a blank id, the write gate compared
         ``'' != ''``, found them equal and let the write through.
@@ -286,8 +288,7 @@ class CompanyService:
         arrives here as ``''``. Matching blank to blank would hand that visitor every
         authorless company there is.
         """
-        me = (identity_id or "").strip()
-        return bool(me) and row.created_by_user_id == me
+        return recorded_by(row.created_by_user_id, identity_id)
 
     def _visible(self, identity_id: str, role: str) -> "list[Company]":
         """Every company this caller may see, newest identity rule first.

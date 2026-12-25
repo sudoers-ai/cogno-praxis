@@ -64,6 +64,19 @@ def test_full_bookkeeper_flow_through_postgres():
     store.close()
 
 
+def test_a_blank_id_lists_and_removes_no_entry_of_the_table():
+    store = _fresh_store("acme")
+    svc = BookkeeperService(store, today=lambda: _TODAY)
+    ghost = svc.add_outcome("unsigned", 80, "")                 # an entry with no author
+    svc.add_outcome("signed", 30, "emp-1")
+    for blank in ("", "   "):
+        assert store.list(identity_id=blank) == []
+        assert svc.get_summary(blank, "EMPLOYEE")["outcome_count"] == 0
+        assert not svc.remove_by_search("", blank, confirm_tx_id=ghost.tx_id).committed
+    assert svc.get_summary("", "ADMIN")["outcome_count"] == 2   # oversight reads it, still there
+    store.close()
+
+
 def test_scope_isolates_tenants():
     a = _fresh_store("tenant-a")
     b = PgBookkeeperStore(DSN, "tenant-b")            # same tables, different scope

@@ -143,6 +143,15 @@ by which a privileged change waits for the administrator's decision. No tool rea
   `email_fields.render_email_forms`, as a send does, and always asks for the HTML and the signature,
   which a send draws only when its body carries a table.
 
+### Security
+
+- **`bookkeeper`: a caller with no identity is the author of nothing.** With a blank `identity_id`
+  (`""`, whitespace or `None`) and a role that is not an oversight one, `get_summary` counts no
+  entry, `search` finds none and `remove_by_search` proposes and deletes none, and both stores list
+  nothing for a blank id. An oversight role still reads the whole book. An id is compared, and
+  recorded, without the blanks around it. The rule is `cogno_praxis.authorship`
+  (`caller_id`, `recorded_by`), which `companies` now reads too, with the answers it already gave.
+
 ## 0.1.20 — `league`: the `AFIL-` sponsor code
 
 ### Added
