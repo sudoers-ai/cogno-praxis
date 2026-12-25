@@ -280,6 +280,10 @@ closed word. `docs/LEAGUE.md` describes them, and its examples and the README's 
     fits a declared name. The question gives the call for each answer: `professor="Ana Souto Vendrim
     (Ana Vendrim)"` says the short spelling is hers, `professor="Ana Souto Vendrim (Ana Souto
     Vendrim)"` that it is not;
+  - one name with two e-mail addresses on the professors tab, on two rows, may be two people: the door
+    shows both addresses to the coordination and asks. `professor="Ana Vendrim (ana@example.com)"`
+    says which one a calendar goes to, `professor="Ana Vendrim (Ana Vendrim)"` that it is one person.
+    A professor whose own name holds two is told so, and shown neither;
   - `record_class_response` from the coordination with no `professor` asks whose class it is.
   `tests/unit/test_a_write_or_a_send_needs_a_whole_name.py`.
 - **`coordinator/service.py`**: a `discipline` asked with a number reads that number only: «Cálculo I»

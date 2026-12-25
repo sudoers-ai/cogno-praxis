@@ -355,9 +355,73 @@ def test_the_gender_of_a_title_decides_only_between_two_written_names():
     assert "More than one professor" in _refused(_record, _svc(both, tab=[]), f"Professora {_ANA}")
 
 
-def test_the_row_spaced_as_asked_gives_its_own_address():
-    tab = [("Ana  Vendrim", "antiga@example.com"), (_ANA, "ana@example.com")]
+# ── one name, two mailboxes ──────────────────────────────────────────────────────────────────
+_TWO = [(_ANA, "ana@example.com"), (_MARIANA, "mariana@example.com"), ("ANA  Vendrim", "outra@example.com")]
+
+
+@_DOORS
+def test_one_name_with_two_addresses_is_asked_about(door, what, nothing):
+    # Two rows of the tab, one name: one person with two addresses, or two namesakes.
+    svc = _svc([_ANA], tab=_TWO)
+    ask, answer = (("which address is right: if it is one person, call again with that address, as in",
+                    "ana@example.com") if door is _send else
+                   ("whether it is one person: if it is, call again with", _ANA))
+    assert _refused(door, svc, _ANA) == (
+        f"The professors tab has 2 e-mail addresses for {_ANA}: ana@example.com and "
+        f"outra@example.com. That may be one person, or two with the same name. Nothing was "
+        f'{nothing}. ASK the user {ask} professor="{_ANA} ({answer})"; if it is not, the sheets '
+        f"have to tell the two names apart first.")
+    door(svc, f"{_ANA} ({answer})")                          # the way out: the call it proposes
+
+
+@pytest.mark.parametrize("address", ["ana@example.com", "outra@example.com", "OUTRA@example.com"])
+def test_the_calendar_goes_to_the_address_the_caller_names(address):
+    sender = RecordingCalendarSender()
+    assert _send(_svc([_ANA], tab=_TWO), f"{_ANA} ({address})", sender)[1] == address.casefold()
+
+
+@pytest.mark.parametrize("said", ["mariana@example.com", "nova@example.com"])
+def test_an_address_the_tab_does_not_hold_under_her_name_is_no_answer(said):
+    _refused(_send, _svc([_ANA], tab=_TWO), f"{_ANA} ({said})")
+
+
+def test_the_two_questions_do_not_undo_each_other():
+    # Two addresses AND a class written short: the second answer keeps the first.
+    svc = _svc([_FULL, "Ana"], tab=[(_FULL, "ana@example.com"), (_FULL, "outra@example.com")])
+    said = _refused(_send, svc, f"{_FULL} (outra@example.com)")
+    assert f'professor="{_FULL} (outra@example.com; Ana)"' in said
+    assert f'professor="{_FULL} (outra@example.com; {_FULL})"' in said
+    assert _send(svc, f"{_FULL} (outra@example.com; Ana)")[:2] == (2, "outra@example.com")
+    assert _send(svc, f"{_FULL} (outra@example.com; {_FULL})")[:2] == (1, "outra@example.com")
+
+
+def test_addresses_that_share_a_row_are_one_mailbox():
+    # «ana, outra» in one cell are one person's; the row that repeats one of them is hers too.
+    tab = [(_ANA, "ana@example.com"), (_ANA, "ana@example.com; outra@example.com"), (_ANA, "")]
+    assert _swap(_svc([_ANA], tab=tab), _ANA)[0].subject == "Disciplina 0"
     assert _send(_svc([_ANA], tab=tab), _ANA)[1] == "ana@example.com"
+
+
+@pytest.mark.parametrize("door", [_swap, _record])
+def test_a_title_on_one_of_two_mailboxes_is_another_person(door):
+    svc = _svc([f"Prof. {_ANA}"], tab=[(f"Prof. {_ANA}", "um@example.com"), (_ANA, "dois@example.com")])
+    assert _refused(door, svc, _ANA).startswith(
+        f"More than one professor matches that name: {_ANA}, Prof. {_ANA}.")
+    door(svc, f"Prof. {_ANA}")
+    # With one mailbox between them, the title is only missing on one row.
+    door(_svc([f"Prof. {_ANA}"], tab=[(f"Prof. {_ANA}", "um@example.com"), (_ANA, "")]), _ANA)
+
+
+def test_a_professor_with_two_addresses_under_their_name_is_shown_none():
+    # One of them may be a namesake's, and this caller reads their own row only.
+    svc, me = _svc([_ANA], tab=_TWO), {"role": "EMPLOYEE", "identity_label": _ANA}
+    assert _refused(lambda s, n, sender: _send(s, n, sender, **me), svc, "") == (
+        "The professors tab has more than one e-mail address under your name, so this cannot tell "
+        "which one is yours. Nothing was sent. Ask the administrator to keep only your own address "
+        "under your name there.")
+    assert _send(svc, "", identity_email="eu@example.com", **me)[1] == "eu@example.com"
+    one = _svc([_ANA], tab=[(_ANA, "ana@example.com"), (_ANA, "")])
+    assert _send(one, "", **me)[1] == "ana@example.com"
 
 
 def _registry(*people) -> "list[dict[str, str]]":

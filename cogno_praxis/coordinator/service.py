@@ -144,6 +144,12 @@ _NO_IDENTITY = ("This turn carries no identified professor, so there is nobody f
                 "to be about. This is an access rule working as intended, not a failure — say "
                 "that the caller could not be identified.")
 
+#: The refusal of a professor's OWN calendar when the professors tab holds more than one mailbox under
+#: their name: one of them may be a namesake's, so it shows none and says only that there are several.
+_OWN_MAILBOXES = ("The professors tab has more than one e-mail address under your name, so this cannot "
+                  "tell which one is yours. Nothing was sent. Ask the administrator to keep only your "
+                  "own address under your name there.")
+
 #: The refusal a class-group read gives when it is handed no group at all
 #: (:meth:`CoordinatorService.get_class_group_schedule`). A group read with no turma would be
 #: the whole institution's grid, so a blank argument raises rather than widening — the room
@@ -1085,8 +1091,46 @@ def _people_designated(target: str,
 
 
 #: «Ana Souto Vendrim (Ana Vendrim)»: a name, and the spellings of the schedule the caller says are
-#: hers, separated by «;» — the answer to :func:`_ask_if_hers`.
-_WITH_SPELLINGS = re.compile(r"\s*([^()]+?)\s*\((.+)\)\s*", re.DOTALL)
+#: hers, separated by «;» — the answer to :func:`_ask_if_hers`. An e-mail address of hers may stand
+#: there too, the answer to :func:`_ask_which_mailbox`.
+_WITH_ANSWERS = re.compile(r"\s*([^()]+?)\s*\((.+)\)\s*", re.DOTALL)
+
+
+@dataclass(frozen=True)
+class _Asked:
+    """A ``professor`` argument as a door that acts reads it (:meth:`CoordinatorService._read_name`):
+    the name, and what the caller has settled about it, in parentheses beside it."""
+    name: str
+    spellings: "tuple[str, ...]" = ()         # of the sheets, said to be this person's
+    addresses: "tuple[str, ...]" = ()         # of the professors tab, said to be this person's
+
+    @property
+    def said(self) -> "frozenset[str]":
+        return frozenset(map(_spelled, self.spellings))
+
+    def with_answer(self, *more: str) -> str:
+        """The argument that gives this answer without losing the ones already given."""
+        return f'{self.name} ({"; ".join((*self.addresses, *self.spellings, *more))})'
+
+
+def _mailboxes(rows: "Iterable[tuple[str, dict[str, str]]]",
+               names: "Optional[frozenset[str]]" = None) -> "list[tuple[str, ...]]":
+    """The separate e-mail addresses that ``rows`` of the professors tab hold — for the ``names``
+    given (:func:`_spelled`), or for all of them: one entry per mailbox, two addresses that stand in
+    one row being one person's. TWO entries under one name is what two namesakes look like."""
+    out: "list[dict[str, str]]" = []
+    for name, rec in rows:
+        if names is not None and _spelled(name) not in names:
+            continue
+        raw = _declared_column(rec, "mail").replace(",", ";").split(";")
+        found = {m.strip().casefold(): m.strip() for m in raw if is_one_address(m.strip())}
+        if found:
+            joined = [box for box in out if found.keys() & box.keys()]
+            out = [box for box in out if box not in joined]
+            for box in joined:
+                found = {**box, **found}
+            out.append(found)
+    return [tuple(box.values()) for box in out]
 
 
 def _whole_names(person: "ProfessorGroup") -> "frozenset[str]":
@@ -1097,10 +1141,10 @@ def _whole_names(person: "ProfessorGroup") -> "frozenset[str]":
     return frozenset({_untitled(person.canonical), *map(_untitled, person.declared)})
 
 
-def _by_whole_name(target: str, groups: "Iterable[ProfessorGroup]",
-                   said: "frozenset[str]" = frozenset()
+def _by_whole_name(asked: _Asked, groups: "Iterable[ProfessorGroup]",
+                   tab: "Sequence[tuple[str, dict[str, str]]]"
                    ) -> "tuple[list[ProfessorGroup], list[ProfessorGroup]]":
-    """``(whose WHOLE name target is, who it could be)`` — what a door that WRITES or SENDS asks.
+    """``(whose WHOLE name is asked, who it could be)`` — what a door that WRITES or SENDS asks.
 
     Moving a class, recording an answer and mailing a calendar act on one person and cannot show
     whom before acting, so a part of a name decides nothing there, however few people it fits:
@@ -1113,26 +1157,32 @@ def _by_whole_name(target: str, groups: "Iterable[ProfessorGroup]",
 
     **A title that differs is a difference** (:func:`_titles_agree`): «Dra. Ana Vendrim» is not
     «Prof. Ana Vendrim», so with only the second on file nobody is chosen. Where the sheets hold
-    both, the one under the title asked is chosen, and the name with no title is asked about.
+    both, the one under the title asked is chosen, and the name with no title is asked about. So it is
+    where the ``tab`` (:meth:`CoordinatorService._faculty_rows`) gives the name with a title one
+    mailbox and the name without it another: two people.
 
-    ``said`` holds the spellings the caller named beside the name
-    (:meth:`CoordinatorService._said_spellings`). One that is a whole name settles all of it.
+    A spelling the caller named beside the name (:attr:`_Asked.spellings`) settles all of it when it
+    is a whole name.
 
     A name of ONE word that others carry too is nobody's whole name here: it is as easily a short
     way to write one of them.
     """
-    everybody = list(groups)
+    everybody, target = list(groups), asked.name
     near = _people_designated(target, everybody)
     name = _untitled(target)
     if _title_alone(_name_tokens(target)):
         return [], near
     whole = [g for g in everybody if name in _whole_names(g)]
-    told = [g for g in whole if said & set(map(_spelled, (g.canonical, *g.declared)))]
+    told = [g for g in whole if asked.said & set(map(_spelled, (g.canonical, *g.declared)))]
     if told:
         return told, near
     if " " not in name and len(near) > 1:
         return [], near
-    if all(_titles_agree(a.canonical, b.canonical, gender=True) for a in whole for b in whole):
+    boxes = [_mailboxes(tab, frozenset(map(_spelled, g.declared))) for g in whole]
+    if (all(_titles_agree(a.canonical, b.canonical, gender=True) for a in whole for b in whole)
+            and (max(map(len, boxes), default=0) > 1
+                 or len(_mailboxes(tab, frozenset(_spelled(d) for g in whole for d in g.declared)))
+                 < 2)):
         chosen = whole if all(_titles_agree(target, g.canonical) for g in whole) else []
     else:
         chosen = _under_the_title(target, whole)
@@ -1150,31 +1200,49 @@ def _under_the_title(target: str, whole: "Sequence[ProfessorGroup]") -> "list[Pr
     return fits if len(fits) == 1 else []
 
 
-def _rows_of(people: "Iterable[ProfessorGroup]", said: "frozenset[str]",
+def _rows_of(people: "Iterable[ProfessorGroup]", asked: _Asked,
              entries: "list[ClassEntry]") -> "tuple[list[ClassEntry], list[ClassEntry]]":
     """``(the rows that are theirs, the rows that only might be)``.
 
     Theirs: written under a whole name of ``people`` (:func:`_whole_names`), or under a spelling the
-    caller ``said`` is theirs. A cell with a shorter spelling — «Ana», «Ana Vendrim» for a declared
+    caller said is theirs (:attr:`_Asked.spellings`). A cell with a shorter spelling — «Ana», «Ana Vendrim» for a declared
     «Ana Souto Vendrim» — may be a colleague nobody declared, however well it fits: it is asked
     about (:func:`_ask_if_hers`), never taken. A caller who said which spellings are theirs
     has answered, and nothing else is asked."""
     whole = {key for g in people for key in g.keys if _untitled(key) in _whole_names(g)}
-    short = {key for g in people for key in g.keys} - whole if not said else set()
-    hers = [e for e in entries if _norm(e.professor) in whole or _spelled(e.professor) in said]
+    short = {key for g in people for key in g.keys} - whole if not asked.said else set()
+    hers = [e for e in entries if _norm(e.professor) in whole or _spelled(e.professor) in asked.said]
     return hers, [e for e in entries if _norm(e.professor) in short]
 
 
-def _ask_if_hers(name: str, rows: "Iterable[ClassEntry]", *, nothing: str,
-                 otherwise: str) -> "CoordinatorError":
+def _ask_if_hers(asked: _Asked, rows: "Iterable[ClassEntry]", *, nothing: str,
+                 otherwise: str = "") -> "CoordinatorError":
     """The refusal of a write, a send or a figure whose only classes — or some of them — stand under
-    a spelling that MAY be the person named. It says how each answer is given, so it is asked once."""
+    a spelling that MAY be the person named. It says how each answer is given, so it is asked once:
+    ``otherwise`` is what follows from «no» where that person has no class under her whole name."""
     cells = list(dict.fromkeys(" ".join(e.professor.split()) for e in rows))
     written = " and ".join(f'"{cell}"' for cell in cells)
     return CoordinatorError(
-        f"The schedule writes {written}, which may be {name} or somebody else. Nothing was "
+        f"The schedule writes {written}, which may be {asked.name} or somebody else. Nothing was "
         f"{nothing}. ASK the user whether it is the same person: if it is, call again with "
-        f'professor="{name} ({"; ".join(cells)})"; if it is not, {otherwise}.')
+        f'professor="{asked.with_answer(*cells)}"; if it is not, '
+        + (otherwise or f'with professor="{asked.with_answer(asked.name)}"') + ".")
+
+
+def _ask_which_mailbox(asked: _Asked, boxes: "Sequence[tuple[str, ...]]", *,
+                       nothing: str) -> "CoordinatorError":
+    """The refusal for a name the professors tab gives TWO e-mail addresses, on two rows: one person
+    with two, or two people with one name. Only an oversight role reaches it, and the addresses are a
+    column that role reads whole (:meth:`CoordinatorService.get_professor_info`)."""
+    which = " and ".join(", ".join(box) for box in boxes)
+    answer = (f"which address is right: if it is one person, call again with that address, as in "
+              f'professor="{asked.with_answer(boxes[0][0])}"' if nothing == "sent" else
+              f"whether it is one person: if it is, call again with "
+              f'professor="{asked.with_answer(asked.name)}"')
+    return CoordinatorError(
+        f"The professors tab has {len(boxes)} e-mail addresses for {asked.name}: {which}. That may "
+        f"be one person, or two with the same name. Nothing was {nothing}. ASK the user {answer}; if "
+        f"it is not, the sheets have to tell the two names apart first.")
 
 
 def _ask_whose(target: str, near: "Sequence[ProfessorGroup]", *, what: str,
@@ -2771,10 +2839,10 @@ class CoordinatorService:
     def _people_on_the_tab(
             self, records: "Sequence[tuple[str, dict[str, str]]]") -> "list[ProfessorGroup]":
         """:meth:`_declared_people` as groups: each person the professors tab declares, under
-        every spelling its rows use."""
+        every spelling its rows use. Rows that repeat a name are taken once."""
         return [ProfessorGroup(canonical=fullest, keys=tuple(map(_norm, spellings)),
                                variants=(), declared=tuple(map(_norm, spellings)))
-                for fullest, spellings, _warn in self._declared_people(records)]
+                for fullest, spellings, _warn in self._declared_people(self._first_of_each(records))]
 
     @staticmethod
     def _records_of(people: "Iterable[ProfessorGroup]",
@@ -2803,9 +2871,14 @@ class CoordinatorService:
         nobody declared to teach it and stay unresolved. So that caller reads
         :meth:`_faculty_rows`: ONE tab-reading loop, two readings of it, never a second reader
         that can drift from this one."""
+        return self._first_of_each(self._faculty_rows(report))
+
+    @staticmethod
+    def _first_of_each(rows: "Iterable[tuple[str, dict[str, str]]]"
+                       ) -> list[tuple[str, dict[str, str]]]:
         out: list[tuple[str, dict[str, str]]] = []
         seen: set[str] = set()
-        for name, rec in self._faculty_rows(report):
+        for name, rec in rows:
             dedup = _norm(name)
             if dedup in seen:
                 continue
@@ -2969,18 +3042,22 @@ class CoordinatorService:
         oversight = role.upper() in _OVERSIGHT_ROLES
         same: "list[ProfessorGroup]" = []
         near: "list[ProfessorGroup]" = []
-        said: "frozenset[str]" = frozenset()
+        asked = _Asked(target)
         if oversight:
-            target, said = self._said_spellings(target)
-            # The row written exactly as asked is read first: two rows may space one name in two
-            # ways and hold two addresses.
-            faculty = sorted(self._faculty_records(report),
-                             key=lambda row: _norm(row[0]) != _norm(target))
-            same, near = _by_whole_name(target, self._people_on_the_tab(faculty), said)
+            asked = self._read_name(target)
+            faculty = self._faculty_rows(report)
+            same, near = _by_whole_name(asked, self._people_on_the_tab(faculty), faculty)
             records = self._records_of(same or near, faculty)
+            boxes = _mailboxes(faculty, frozenset(_spelled(k) for g in same for k in g.keys))
+            if len(boxes) > 1 and not asked.addresses:
+                raise _ask_which_mailbox(asked, boxes, nothing="sent")
         else:
             records = self.get_professor_info(professor=target, role=role,
                                               identity_label=identity_label, report=report)
+            faculty = self._faculty_rows(None)
+            mine = _own_spellings(identity_label, (name for name, _rec in faculty))
+            if len(_mailboxes(row for row in faculty if _name_tokens(row[0]) in mine)) > 1:
+                raise CoordinatorError(_OWN_MAILBOXES)
         found: list[str] = []
         refused = 0
         for rec in records:
@@ -2993,11 +3070,10 @@ class CoordinatorService:
                     else:
                         refused += 1
         if found:
-            # One name on two rows, with and without a title, and two mailboxes: two people.
-            two = len(same) > 1 and len({a.casefold() for a in found}) > 1
-            if oversight and (two or not same):
-                raise _ask_whose(target, same or near, what="calendar", nothing="sent")
-            return found[0], RECIPIENT_FROM_SHEET
+            if oversight and not same:
+                raise _ask_whose(asked.name, near, what="calendar", nothing="sent")
+            told = {a.casefold() for a in asked.addresses}
+            return next((a for a in found if a.casefold() in told), found[0]), RECIPIENT_FROM_SHEET
         if refused:
             # `reason`, `path` and `source` are LITERALS (the host's spelling, LOGGING.md):
             # only the count is a value, and the cell never is.
@@ -3005,38 +3081,42 @@ class CoordinatorService:
                          "path=calendar source=professors_tab count=%d", refused)
             return "", RECIPIENT_INVALID
         if oversight:
-            address = self._registry_address(target, identity_directory, said)
+            address = self._registry_address(asked, identity_directory)
             if address:
                 return address, RECIPIENT_FROM_REGISTRY
         return "", ""
 
-    def _said_spellings(self, professor: str) -> "tuple[str, frozenset[str]]":
-        """``professor`` as ``(the name, the spellings the caller says are that person's)``.
+    def _read_name(self, professor: str) -> _Asked:
+        """``professor`` as the name and what the caller says of it.
 
         «Ana Souto Vendrim (Ana Vendrim)» is how a caller answers «the schedule writes "Ana Vendrim",
         is it hers?» (:func:`_ask_if_hers`): the name in full, and in parentheses the spellings as the
-        sheets write them. «Ana Souto Vendrim (Ana Souto Vendrim)» says that no other one is. Each has
-        to be a name the sheets carry; anything else in parentheses is part of the name asked, which
-        then is nobody's whole name and is asked about."""
-        parts = _WITH_SPELLINGS.fullmatch(professor)
+        sheets write them. «Ana Souto Vendrim (Ana Souto Vendrim)» says that no other one is, and an
+        address says which mailbox is hers (:func:`_ask_which_mailbox`). Each has to be a name the
+        sheets carry, or an address the professors tab holds under that very name; anything else in
+        parentheses is part of the name asked, which then is nobody's whole name and is asked about."""
+        parts = _WITH_ANSWERS.fullmatch(professor)
         if parts is None:
-            return professor, frozenset()
+            return _Asked(professor)
         name, inside = parts.groups()
-        known = {_spelled(e.professor) for e in self.aggregate()}
-        known |= {_spelled(n) for n, _rec in self._faculty_records(None)}
-        said = frozenset({_spelled(inside)} if _spelled(inside) in known
-                         else map(_spelled, inside.split(";")))
-        if _spelled(professor) in known or not said <= known:
-            return professor, frozenset()
-        return name, said
+        faculty = self._faculty_rows(None)
+        known = {_spelled(e.professor) for e in self.aggregate()} | {_spelled(n) for n, _ in faculty}
+        hers = {address.casefold(): address for box in _mailboxes(
+            row for row in faculty if _untitled(row[0]) == _untitled(name)) for address in box}
+        answers = [inside.strip()] if _spelled(inside) in known else [
+            part.strip() for part in inside.split(";")]
+        if _spelled(professor) in known or not all(
+                a.casefold() in hers or _spelled(a) in known for a in answers):
+            return _Asked(professor)
+        return _Asked(name, tuple(a for a in answers if a.casefold() not in hers),
+                      tuple(hers[a.casefold()] for a in answers if a.casefold() in hers))
 
-    def _registry_address(self, target: str, directory: "Optional[Sequence[Any]]",
-                          said: "frozenset[str]" = frozenset()) -> str:
-        """The address of the ONE registry identity whose label designates ``target`` — ``""``
+    def _registry_address(self, asked: _Asked, directory: "Optional[Sequence[Any]]") -> str:
+        """The address of the ONE registry identity whose label designates the name asked — ``""``
         when none does; RAISES when two do with different addresses.
 
         **Two whole names decide**, over the people the tenant's data carries
-        (:meth:`_professor_groups`): the target has to be ONE person's (:func:`_by_whole_name`), and
+        (:meth:`_professor_groups`): the name has to be ONE person's (:func:`_by_whole_name`), and
         so does the label whose address is used. It is NOT the reading an oversight
         ``professor=<name>`` gets from the listing, the estimate and the record
         (:func:`_people_designated`): a name those find may have no address here. A label that
@@ -3062,7 +3142,8 @@ class CoordinatorService:
         groups = self._professor_groups(self.aggregate(report=read), None)
         if read.errors:
             return ""
-        same, near = _by_whole_name(target, groups, said)
+        target = asked.name
+        same, near = _by_whole_name(asked, groups, self._faculty_rows(None))
         wanted = same or _professor_hits(target, groups)
         if not same and len(wanted) != 1:
             return ""
@@ -3114,9 +3195,9 @@ class CoordinatorService:
         already decided.
         """
         oversight = role.upper() in _OVERSIGHT_ROLES
-        name, said = self._said_spellings(professor) if oversight else (professor, frozenset())
+        asked = self._read_name((professor or "").strip()) if oversight else _Asked(professor)
         everything = self.aggregate(report=report)
-        rows, err = self._visible(everything, professor=name, role=role,
+        rows, err = self._visible(everything, professor=asked.name, role=role,
                                   identity_label=identity_label, report=report)
         if err:
             raise CoordinatorAccessError(err)
@@ -3124,7 +3205,7 @@ class CoordinatorService:
         # caller means whoever they named (empty = the whole master schedule), everyone else is
         # pinned to themselves. Reading it as "the named one, else me" would quietly turn a
         # supervisor's master-schedule request into their own calendar.
-        target = (name or "").strip() if oversight else identity_label.strip()
+        target = asked.name if oversight else identity_label.strip()
         if oversight and not target:
             raise CoordinatorError(
                 "Name the professor whose calendar to send — a calendar is one person's, so "
@@ -3135,14 +3216,15 @@ class CoordinatorService:
         near: "list[ProfessorGroup]" = []
         maybe: "list[ClassEntry]" = []
         if oversight:
-            same, near = _by_whole_name(target, self._professor_groups(everything, None), said)
+            same, near = _by_whole_name(asked, self._professor_groups(everything, None),
+                                        self._faculty_rows(None))
             if same or not near:
-                rows, maybe = _rows_of(same, said, everything)
+                rows, maybe = _rows_of(same, asked, everything)
                 maybe = self._filter_schedule(maybe, month=month, turma=turma, apply_horizon=False)
         entries = self._filter_schedule(rows, month=month, turma=turma, apply_horizon=False,
                                         report=report)
         if maybe and not entries:
-            raise _ask_if_hers(target, maybe, nothing="sent",
+            raise _ask_if_hers(asked, maybe, nothing="sent",
                                otherwise="there is no class of theirs to send")
         if not entries:
             raise CoordinatorError(
@@ -3170,8 +3252,7 @@ class CoordinatorService:
         if oversight and not same:
             raise _ask_whose(target, near, what="calendar", nothing="sent")
         if maybe:
-            raise _ask_if_hers(target, maybe, nothing="sent",
-                               otherwise=f'with professor="{target} ({target})"')
+            raise _ask_if_hers(asked, maybe, nothing="sent")
         if sender is None:
             raise CoordinatorError(
                 "No e-mail is configured for this institution, so the calendar cannot be sent "
@@ -3288,19 +3369,30 @@ class CoordinatorService:
             raise CoordinatorAccessError(err)
         if role.upper() not in _OVERSIGHT_ROLES or not professor.strip():
             return rows
-        asked, said = self._said_spellings(professor.strip())
-        same, near = _by_whole_name(asked, self._professor_groups(entries, None), said)
+        asked, faculty = self._read_name(professor.strip()), self._faculty_rows(None)
+        same, near = _by_whole_name(asked, self._professor_groups(entries, None), faculty)
         if near and not same:
-            raise _ask_whose(asked, near, what="class", nothing="changed")
-        hers, maybe = _rows_of(same, said, entries)
+            raise _ask_whose(asked.name, near, what="class", nothing="changed")
+        self._one_mailbox(asked, same, faculty, nothing="changed")
+        hers, maybe = _rows_of(same, asked, entries)
         maybe = [e for e in maybe if _date_matches(e.when, e.date_str, day)]
         if maybe and not any(_date_matches(e.when, e.date_str, day) for e in hers):
             raise _ask_if_hers(asked, maybe, nothing="changed",
-                               otherwise=f"{asked} has no class on {day}")
+                               otherwise=f"{asked.name} has no class on {day}")
         # Where the date has several rows of that person, the one spaced as asked comes before one
         # spaced otherwise.
-        name = _untitled(asked)
+        name = _untitled(asked.name)
         return sorted(hers, key=lambda e: name not in _norm(e.professor))
+
+    @staticmethod
+    def _one_mailbox(asked: _Asked, people: "Iterable[ProfessorGroup]",
+                     faculty: "Sequence[tuple[str, dict[str, str]]]", *, nothing: str) -> None:
+        """RAISES :func:`_ask_which_mailbox` where the professors tab holds two mailboxes under the name
+        of ``people`` and the caller has not said that it is one person."""
+        names = frozenset(_spelled(d) for g in people for d in g.declared)
+        boxes = _mailboxes(faculty, names)
+        if len(boxes) > 1 and not asked.addresses and not asked.said & names:
+            raise _ask_which_mailbox(asked, boxes, nothing=nothing)
 
     def _why_not_a_destination(self, src: ClassEntry, new_date: str) -> str:
         """WHY this date cannot receive the class — the sentence a bare refusal owes the reader.

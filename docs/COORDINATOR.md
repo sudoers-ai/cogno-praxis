@@ -355,10 +355,16 @@ it. They now ask `_by_whole_name`:
   (`_said_spellings`). A swap and an answer ask only when that person has no class on the date under
   her whole name. The cost is one question where a timetable writes names short; writing the name in
   full on the timetable, or the short one on the professors tab beside the same address, ends it.
+- **Two mailboxes under one name may be two people** (`_mailboxes`, `_ask_which_mailbox`): two rows of
+  the professors tab with no address in common. The calendar used to go to the first. The door shows
+  both to the coordination, which reads that column anyway, and takes the answer beside the name:
+  «Ana Vendrim (ana@example.com)» for a calendar, «Ana Vendrim (Ana Vendrim)» to say that it is one
+  person. An address the tab does not hold under that very name is no answer. A professor sending
+  their own calendar is told there are several, and shown none: one may be a namesake's.
 - **A part of a name does nothing**, however few people it fits. The error names them and says what
   was not done («More than one professor matches that name: …», «… is not the whole name of a
   professor here. Did you mean …?»). So does one word that others carry too, a short spelling of a
-  declared longer name, and one name under two titles with two mailboxes.
+  declared longer name, and one name with and without a title where the two have different mailboxes.
 - **The calendar's other refusals keep their words**: no address on file, an address that is not one,
   no upcoming classes. A part of a name that has no address to go to is still told that.
 - **In the registry of identities** the address used is the one under that professor's whole name. A
