@@ -216,38 +216,6 @@ closed word. `docs/LEAGUE.md` describes them, and its examples and the README's 
   `email_fields.render_email_forms`, as a send does, and always asks for the HTML and the signature,
   which a send draws only when its body carries a table.
 
-### Fixed
-
-- **`coordinator/service.py`: a write or a send acts on ONE professor, named in full.** From the
-  coordination, `confirm_swap`, `record_class_response` and the calendar took a part of a name and
-  acted on the first row or mailbox it fitted: «Ana» could move, answer for or mail «Mariana»'s
-  classes. What a caller sees change (docs/COORDINATOR.md, «A write or a send needs a whole name»):
-  - a part of a name raises `CoordinatorError`, naming who it could be, and does nothing; the whole
-    name acts, with or without a title, so «Professora <whole name>» now has a calendar;
-  - `calendar_recipient` and `professor_email` raise the same error where they returned an address
-    for a part of a name;
-  - a registry label that is only part of the professor's name no longer answers with its address;
-  - `record_class_response` from the coordination with no `professor` asks whose class it is.
-  `tests/unit/test_a_write_or_a_send_needs_a_whole_name.py`.
-- **`coordinator/service.py`**: a `discipline` asked with a number reads that number only: «Cálculo I»
-  no longer reads «Cálculo II».
-- **`scheduler/names.py`**: an honorific («dr», «dra», «sr», «sra») leaves a professional's name only
-  as a whole word, so two names that differ by those letters are two people again and a booking no
-  longer resolves to the other's agenda. A title glued to the name («drotavio») is part of the word:
-  it resolves to nobody and the caller asks. `tests/unit/test_an_agenda_title_is_a_whole_word.py`.
-- **`coordinator/service.py`**: the pay estimate and the faculty record find a teacher by the
-  listing's reading (the title dropped, a word more or less, whatever the spacing of the cell), and
-  whatever is written or sent needs the whole name (above). What a caller sees change:
-  - two possible teachers: the estimate refuses and names them; the record shows both;
-  - a name that only resembles the one candidate's (a longer one, a skipped or a cut word, a title
-    with part of a name) no longer finds nobody, nor pays the shorter record: the estimate asks «Did
-    you mean …?» and answers when called again with that name. The record and the listing show the
-    row, under its own name;
-  - a different middle name is a different person, also where the timetable writes the short form;
-  - a title alone is nobody at the three doors. The cost: a surname that is also a title («Mestre»),
-    asked for alone, finds nobody.
-  `tests/unit/test_a_teachers_name_is_read_one_way_through_three_doors.py`.
-
 ### Security
 
 - **`bookkeeper`: a caller with no identity is the author of nothing.** With a blank `identity_id`
@@ -296,6 +264,36 @@ closed word. `docs/LEAGUE.md` describes them, and its examples and the README's 
   changes.
 
 ### Fixed
+
+- **`coordinator/service.py`: a write or a send acts on ONE professor, named in full.** From the
+  coordination, `confirm_swap`, `record_class_response` and the calendar took a part of a name and
+  acted on the first row or mailbox it fitted: «Ana» could move, answer for or mail «Mariana»'s
+  classes. What a caller sees change (docs/COORDINATOR.md, «A write or a send needs a whole name»):
+  - a part of a name raises `CoordinatorError`, naming who it could be, and does nothing; the whole
+    name acts, with or without a title, so «Professora <whole name>» now has a calendar;
+  - `calendar_recipient` and `professor_email` raise the same error where they returned an address
+    for a part of a name;
+  - a registry label that is only part of the professor's name no longer answers with its address;
+  - `record_class_response` from the coordination with no `professor` asks whose class it is.
+  `tests/unit/test_a_write_or_a_send_needs_a_whole_name.py`.
+- **`coordinator/service.py`**: a `discipline` asked with a number reads that number only: «Cálculo I»
+  no longer reads «Cálculo II».
+- **`scheduler/names.py`**: an honorific («dr», «dra», «sr», «sra») leaves a professional's name only
+  as a whole word, so two names that differ by those letters are two people again and a booking no
+  longer resolves to the other's agenda. A title glued to the name («drotavio») is part of the word:
+  it resolves to nobody and the caller asks. `tests/unit/test_an_agenda_title_is_a_whole_word.py`.
+- **`coordinator/service.py`**: the pay estimate and the faculty record find a teacher by the
+  listing's reading (the title dropped, a word more or less, whatever the spacing of the cell), and
+  whatever is written or sent needs the whole name (above). What a caller sees change:
+  - two possible teachers: the estimate refuses and names them; the record shows both;
+  - a name that only resembles the one candidate's (a longer one, a skipped or a cut word, a title
+    with part of a name) no longer finds nobody, nor pays the shorter record: the estimate asks «Did
+    you mean …?» and answers when called again with that name. The record and the listing show the
+    row, under its own name;
+  - a different middle name is a different person, also where the timetable writes the short form;
+  - a title alone is nobody at the three doors. The cost: a surname that is also a title («Mestre»),
+    asked for alone, finds nobody.
+  `tests/unit/test_a_teachers_name_is_read_one_way_through_three_doors.py`.
 
 - **`bookkeeper.ledger`: a non-countable unit keeps its fraction.** An amount of up to two decimals
   is read back as it was written, by `posting`, `legs` and `balance`, on `Ledger` and
