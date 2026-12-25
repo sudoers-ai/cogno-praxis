@@ -19,6 +19,8 @@ by which a privileged change waits for the administrator's decision. No tool rea
   The mask reads the text again until nothing is left (`MAX_MASK_PASSES`). A keyword of only
   punctuation is none (`only_punctuation`). The keyword is the `secret` parameter, which has no
   default.
+- **`cogno_praxis.admin.chain`**: `HashChainedChangeLog` seals every move of any `ChangeLog` in one
+  global hash chain, and `verify_chain` names the first link that does not hold.
 
 ### Added
 

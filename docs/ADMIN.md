@@ -12,8 +12,8 @@ here:
   what does it touch, how big is it) and its three-layer summary (`summary.py`).
 
 Beside it, and not reachable from its server, the package owns the machinery by which an
-administrative change WAITS FOR A DECISION: the record and its one lifecycle, and the keyword a
-large decision needs. A host calls it in process; no tool offers it to a model. See
+administrative change WAITS FOR A DECISION: the record and its one lifecycle, the keyword a large
+decision needs, and the hash chain that seals every move. A host calls it in process; no tool offers it to a model. See
 [Administrative changes awaiting a decision](#administrative-changes-awaiting-a-decision).
 
 Running a change, opening its pull request, merging it and applying it are not here. Neither is the
@@ -228,6 +228,7 @@ no-I/O rule as the rest of the package.
 |---|---|
 | `admin.changes` | the record of a change, its closed lifecycle (`apply_transition`, the one definition), the `ChangeLog` port and its in-memory twin, the canonical JSON |
 | `admin.decision_keyword` | the keyword a large decision needs: the comparison, how strong the configured one is, which decisions need it, and the mask that takes it out of a text |
+| `admin.chain` | the tamper-evident hash chain over any `ChangeLog`, the `ChainStore` port and its in-memory twin, and `verify_chain` |
 
 ### What the host passes in
 
@@ -236,7 +237,7 @@ no-I/O rule as the rest of the package.
 | the configured keyword (`secret`) | `check_decision_keyword`, `keyword_strength`, `carries_decision_keyword`, `mask_decision_keyword` | **no default**: the call is a `TypeError`. `None` or a blank says "not configured": every large decision is refused, and nothing is masked |
 | the fields a configuration request may set (`allowed`) | `ConfigChange`, `ConfigChange.from_json` | **no default**: the call is a `TypeError`. An empty list refuses every field |
 | who decides (`by`) | `transition` | required: it must be the record's `actor` |
-| the stores | the `ChangeLog` port | an in-memory twin; a persistent adapter is the host's |
+| the stores | `HashChainedChangeLog(inner, chain)` | in-memory twins; a persistent adapter is the host's |
 | the clock | `InMemoryChangeLog(clock=…)` | UTC now; it must be timezone-aware |
 
 ### The lifecycle (`admin.changes`)
@@ -290,6 +291,23 @@ or another person reads it: the message of a turn, a relayed message, the text o
 visible refusal is shown only to somebody who can be the administrator: to anybody else it would be
 an oracle, a way to test guesses message by message, so their message is masked and answered as if
 the word had never been there.
+
+### The chain (`admin.chain`)
+
+`HashChainedChangeLog(inner, chain)` wraps any `ChangeLog` and seals every `create` and every
+`transition` as one link: `sha256(prev_hash || canonical_json(payload))`. There is ONE chain for all
+records, so deleting a record together with its links breaks the next link. A link keeps the digest
+of each field, never its value. `verify_chain` re-reads everything and names the first link that
+does not hold, by a closed reason (`BREAK_REASONS`).
+
+- **Refused before it is written:** a value that cannot be sealed (a text that is not valid Unicode)
+  is an `InvalidChange`, and neither the record nor the chain has moved.
+- **Declared limits:** removing the LAST links together with their records leaves a shorter chain
+  that verifies, and so does a rewrite by somebody who can write to both stores and computes the
+  links again: no hash is keyed by a secret. Only `head_seq`/`head_hash`, written down somewhere
+  else, shows either.
+- **The encoding is frozen.** `canonical_json` and the payload are what every stored chain was hashed
+  with; two tests pin the bytes of an invented record and the head of an invented chain.
 
 ## Wiring it into a host is the host's job
 
