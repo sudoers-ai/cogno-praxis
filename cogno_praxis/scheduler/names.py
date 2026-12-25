@@ -20,26 +20,11 @@ path then fails to resolve, or the reverse. Pure, no I/O.
 from __future__ import annotations
 
 import re
-import unicodedata
 from typing import Optional
 
 from cogno_praxis.honorifics import is_host_name_title
 from cogno_praxis.scheduler.store import Host
-
-
-def _fold(s: str) -> str:
-    """The ecosystem's ONE fold — a REPLICA of ``cogno_host.textfold.fold`` (its base, no flags).
-
-    NFKD → combining marks removed → ``casefold()``: the host's operations in the host's order
-    (NFKD FIRST, which is what makes the fold idempotent — ``lower`` first left the characters
-    whose compatibility decomposition is upper-case, the mathematical "fancy" letters of many
-    WhatsApp display names among them, upper-case after folding). The contract is SYNC WITH THE
-    HOST: ``cogno-host`` pins this function against its own over 100 000 strings, because a copy
-    that answered differently would find a professional here that the host could not, or the
-    reverse.
-    """
-    folded = unicodedata.normalize("NFKD", s or "")
-    return "".join(ch for ch in folded if not unicodedata.combining(ch)).casefold()
+from cogno_praxis.textfold import fold as _fold
 
 
 def _norm_host(s: str) -> str:

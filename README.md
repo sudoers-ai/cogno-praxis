@@ -376,10 +376,13 @@ extra tool sources with `CompositeDispatcher` — **without** touching the sched
 Not every capability is an MCP server. `cogno_praxis.league` is a **pure rule package** a host
 imports directly — no FastMCP server, no store, no network, no model, no registered tool, and no
 state of its own. It is the arithmetic and parsing of a learning league where a companion app does
-the work and the Cogno reads and mints short codes over the chat. The host holds every record and
-decides which functions a persona may reach; the package only computes and reads. Every function
-treats its input as text from a stranger and returns a refusal rather than raising, so a forged
-code is a value the host can branch on.
+the work and the Cogno reads and mints short codes over the chat. One module writes, `league.book`,
+and only to the ledger the host hands it. The host holds every record and decides which functions a
+persona may reach; the package only computes and reads. Every function treats its input as text from
+a stranger. Some answer a bad one with a verdict and others refuse by raising: a reader of a code raises
+`LeagueKeyError`, whose `Reason` comes from a closed list, and a gate on stored data raises
+`LeagueDataError`, `LabDataError` or `UnreadableSheet`. The host catches those, so a forged code is a
+refusal it can branch on and never a crash.
 
 | Module | What it is |
 |---|---|
@@ -390,6 +393,93 @@ code is a value the host can branch on.
 | **`league.coins`** | reproduces the companion app's integer coin formula, so the app's preview and the Cogno's award agree coin for coin; the rate for a level comes from the opening code the Cogno emitted for it |
 | **`league.grade`** | the work grade and the final grade, exact until a single rounding rule, from a `Rubric` and a `GradeConfig` the caller supplies (the weights belong to the discipline, not to the library) |
 | **`league.sponsor`** | the sponsor-chain rules and the gates they open, and the short `AFIL-XXXX-XXXX` sponsor code a member hands a newcomer to name them as its sponsor — eight Crockford-base32 symbols, no check digit (existence and single use are the host's record), and deliberately NOT surfaced from free text by `league.scan` |
+| **`league.story`**, **`league.narration`**, **`league.rotation`**, **`league.play`**, **`league.private_link`** | telling a story to a group: the shape of a story and of its recorded narrations, with a tolerant reader and a strict gate each; which part of a call goes out next, read back from the references of the past sends; a story on a schedule; and the link that opens the private chat. Imported by module path; a save they refuse raises `league.errors.LeagueDataError` with a closed word. See [`docs/LEAGUE.md`](docs/LEAGUE.md) |
+| **`league.exam`**, **`league.lab`**, **`league.lab_summary`** | an exam of timed questions as an immutable record, under rules the caller writes down, graded by exact fractions and failing closed when a verdict is missing; the judging of a practice lab — an answer, a pasted package, a pair of certificates, an answer sheet whose public view has nothing that depends on its answers; and its counts per stage. Imported by module path. See [`docs/LEAGUE.md`](docs/LEAGUE.md) |
+| **`league.book`** | the loans, purchases, charges and credits of the league's tokens as idempotent postings on the bookkeeper's double-entry ledger. The one module of the package that writes, and only to the ledger the host hands it. Imported by module path. See [`docs/LEAGUE.md`](docs/LEAGUE.md) |
+
+The engine modules in use, each with invented data (these examples run as tests):
+
+```python
+from datetime import datetime
+from types import SimpleNamespace
+from cogno_praxis.league import narration, play, private_link, rotation, story
+
+# league.story: the gate of a save, and the story a group belongs to
+tale = story.validate_story({"n": 1, "title": "The Lighthouse", "versions": [
+    {"n": 1, "group": "room-a", "calls": [
+        {"id": "call-1", "title": "The first lamp", "opening": "The keeper was gone.",
+         "narration": {"text": "The lamp was still warm.", "audio": {"scene": "scene-1"}}},
+        {"id": "call-2", "title": "The stairs", "opening": "Somebody had swept them."}]}]})
+calls = tale["versions"][0]["calls"]
+assert story.story_by_group([tale]) == {"room-a": 1}
+
+# league.narration: a scene and the versions of it that were recorded
+scenes = narration.read_narrations([{"id": "scene-1", "title": "The first lamp", "versions": [
+    {"n": 1, "text": "The lamp was still warm.", "voice": "voice_a", "audio": {"sha256": "a" * 64}}]}])
+assert narration.next_version_n(scenes[0]) == 2
+
+# league.rotation: what goes out next, from the references of the sends already made
+sent = SimpleNamespace(ref=rotation.make_call_ref(1, 1, "call-1", "t", "-", "-", "-", "room-a"),
+                       day="2030-01-07")
+assert rotation.plan_call(calls[0], [sent], 1, 1, "room-a", scenes)["narration"] == "audio"
+
+# league.play: the same story on a schedule. The usual settings are the application's
+usual = {"time": "17:45", "jitter_min": 20, "days": ["sat"], "from_call": "", "on_end": "wait", "tone": ""}
+settings = play.validate_settings({"days": ["wed", "mon"]}, call_ids=["call-1", "call-2"], defaults=usual)
+assert play.schedule_rule(settings) == "weekly mon,wed 17:45 ~20"
+left = play.remaining_calls(calls, [("call-1", "2030-01-07")], from_call="", started_on="2030-01-07",
+                            on_end=settings["on_end"], n=3)
+assert play.preview(settings, left, datetime(2030, 1, 8, 8, 0), 3)[0]["date"] == "2030-01-09"
+
+# league.private_link: the way from the room to the private chat
+assert private_link.private_link("telegram", {"private": {"tg": "@example_bot"}}, "room a") == (
+    "https://t.me/example_bot?start=liga_room-a")
+```
+
+```python
+from datetime import datetime, timedelta, timezone
+from cogno_praxis.league import exam, lab, lab_summary
+
+# league.exam: the rules are the application's, and none has a default
+rules = exam.ExamConfig(
+    release=True, pass_pct=65, weights={"junior": 3, "mid": 4, "senior": 5},
+    minutes={"junior": 9, "mid": 7, "senior": 8}, retry_hours=30, attempts=2, cooldown_days=12,
+    composition=((exam.JUNIOR, exam.HARD),), tolerance=timedelta(seconds=45),
+    abandoned_after=timedelta(minutes=20))
+now = datetime(2030, 1, 7, 12, 0, tzinfo=timezone.utc)
+sheet = exam.start(exam.show_rules(None, rules, now), rules, [exam.Item("q1", "junior", open=False)], now)
+sheet, when = exam.answer(sheet, rules, now + timedelta(minutes=2), "B", correct=True)
+sheet = exam.grade(sheet, rules, {}, {}, now + timedelta(minutes=2))
+assert (when, sheet.state, sheet.score) == (exam.ON_TIME, exam.PASSED, 100)
+
+# league.lab: an answer is judged by fixed rules, and the public view of a sheet has no answers
+question = lab.Question("steps", lab.NUMBER)
+assert lab.check_answer(question, "1.200", ["1200"]) == lab.RIGHT
+assert lab.max_attempts(question, lab.AttemptLimits(two_options=2, more_options=4, number=5, word=6)) == 5
+answers = {"perguntas": [{"id": "steps", "tipo": lab.NUMBER, "aceitas": ["1200"]}]}
+lab.validate_answer_sheet(answers)
+assert "1200" not in repr(lab.public_answer_sheet(answers))
+
+# league.lab_summary: a rating out of a short reply, and counts that name nobody
+assert lab_summary.read_rating("4/5, the second step was hard") == (4, True)
+counts = lab_summary.summarize_lab([{"example_course:1": {"nota": 4}}, {"example_course:1": {"nota": 5}}])
+assert counts["cursos"][0]["etapas"][0]["nota_media"] == 4.5
+```
+
+```python
+import asyncio
+from cogno_praxis.league import book
+
+# league.book: what a member earned, booked once however many times it is sent
+async def main():
+    ledger = book.InMemoryTokenLedger()
+    credit = book.Credit("7:work-1", 120, "2030-01-07")     # the member is part of the key
+    for _ in range(2):
+        assert await book.post_credits(ledger, hero=7, credits=[credit]) == 1
+    assert await ledger.balance(book.hero_account(7)) == 120
+
+asyncio.run(main())
+```
 
 See [`docs/HOST_INTEGRATION.md` §9](docs/HOST_INTEGRATION.md).
 

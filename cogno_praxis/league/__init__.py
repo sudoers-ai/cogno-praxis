@@ -3,7 +3,8 @@
 A student does the work in the companion learning app, which mints a delivery token; the Cogno
 reads it, confirms whose it is, mints the codes that open the next level (per student or per
 class) and credit coins, and computes the grade. This package is only that arithmetic and
-parsing — no database, no network, no model, no registered tool, no stored state or balance.
+parsing — no database, no network, no model, no registered tool, no stored state or balance. One
+module writes, :mod:`cogno_praxis.league.book`, and only to the ledger the caller hands it.
 
 * :mod:`cogno_praxis.league.keys` — reading a delivery token (treated as text from a stranger),
   the ownership check against a contact's e-mails, and minting/reading the opening and credit
@@ -20,6 +21,20 @@ parsing — no database, no network, no model, no registered tool, no stored sta
 * :mod:`cogno_praxis.league.registry` — the public-registry rules, the minor bands and exit states.
 * :mod:`cogno_praxis.league.promotion` — the title-promotion rules: the per-title requirement, the
   sponsor ceiling and the one verdict that grants a title.
+
+The engine modules run the league around those codes. They are imported by path and are not
+re-exported here, because their verbs only say what they do next to the module's name:
+
+* :mod:`cogno_praxis.league.errors` — the one refusal their validators raise.
+* :mod:`cogno_praxis.league.story` — the shape of a story, its versions and its calls.
+* :mod:`cogno_praxis.league.narration` — the shape of a narrated scene and its recorded versions.
+* :mod:`cogno_praxis.league.rotation` — which parts of a call go out next to a group.
+* :mod:`cogno_praxis.league.play` — a story's calls on a schedule.
+* :mod:`cogno_praxis.league.private_link` — the link from a room to the private chat.
+* :mod:`cogno_praxis.league.exam` — an exam's rules, one person's record of it, the clock and the score.
+* :mod:`cogno_praxis.league.lab` — the judging of a practice lab's answers, package and certificates.
+* :mod:`cogno_praxis.league.lab_summary` — a practice lab in counts that name nobody.
+* :mod:`cogno_praxis.league.book` — the token economy as postings on a ledger the caller supplies.
 """
 
 from cogno_praxis.league.coins import (

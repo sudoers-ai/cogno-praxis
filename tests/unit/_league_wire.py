@@ -1,19 +1,25 @@
-"""A LIGA2 delivery-token ENCODER, for tests only.
+"""ENCODERS of the codes the package only reads, for tests only: the ``LIGA2-`` delivery token, the
+``CERT-`` certificate and the ``DUPLA-`` pair seal.
 
-The package reads delivery tokens but never writes them (the app does). To test the reader
+The package reads those codes but never writes them (the app does). To test the reader
 against conforming and adversarial input, the tests build tokens here, mirroring the reader's
 bit layout field for field. Keeping the writer out of the package is deliberate.
 """
 
 from __future__ import annotations
 
+import datetime as dt
+
 from cogno_praxis.league.keys import (
     CALL_IDS,
+    EPOCH,
     _b32_decode,
     _b32_encode,
     _crc16,
+    _encode_fixed,
     _LEVEL_LETTERS,
     _LIGA2_VERSION,
+    _PAIR_FIELDS,
     discipline_token,
     email_token,
     steps_checksum,
@@ -120,3 +126,19 @@ def body_bits(token: str) -> tuple[int, int]:
 
 def from_bits(value: int, width: int) -> str:
     return "LIGA2-" + _b32_encode(value, width)
+
+
+def encode_certificate(*, hero: int, version: int, field: int, day: dt.date) -> str:
+    """Build a ``CERT-`` token. ``field`` is its 20 bits: a discipline token, or a title in version 2."""
+    rest = (version << 34) | (field << 14) | (day - EPOCH).days
+    crc = _crc16("CERT", (hero << 37) | rest, 67)
+    tail = _b32_encode((rest << 16) | crc, 37 + 16)
+    return f"CERT-{_b32_encode(hero, 30)}-{tail[:4]}-{tail[4:8]}-{tail[8:]}"
+
+
+def encode_pair_seal(*, student: int, machine: int, disc_token: int, student_cert_version: int,
+                     day: dt.date) -> str:
+    """Build a ``DUPLA-`` token."""
+    return _encode_fixed("DUPLA", _PAIR_FIELDS, {
+        "version": 1, "student": student, "machine": machine, "discipline_token": disc_token,
+        "student_cert_version": student_cert_version, "day": (day - EPOCH).days})
