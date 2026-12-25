@@ -7,6 +7,12 @@ out-of-the-box default; a company adds its own persona host-side, targeting this
 capability, without touching the scheduler).
 """
 
+from cogno_praxis.scheduler.appointment_registry import (
+    appointments_from_reads,
+    host_id_for_name,
+    professional_name,
+    same_person,
+)
 from cogno_praxis.scheduler.engine import (
     AvailabilityEngine,
     HolidaysUnavailableError,
@@ -43,6 +49,10 @@ from cogno_praxis.scheduler.store import (
 __all__ = [
     "build_server",
     "free_slots_of",
+    "appointments_from_reads",
+    "professional_name",
+    "host_id_for_name",
+    "same_person",
     "is_perishable_edge",
     "catalog_from_config",
     "services_for_choice",

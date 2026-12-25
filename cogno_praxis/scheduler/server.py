@@ -25,6 +25,7 @@ from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations
 
 from cogno_praxis.render import Field, render_block
+from cogno_praxis.scheduler.appointment_registry import listing_cell
 from cogno_praxis.scheduler.catalog import (
     CatalogTotalError,
     catalog_from_config,
@@ -164,16 +165,22 @@ def _appt_record(a: Appointment) -> "dict[str, str]":
 
     ``day`` is in the record and NOT in :data:`_APPT_FIELDS`: it is the grouping key, so it is
     rendered once as a header instead of once per row. A key a caller did not choose has no
-    path into a line, which is the whole discipline of the shared renderer."""
-    who = a.with_name.strip() or f"[BLOQUEIO: {a.notes.strip() or 'Bloqueado'}]"
+    path into a line, which is the whole discipline of the shared renderer.
+
+    The three free texts (the name, the professional's, the note of a block) go through
+    ``listing_cell``: the line is read back by position, and a name that carried the separator or
+    a bracketed status would be read as cells of its own. An ordinary name keeps its bytes."""
+    who = (listing_cell(a.with_name) if a.with_name.strip()
+           else f"[BLOQUEIO: {listing_cell(a.notes) or 'Bloqueado'}]")
     return {"day": _day_header(a.date), "time": a.time, "who": who,
-            "host": a.host_name or a.host_id, "status": f"[{a.status}]",
-            "id": a.appointment_id}
+            "host": listing_cell(a.host_name) or listing_cell(a.host_id),
+            "status": f"[{a.status}]", "id": a.appointment_id}
 
 
 #: The listing's columns, in reading order. The STATUS bracket is not decoration either:
 #: ``cogno_praxis.scheduler.grounding`` reads ``[PENDING]``/``[CONFIRMED]`` out of this very
 #: text with a regex, and the host's booking notifier reads a bracketed status too.
+#: ``cogno_praxis.scheduler.appointment_registry`` reads the whole line back, by position.
 _APPT_FIELDS = ("time", "who", "host", "status", Field("id"))
 
 

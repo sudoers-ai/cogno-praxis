@@ -465,6 +465,9 @@ so the EGO holds it for confirmation.
   lifecycle + the "from tomorrow on" rule) over the store.
 - `server.py` — the thin FastMCP wrapper exposing the service as annotated tools.
   `build_server(service)` is the only injection seam (see `examples/run_with_db.py`).
+- `appointment_registry.py` — the reader half of the `list_appointments` listing:
+  `appointments_from_reads` gives whose each appointment is, with whom and when, by id, so a
+  confirmation names the appointment from what was read and not from what a model wrote.
 
 > **Config is in memory, not in the store.** The tenant's rules (hours / lunch / weekends /
 > slot) are injected once at service construction and held in memory; appointments are the only
