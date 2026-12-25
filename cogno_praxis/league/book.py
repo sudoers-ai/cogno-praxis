@@ -445,9 +445,8 @@ async def _credit_legs(book: Any, hero: int, credit: Credit,
     return legs, floored, repays
 
 
-async def _post_credit(book: Any, *, hero: int, credit: Credit,
-                       contract: "Optional[Contract]",
-                       on_event: "Optional[EventHook]") -> bool:
+async def _post_credit(book: Any, on_event: "Optional[EventHook]", *, hero: int, credit: Credit,
+                       contract: "Optional[Contract]") -> bool:
     """Book one credit, and say whether it is in the book. A refusal is either the same credit booked by
     somebody else, which is a success, or a balance that moved, which is worth one more try."""
     key = credit_key(credit.key)
@@ -476,8 +475,7 @@ async def post_credits(book: Any, *, hero: int, credits: "Iterable[Credit]",
     refusal of the ledger: that credit is left for the next run."""
     posted = 0
     for credit in sorted(credits, key=lambda c: c.issued_at):
-        if await _post_credit(book, hero=hero, credit=credit, contract=contract,
-                              on_event=on_event):
+        if await _post_credit(book, on_event, hero=hero, credit=credit, contract=contract):
             posted += 1
     _emit(on_event, ACTION_POST_CREDITS, RESULT_OK, posted)
     return posted
