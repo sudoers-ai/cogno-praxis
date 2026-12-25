@@ -185,4 +185,5 @@ def test_the_stage_of_a_line_is_the_vertical_of_its_logger():
     assert CALLS
     for call in CALLS:
         assert call.stage == call.logger.split(".")[1], call
-    assert {call.stage for call in CALLS} == {"admin", "coordinator", "scheduler"}
+    assert {call.stage for call in CALLS} == {
+        "admin", "coordinator", "email_templates", "scheduler"}

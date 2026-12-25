@@ -54,6 +54,7 @@ _PINNED: "dict[str, set[str]]" = {
     "kept": {"kept"},
     "pairs": {"len(unsettled)"},
     "row": {"number"},
+    "reasons": {"len(why) or 1"},
     "rows": {"rows"},
     "sheets": {"len(mine)"},
     "status": {"_http_status(exc)"},
@@ -77,6 +78,7 @@ _PINNED: "dict[str, set[str]]" = {
     "error": {"type(exc).__name__"},
     # ── digest ──  (the shape is held below: `id_sha(<anything>)`)
     "country_sha": {"id_sha(country)"},
+    "id_sha": {"id_sha(raw_id) or '-'"},
     "scope_sha": {"id_sha(self._scope)"},
     "sheet_sha": {"id_sha(key)", "id_sha(sheet_key)"},
     "state_sha": {"id_sha(state) or '-'"},

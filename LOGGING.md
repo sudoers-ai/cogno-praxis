@@ -26,11 +26,11 @@ This library follows the Cogno house rule: **libraries emit, the host configures
   (`SchedulerError`, `BookkeeperError`, `CompanyError`, `CoordinatorError`), which the FastMCP
   layer surfaces as a tool error (`isError=True`) → cogno-mcp maps it to `ToolResult(ok=False)`
   and the EGO self-corrects. The host decides how to surface real failures.
-- **WARNING** — 21 calls. A degradation or a refusal the operator has to know about, where
+- **WARNING** — 22 calls. A degradation or a refusal the operator has to know about, where
   raising would be worse than continuing: a sheet that could not be read, a configuration line
   that was skipped, a mailbox variable that is not valid JSON, an index that could not be
   built, a seed file that could not be read whole, a large administrative decision refused
-  because of its keyword.
+  because of its keyword, a stored e-mail template that is not offered.
 - **INFO** — 4 calls: the coordinator saying that `cogno-herald` is not installed, so no
   calendar mail is configured; a rehearsal seed of classes that was applied; the
   services/products catalog being written through an admin door (how many valid, how many
@@ -76,12 +76,14 @@ the logger, the event, the level, the `key=` fields and whether the line carries
 | `cogno_praxis.scheduler.stores.postgres` | `sync_hosts_empty_refused` (`scope_sha`, `kept`) | WARNING | an empty catalog was ignored rather than deleting the scope's professionals (`kept` says how many stayed). An operator who meant to empty the catalog learns here that it was not emptied |
 | `cogno_praxis.scheduler.catalog` | `catalog_saved` (`door=ecrã\|import`, `valid`, `invalid`) | INFO | the services/products catalog was written through one of the two admin doors: how many items were valid and how many lines were rejected. `door` is a fixed token; never any tenant text |
 | `cogno_praxis.scheduler.catalog` | `catalog_unoffered` (`n`) | DEBUG | a read of the catalog found `n` services with nobody to perform them now (every listed professional lost their schedule): they are not offered. Fires on a read; count only |
+| `cogno_praxis.email_templates` | `email_template_dropped` (`id_sha`, `reasons`) | WARNING | a stored e-mail template is not offered to its persona, because the save would refuse it today or another one has its id: the digest of the template's id (an old id may be free text) and how many reasons. Never its name, its text or a reason; `refused_stored` answers those to the tenant |
 
 `sheet_unreadable` is ONE call, in a helper the four reads share, and `smtp_env_ignored` is two
 calls with the same fields: one row each. So are `seed_unreadable` (five calls) and
 `seed_skipped` (three), told apart by a literal `reason=`. A line of the coordinator
-opens with `stage=coordinator`; a line of the scheduler with `stage=scheduler`. The one line of
-the admin package opens with `stage=admin`.
+opens with `stage=coordinator`; a line of the scheduler with `stage=scheduler`; the line of the
+stored e-mail templates with `stage=email_templates`. The one line of the admin package opens with
+`stage=admin`.
 
 ## Modules that log nothing
 
@@ -208,6 +210,7 @@ There is no class for text.
 | `country_sha` | digest | the holiday calendar's country, as the host configured it — the tenant's configuration, unbounded, so never in clear |
 | `error` | type | the class of the exception |
 | `excerpts` | count | how many sentences of the rules were recognised |
+| `id_sha` | digest | the id of a stored e-mail template, or `-` when it has none |
 | `keys` | closed | the pay keys found in prose (`PAY_RATE_PER_HOUR`, `HOURS_PER_CLASS`, `IBOPE_BONUS`, `IBOPE_MIN_RESPONSE_PCT`), comma-joined |
 | `kept` | count | how many professionals stayed |
 | `missing` | closed | `hours`, `subject`, or both |
@@ -216,6 +219,7 @@ There is no class for text.
 | `path` | constant | `calendar` — the host's word for this send path |
 | `reason` | closed | the SQLSTATE of the Postgres error, or `unknown`; otherwise a literal |
 | `reason` in `cogno_praxis.admin.decision` | closed | why the keyword was refused: one of `admin.decision_keyword.KEYWORD_REASONS` |
+| `reasons` | count | for how many reasons a stored e-mail template was dropped |
 | `row` | count | the row within the range read, the header being row 1 |
 | `rows` | count | how many rows a seed file put into the store, all tabs |
 | `scope_sha` | digest | the scheduler scope |
