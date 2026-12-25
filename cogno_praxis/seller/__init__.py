@@ -21,7 +21,9 @@ and drives itself (``docs/SELLER.md``) — nothing here is offered to a model:
 
 * :mod:`cogno_praxis.seller.orders` — the order, its closed status moves and the trail of them;
 * :mod:`cogno_praxis.seller.receipts` and :mod:`cogno_praxis.seller.receipt_store` — the file a
-  contact sends to show they paid: what counts as one, what is kept and for how long.
+  contact sends to show they paid: what counts as one, what is kept and for how long;
+* :mod:`cogno_praxis.seller.item_images` — the images of a catalogue item: the re-encode every one
+  goes through (Pillow, the ``images`` extra) and what a new catalogue does to them.
 
 One of the three commercial personas built on the CLOSER mould (SDR → CLOSER → SELLER →
 AFTERSALES); they change role, not mechanics.

@@ -170,6 +170,7 @@ the narrator and the three commercial personas (SDR, SELLER, AFTERSALES) log not
 - `cogno_praxis.scheduler.stores`
 - `cogno_praxis.sdr`
 - `cogno_praxis.seller`
+- `cogno_praxis.seller.item_images`
 - `cogno_praxis.seller.orders`
 - `cogno_praxis.seller.receipt_store`
 - `cogno_praxis.seller.receipts`

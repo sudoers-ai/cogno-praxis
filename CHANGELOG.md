@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased — the voice prompts carry no emoji clause; `league`: public names, course tokens, the entry block, stories, narrations, plays, exams, the practice lab and the token book; `scheduler`: the reader of the appointment listing; `admin`: administrative changes awaiting a decision; `seller`: orders and payment receipts
+## Unreleased — the voice prompts carry no emoji clause; `league`: public names, course tokens, the entry block, stories, narrations, plays, exams, the practice lab and the token book; `scheduler`: the reader of the appointment listing; `admin`: administrative changes awaiting a decision; `seller`: orders, payment receipts and the images of a catalogue item
 
 ### Added — `admin`: administrative changes awaiting a decision
 
@@ -113,6 +113,14 @@ by which a privileged change waits for the administrator's decision. No tool rea
   (`receipt_expired`), and the `OrderReceiptStore` port with an in-memory store whose per-order cap
   is one atomic step. The three sentences are `ReceiptPhrases`, which the caller writes; the
   library has no default for them and refuses a table with no text in its default language.
+- **`cogno_praxis.seller.item_images`** and the **`images`** extra (`Pillow`): the images of one
+  catalogue item. `reencode` judges the format by the magic bytes, reads the body as that one alone,
+  judges the pixel budget by the header, and writes the pixels and nothing else (no EXIF, XMP,
+  comment or colour profile) as a JPEG or a PNG; `CatalogImage`, `CatalogImageMeta`
+  and `InMemoryCatalogImageStore` keep one main image per item; `plan_rekey`,
+  `rekey_map_from_dicts`, `safe_moves` and `apply_catalog_rekey` say what a saved catalogue moves
+  or removes. Pillow is imported inside `reencode` only; without it the call raises
+  `ImagingUnavailable`.
 
 ## 0.1.20 — `league`: the `AFIL-` sponsor code
 

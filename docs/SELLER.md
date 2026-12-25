@@ -61,3 +61,38 @@ is built.
 `content` is the base64 of the bytes, so a cipher that takes text encrypts it unchanged. A
 persistent adapter encrypts that column; the in-memory store keeps it in plaintext. The sweep is
 `purge_expired_receipts`; scheduling it is the host's.
+
+## Images of a catalogue item (`seller.item_images`)
+
+`reencode(data)` answers `(mime, bytes)` or raises `ImageRefused` with a `reason`. The order is the
+rule:
+
+| Step | Refusal |
+|---|---|
+| The format is the MAGIC bytes': JPEG, PNG or WebP. Never the file name, never the `Content-Type` | `bad_format` |
+| The size the header DECLARES is at most `MAX_PIXELS` (40 million), checked before a pixel is read | `too_many_pixels` |
+| The body decodes AS THAT FORMAT: no other one is tried | `decode_failed` |
+| The orientation goes into the pixels and the longest side is clamped to `MAX_SIDE_PX` (1600) | |
+| The pixels alone are written: no EXIF, no XMP (GPS included), no comment, no text, no colour profile, whatever the version of Pillow would carry over. A PNG when the image has transparency and a JPEG when it has not, of at most `MAX_IMAGE_BYTES` (2 MB) | `too_big` |
+
+A host stops reading an upload at `MAX_IMAGE_BYTES` and refuses it as `too_big` itself, and raises
+`no_item` when the item does not exist: both are asked before `reencode`.
+
+**Pillow is optional**: `pip install "cogno-praxis[images]"`. It is imported inside `reencode` and
+nowhere else. Without it the call raises `ImagingUnavailable` (an `ImportError`): a fault of the
+deployment, never a refusal of the image and never a reason to keep the bytes as they came.
+
+An item has at most `MAX_IMAGES_PER_ITEM` (4) images and exactly one MAIN: the first one uploaded,
+or the one the team chose; deleting it promotes the oldest left.
+
+**Saving the catalogue again.** An item's id comes from its kind and name
+(`scheduler.catalog.item_id_for`), so a new name is a new id. `apply_catalog_rekey(store, tenant_id,
+rekey_map, saved_ids)` runs the one rule, `plan_rekey`:
+
+- an id the save still has keeps its images;
+- an id a row was renamed FROM (`previous_id`, read by `rekey_map_from_dicts`) moves them to the
+  new one, unless an item that stays already holds it: then they are removed, never merged;
+- an id that is gone loses them. The answer is how many images were removed.
+
+`safe_moves` is the net a persistent adapter runs under its transaction, so a move can never give
+an item two mains.
