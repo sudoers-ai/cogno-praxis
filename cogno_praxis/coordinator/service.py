@@ -1672,7 +1672,8 @@ class CoordinatorService:
     def _is_status_note(self, note: str) -> bool:
         """Is ``note`` a STATUS note on a discipline — postponed (the tenant's own labels,
         :meth:`_is_postponed_note`), made up or cancelled (:data:`_FOOTER_STATUS_NOTE`) — rather
-        than part of its name? For the discipline LIST only (:func:`_known_disciplines`)."""
+        than part of its name? For the discipline LIST (:func:`_known_disciplines`) and for the
+        discipline a swap is told (:meth:`_the_class`)."""
         return (self._is_postponed_note(note)
                 or _FOOTER_STATUS_NOTE.fullmatch(" ".join(_norm(note).split())) is not None)
 
@@ -3635,15 +3636,22 @@ class CoordinatorService:
                    discipline: str) -> ClassEntry:
         """The ONE class of ``matches`` — a professor's rows on ``day`` — that a swap moves, or a refusal
         that lists them: which of two classes was meant is a question, and the first on the sheet is
-        no answer to it. ``turma`` and ``discipline`` are how the answer comes back."""
+        no answer to it. ``turma`` and ``discipline`` are how the answer comes back.
+
+        A discipline is read as a professor's name is: its whole name, spacing, case and accents
+        aside, or that name without the note a secretary put after it («Redes - Aula adiada»,
+        :meth:`_is_status_note`). «Orgânica» is inside «Inorgânica», and a listing may show both; this
+        moves one, so it lists them."""
         classes = [e for e in matches if not e.is_free_slot] or matches
         left = classes
         if turma.strip():
             keys = self.resolve_turmas(turma)
             left = [e for e in left if e.sheet_key in keys]
         if discipline.strip():
-            named = [e for e in left if _spelled(e.subject) == _spelled(discipline)]
-            left = named or [e for e in left if _fuzzy_match_discipline(discipline, e.subject)]
+            asked = _spelled(discipline)
+            left = [e for e in left if _spelled(e.subject) == asked] or [
+                e for e in left if self._is_status_note(_annotation(e.subject))
+                and _spelled(_discipline(e.subject)) == asked]
         if len(left) == 1:
             return left[0]
         which = "; ".join(" — ".join(filter(None, (e.sheet_key, e.subject, self.entry_time(e))))
@@ -3651,7 +3659,8 @@ class CoordinatorService:
         alike = len(left) > 1 and len({(e.sheet_key, _spelled(e.subject)) for e in left}) == 1
         ask = ("Two of one class group and one discipline cannot be told apart from here: move that "
                "class on the schedule itself." if alike else
-               "ASK the user which one to move, then call again with its turma and discipline.")
+               "ASK the user which one to move, then call again with its turma and its discipline, "
+               "written as here.")
         raise CoordinatorError(f"That professor's classes on {day}: {which}. Nothing was swapped. {ask}")
 
     def confirm_swap(self, *, professor: str, original_date: str, new_date: str,

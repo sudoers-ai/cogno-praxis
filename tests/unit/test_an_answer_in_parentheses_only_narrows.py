@@ -282,3 +282,26 @@ def test_the_one_with_no_title_is_not_joined_to_another_address_either(door):
         assert _act(svc, door, f"{her} ({her})") == {"Tema aaa"}
         assert "Tema" not in _refused(svc, door, f"{her} ({titled})")
         assert _act(svc, door, titled) == {"Tema bbb"}
+
+
+# ── the discipline of a swap is its whole name ───────────────────────────────────────────────
+_INSIDE = [("Orgânica", "Inorgânica"), ("Álgebra", "Álgebra Linear"), ("Redes", "Redes Neurais"),
+           ("Química", "Bioquímica"), ("Direito Penal", "Direito Penal Militar"), ("Gestão", "Autogestão"),
+           ("Laboratório", "Laboratório - Redes"), ("Física", "Metafísica"), ("Botânica", "Botânico")]
+
+
+def test_a_swap_moves_the_discipline_named_and_never_one_that_contains_it():
+    r = random.Random(8)
+    for _ in range(60):
+        her = _name(r, _HER)
+        asked, longer = _one(r, _INSIDE)[::_one(r, [1, 1, -1])]
+        other = _one(r, ["Botânica Geral", "Estatística"])
+        tab = [(her, "her@example.com")]
+        day = sorted([longer, other][:1 + int(r.random() * 2)], key=lambda _subject: r.random())
+        said = _refused(_svc([her] * len(day), tab, day), "swap", her, discipline=asked)
+        assert all(subject in said for subject in day) and "written as here" in said
+        # The class of that very name moves, however it is typed, and with a secretary's note on it.
+        written = _one(r, [asked, f"{asked} - Reposição", f"{asked}  - Cancelada"])
+        day = sorted([*day, written], key=lambda _subject: r.random())
+        typed = _one(r, [asked, asked.upper(), f" {asked} ", written])
+        assert _act(_svc([her] * len(day), tab, day), "swap", her, discipline=typed) == {written}

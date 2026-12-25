@@ -317,7 +317,7 @@ def test_which_of_two_classes_moves_is_asked_and_the_answer_moves_it(day, role, 
     assert _refused(lambda svc, name, _sender: _which(svc, name, role), _svc(day), name) == (
         f"That professor's classes on {_DAY}: Turma DE_01 — Disciplina 1; Turma DE_01 — Disciplina "
         f"2. Nothing was swapped. ASK the user which one to move, then call again with its turma and "
-        f"discipline.")
+        f"its discipline, written as here.")
     for subject in ("Disciplina 1", "Disciplina 2"):
         moved, _dst = _which(_svc(day), name, role, turma="DE_01", discipline=subject)
         assert moved.subject == subject
