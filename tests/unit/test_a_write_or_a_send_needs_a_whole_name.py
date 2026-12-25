@@ -1,0 +1,378 @@
+"""A door that WRITES or SENDS acts on ONE person, named in FULL.
+
+The coordination asked to move «Ana»'s class and the first row of the date whose professor cell
+CONTAINED those letters moved: «Mariana Quostral»'s, when hers came first or when she was the only
+one teaching that day. The answer to an invitation was recorded on her class in the same way, and
+the calendar of both went to the first of the two mailboxes. The confirmation question repeated the
+name as typed, so nobody could see it.
+
+A read may show what a part of a name fits, each row with its name. These three doors cannot, so a
+part of a name does nothing there, however few people it fits: the error names them, for the
+question to be asked. The whole name — with or without a title, whatever its spacing — still acts.
+
+The last block is about a discipline: «Cálculo I» is not «Cálculo II» either.
+
+Every name and address here is invented.
+"""
+from __future__ import annotations
+
+import asyncio
+import copy
+from datetime import date
+
+import pytest
+
+from cogno_praxis.coordinator import (
+    CoordinatorConfig,
+    CoordinatorError,
+    CoordinatorService,
+    InMemorySpreadsheetStore,
+    ReadReport,
+    RecordingCalendarSender,
+)
+from cogno_praxis.coordinator.service import _fuzzy_match_discipline
+
+_SID = "W" * 24
+_RULES = (f"SPREADSHEETS:\nTurma DE_01 = {_SID}\n\nTAB_SCHEDULE: \"Secretaria\"\n"
+          'RANGE_SCHEDULE: "A1:F110"\nTAB_PROFESSORS: "Docentes"\nCOLUMN_DATE: "Data"\n'
+          'COLUMN_PROFESSOR: "Professor"\nCOLUMN_SUBJECT: "Disciplina"\nCOLUMN_STATUS: "Status"\n'
+          'FIXED_COLUMNS: "Data, Dia"\nFREE_SLOT_LABELS: "Livre"\n')
+_SUP = {"role": "SUPERVISOR", "identity_label": "Coordenação"}
+_ANA, _MARIANA = "Ana Vendrim", "Mariana Quostral"
+_TAB = [(_ANA, "ana@example.com"), (_MARIANA, "mariana@example.com")]
+_DAY, _FREE = "03/11/2026", "10/11/2026"
+
+
+def _svc(day: "list[str]", *, later: "list[str]" = (), tab=_TAB) -> CoordinatorService:
+    """``day``: who teaches on the 3rd, in sheet order; ``later``: on the 5th."""
+    store = InMemorySpreadsheetStore()
+    store.put(_SID, "Secretaria",
+              [["Data", "Dia", "Professor", "Disciplina", "Sala", "Status"]]
+              + [[_DAY, "Ter", name, f"Disciplina {i}", "Azul", ""] for i, name in enumerate(day)]
+              + [["05/11/2026", "Qui", name, "Redes", "Azul", ""] for name in later]
+              + [[_FREE, "Ter", "", "Livre", "", ""]])
+    store.put(_SID, "Docentes", [["Professor", "E-mail"], *map(list, tab)])
+    return CoordinatorService(store, CoordinatorConfig(_RULES), today=lambda: date(2026, 11, 1))
+
+
+def _swap(svc, name, sender=None):
+    return svc.confirm_swap(professor=name, original_date=_DAY, new_date=_FREE, **_SUP)
+
+
+def _record(svc, name, sender=None):
+    return svc.record_class_response(professor=name, class_date=_DAY, answer="ACCEPTED", **_SUP)
+
+
+def _send(svc, name, sender=None, **kw):
+    return asyncio.run(svc.send_schedule_to_calendar(
+        sender=sender or RecordingCalendarSender(), professor=name, **{**_SUP, **kw}))
+
+
+def _refused(door, svc, name) -> str:
+    """The refusal's text — and NOTHING moved, recorded or sent, compared cell by cell."""
+    before, sender = copy.deepcopy(svc.store._sheets), RecordingCalendarSender()
+    with pytest.raises(CoordinatorError) as refusal:
+        door(svc, name, sender)
+    assert svc.store._sheets == before
+    assert sender.sent == []
+    return str(refusal.value)
+
+
+_DOORS = pytest.mark.parametrize("door, what, nothing", [
+    (_swap, "class", "changed"), (_record, "class", "changed"), (_send, "calendar", "sent")])
+
+
+# ── a part of a name does nothing ────────────────────────────────────────────────────────────
+@_DOORS
+@pytest.mark.parametrize("day, later", [
+    ([_ANA, _MARIANA], []), ([_MARIANA, _ANA], []),      # both orders of the sheet
+    ([_MARIANA], [_ANA]),                                # only the OTHER one teaches that day
+], ids=["ana first", "mariana first", "only mariana that day"])
+@pytest.mark.parametrize("asked", ["Ana", "ana", "Professora Ana"])
+def test_letters_two_names_share_do_nothing_and_name_them_both(
+        door, what, nothing, day, later, asked):
+    assert _refused(door, _svc(day, later=later), asked) == (
+        f"More than one professor matches that name: {_ANA}, {_MARIANA}. Nothing was {nothing}. "
+        f"ASK the user whose {what} it is, then call again with the full name.")
+
+
+@_DOORS
+@pytest.mark.parametrize("day", [["Otelo Vendrim", _ANA], [_ANA, "Otelo Vendrim"], [_ANA]])
+def test_a_family_name_two_people_carry_does_nothing(door, what, nothing, day):
+    svc = _svc(day, tab=[*_TAB, ("Otelo Vendrim", "otelo@example.com")])
+    said = _refused(door, svc, "Vendrim")
+    assert said.startswith(f"More than one professor matches that name: {_ANA}, Otelo Vendrim.")
+
+
+@_DOORS
+@pytest.mark.parametrize("asked", [
+    "Quostral", "Mariana", "Ana", "Mariana Edel Quostral", "Professora Mariana"])
+def test_a_part_of_the_only_name_it_fits_is_asked_about(door, what, nothing, asked):
+    svc = _svc([_MARIANA], tab=_TAB[1:])
+    assert _refused(door, svc, asked) == (
+        f'"{asked}" is not the whole name of a professor here. Did you mean {_MARIANA}? Nothing '
+        f"was {nothing}. ASK the user whose {what} it is, then call again with the full name.")
+
+
+@_DOORS
+def test_one_word_that_others_carry_is_nobodys_whole_name(door, what, nothing):
+    svc = _svc(["Ana", _ANA], tab=[("Ana", "so.ana@example.com"), *_TAB])
+    assert _refused(door, svc, "Ana").startswith(
+        f"More than one professor matches that name: Ana, {_ANA}, {_MARIANA}.")
+
+
+@_DOORS
+def test_one_word_nobody_else_carries_is_a_whole_name(door, what, nothing):
+    svc = _svc([_MARIANA, "Otelo"], tab=[*_TAB, ("Otelo", "otelo@example.com")])
+    before = copy.deepcopy(svc.store._sheets)
+    done = door(svc, "Professor Otelo")
+    assert done[1] == "otelo@example.com" if door is _send else svc.store._sheets != before
+
+
+@pytest.mark.parametrize("door", [_swap, _record, _send])
+@pytest.mark.parametrize("asked", ["Professora", "Prof. Dr.", "Nerino Caldasco"])
+def test_a_title_alone_and_a_stranger_find_nobody(door, asked):
+    said = _refused(door, _svc([f"Professora {_ANA}", _MARIANA]), asked)
+    assert "No class found" in said or "No upcoming classes were found" in said
+
+
+@_DOORS
+def test_a_cell_that_is_only_a_title_is_nobody(door, what, nothing):
+    said = _refused(door, _svc(["Professor", _MARIANA], tab=[("Professor", "um@example.com")]),
+                    "Professor")
+    assert "No class found" in said or "No upcoming classes were found" in said
+
+
+def test_another_middle_name_has_no_classes_to_send():
+    # The timetable's short spelling is read as the declared colleague's, not as this name's.
+    svc = _svc(["Ana Vendrim"], tab=[("Ana Souto Vendrim", "ana@example.com")])
+    assert _refused(_send, svc, "Ana Edel Vendrim").startswith("No upcoming classes were found")
+
+
+# ── the whole name acts, on her and on nobody else ───────────────────────────────────────────
+_WHOLE = pytest.mark.parametrize("asked", [
+    _ANA, f"Professora {_ANA}", "profa. ANA  vendrim", "Ana\u00a0Vendrim"])
+_SHEETS = pytest.mark.parametrize("day", [
+    [_ANA, _MARIANA], [_MARIANA, _ANA], ["Ana Souto Vendrim", _ANA], ["Mariana Vendrim", _ANA],
+    [_MARIANA, f"Prof. {_ANA}"], [_MARIANA, "Ana   Vendrim "]])
+
+
+@_WHOLE
+@_SHEETS
+def test_the_whole_name_moves_and_records_her_class(day, asked):
+    hers = f"Disciplina {len(day) - 1}" if day[0] != _ANA else "Disciplina 0"
+    svc = _svc(day)
+    entry, state, changed = _record(svc, asked)
+    assert (entry.subject, state, changed) == (hers, "ACCEPTED", True)
+    src, dst = _swap(_svc(day), asked)
+    assert (src.subject, dst.date_str) == (hers, _FREE)
+
+
+@_WHOLE
+@_SHEETS
+def test_the_whole_name_mails_her_classes_to_her(day, asked):
+    sender = RecordingCalendarSender()
+    count, to, _dropped = _send(_svc(day, later=[_ANA]), asked, sender)
+    assert (count, to) == (2, "ana@example.com")
+    assert [m["to"] for m in sender.sent] == ["ana@example.com"]
+    preview = _svc(day, later=[_ANA]).preview_schedule_to_calendar(
+        sender=sender, professor=asked, **_SUP)
+    assert (preview.count, preview.recipient) == (2, "ana@example.com")
+
+
+def test_a_declared_full_name_reaches_the_class_the_timetable_writes_short():
+    # The tab declares her; the short spelling fits nobody else, so it is hers.
+    svc = _svc([_MARIANA, "Ana Vendrim"], tab=[("Ana Souto Vendrim", "ana@example.com"), _TAB[1]])
+    assert _record(svc, "Ana Souto Vendrim")[0].subject == "Disciplina 1"
+    assert _send(svc, "Ana Souto Vendrim")[1] == "ana@example.com"
+    assert _swap(svc, "Ana Souto Vendrim")[0].subject == "Disciplina 1"
+
+
+@_DOORS
+def test_the_short_spelling_of_a_declared_name_is_a_part_of_it(door, what, nothing):
+    # Another «Ana Vendrim», whom nobody declared, would be written the same way.
+    svc = _svc([_MARIANA, "Ana Vendrim"], tab=[("Ana Souto Vendrim", "ana@example.com"), _TAB[1]])
+    assert _refused(door, svc, "Ana Vendrim").startswith(
+        '"Ana Vendrim" is not the whole name of a professor here. Did you mean Ana Souto Vendrim?')
+
+
+def test_the_row_under_the_name_asked_comes_before_a_short_spelling_of_it():
+    full = "Ana Souto Vendrim"
+    for cell in (full, "Ana  Souto Vendrim"):
+        svc = _svc(["Ana Vendrim", cell], tab=[(full, "ana@example.com")])
+        assert _swap(svc, f"Professora {full}")[0].subject == "Disciplina 1"
+
+
+def test_the_row_spaced_as_asked_comes_before_one_spaced_otherwise():
+    day = [_MARIANA, "Ana  Vendrim", f"Prof. {_ANA}"]
+    assert _swap(_svc(day), f"Professora {_ANA}")[0].subject == "Disciplina 2"
+    # An answer to one of two classes she has that day is asked about, as before.
+    assert "more than one class for that professor" in _refused(_record, _svc(day), _ANA)
+
+
+# ── an answer with no name ───────────────────────────────────────────────────────────────────
+@pytest.mark.parametrize("role", ["SUPERVISOR", "ADMIN", "OWNER"])
+def test_the_coordination_with_no_professor_records_nothing(role):
+    # The only class of the date is somebody's, and the coordination did not say whose.
+    svc = _svc([_MARIANA])
+    before = copy.deepcopy(svc.store._sheets)
+    with pytest.raises(CoordinatorError) as refusal:
+        svc.record_class_response(class_date=_DAY, answer="ACCEPTED", role=role,
+                                  identity_label="Coordenação")
+    assert str(refusal.value) == (
+        f"Which professor's class? Nothing was recorded: you see every professor's classes, so an "
+        f"answer with no professor cannot tell whose class on {_DAY} it is about. ASK the user "
+        f"whose class it is, then call again with professor set.")
+    assert svc.store._sheets == before
+
+
+def test_a_professor_with_no_name_given_still_answers_for_their_own_class():
+    svc = _svc([_MARIANA, _ANA])
+    entry, _state, changed = svc.record_class_response(
+        class_date=_DAY, answer="ACCEPTED", role="EMPLOYEE", identity_label=_ANA)
+    assert (entry.professor, changed) == (_ANA, True)
+
+
+# ── the mailbox ──────────────────────────────────────────────────────────────────────────────
+@pytest.mark.parametrize("asked", ["Ana", "Quostral", "Mariana Edel Quostral"])
+def test_the_address_door_itself_never_gives_a_part_of_a_name_a_mailbox(asked):
+    with pytest.raises(CoordinatorError, match="Nothing was sent"):
+        _svc([_ANA, _MARIANA]).calendar_recipient(professor=asked, **_SUP)
+
+
+def test_her_missing_address_is_not_filled_by_a_longer_names():
+    svc = _svc([_ANA], tab=[(_ANA, ""), (f"{_ANA} Souto", "souto@example.com")])
+    assert svc.calendar_recipient(professor=_ANA, **_SUP) == ("", "")
+    assert "There is no e-mail address on file" in _refused(_send, svc, _ANA)
+
+
+def test_a_missing_and_an_invalid_address_are_still_said_as_such():
+    none = _svc([_ANA, _MARIANA], tab=[(_ANA, ""), (_MARIANA, "")])
+    for asked in (_ANA, "Ana"):
+        assert _refused(_send, none, asked).startswith(
+            f"There is no e-mail address on file for {asked}, so there is nowhere to send")
+    bad = _svc([_ANA], tab=[(_ANA, "ana@example.com, outra@example.com")])
+    assert "is not ONE valid e-mail address" in _refused(_send, bad, _ANA)
+
+
+def test_one_name_under_two_titles_with_two_mailboxes_is_two_people():
+    twins = [(f"Prof. {_ANA}", "uma@example.com"), (f"Dra. {_ANA}", "outra@example.com")]
+    said = _refused(_send, _svc([f"Prof. {_ANA}"], tab=twins), _ANA)
+    assert f"Dra. {_ANA}" in said and f"Prof. {_ANA}" in said
+    one = [(f"Prof. {_ANA}", "ana@example.com"), (_ANA, "ANA@example.com")]
+    assert _send(_svc([_ANA], tab=one), _ANA)[1].casefold() == "ana@example.com"
+
+
+def test_the_row_spaced_as_asked_gives_its_own_address():
+    tab = [("Ana  Vendrim", "antiga@example.com"), (_ANA, "ana@example.com")]
+    assert _send(_svc([_ANA], tab=tab), _ANA)[1] == "ana@example.com"
+
+
+def _registry(*people) -> "list[dict[str, str]]":
+    return [{"label": label, "email": mail} for label, mail in people]
+
+
+@pytest.mark.parametrize("asked", [_ANA, f"Professora {_ANA}"])
+def test_the_registry_answers_under_her_whole_name_only(asked):
+    svc = _svc([_ANA], tab=[(_ANA, "")])
+    # «Ana» in the registry is somebody called Ana: on a sheet with one Ana, not proof enough.
+    with pytest.raises(CoordinatorError, match="There is no e-mail address on file"):
+        _send(svc, asked, identity_directory=_registry(("Ana", "alguem@example.com")))
+    assert _send(svc, asked, identity_directory=_registry(
+        (_MARIANA, "mariana@example.com"), (_ANA, "ana@example.com")))[1] == "ana@example.com"
+
+
+def test_a_label_others_fit_too_does_not_stand_in_the_way_of_hers():
+    svc = _svc([_ANA, _MARIANA], tab=[(_ANA, ""), (_MARIANA, "")])
+    both = _registry(("Ana", "alguem@example.com"), (_ANA, "ana@example.com"))
+    assert _send(svc, _ANA, identity_directory=both)[1] == "ana@example.com"
+
+
+def test_a_label_with_the_title_the_sheet_writes_is_her_whole_name():
+    svc = _svc([f"Professora {_ANA}"], tab=[(f"Professora {_ANA}", "")])
+    label = _registry((f"Professora {_ANA}", "ana@example.com"))
+    assert _send(svc, _ANA, identity_directory=label)[1] == "ana@example.com"
+
+
+def test_the_registry_does_not_give_her_the_address_of_a_shorter_name():
+    # «Ana  Vendrim» is declared, spaced otherwise: her class is hers, not a short way to write
+    # «Ana Souto Vendrim», and so is her label.
+    full = "Ana Souto Vendrim"
+    svc = _svc([_ANA, full], tab=[(full, ""), ("Ana  Vendrim", "")])
+    with pytest.raises(CoordinatorError, match="There is no e-mail address on file"):
+        _send(svc, full, identity_directory=_registry((_ANA, "ana@example.com")))
+
+
+def test_the_timetables_short_spelling_is_not_her_label_in_the_registry():
+    # The class under «Ana Vendrim» is read as hers; a mailbox under that name may be a colleague's.
+    full = "Ana Souto Vendrim"
+    svc = _svc([_ANA], tab=[(full, "")])
+    short = _registry((_ANA, "outra@example.com"))
+    with pytest.raises(CoordinatorError, match="There is no e-mail address on file"):
+        _send(svc, full, identity_directory=short)
+    assert _send(svc, full, identity_directory=_registry((full, "ana@example.com")))[1] == (
+        "ana@example.com")
+    with pytest.raises(CoordinatorError, match="cannot choose between them"):
+        _send(svc, full, identity_directory=[*short, *_registry((full, "ana@example.com"))])
+
+
+def test_a_part_of_a_name_does_not_reach_the_registrys_address_either():
+    svc = _svc([_ANA], tab=[(_ANA, "")])
+    hers = _registry((_ANA, "ana@example.com"))
+    with pytest.raises(CoordinatorError, match=f"Did you mean {_ANA}"):
+        _send(svc, "Vendrim", identity_directory=hers)
+    with pytest.raises(CoordinatorError, match=f"Did you mean {_ANA}"):
+        svc.calendar_recipient(professor="Vendrim", identity_directory=hers, **_SUP)
+
+
+def test_a_name_whole_on_the_tab_and_shared_on_the_timetable_mails_nobody():
+    # The tab declares only «Ana»; the timetable also has Mariana, whose classes would go along.
+    svc = _svc(["Ana", _MARIANA], tab=[("Ana", "so.ana@example.com")])
+    assert _refused(_send, svc, "Ana").startswith("More than one professor matches that name:")
+
+
+def test_the_coordinators_own_mailbox_does_not_open_for_a_part_of_a_name():
+    svc = _svc([_ANA, _MARIANA])
+    with pytest.raises(CoordinatorError, match="More than one professor matches"):
+        _send(svc, "Ana", identity_label="Ana", identity_email="eu@example.com")
+    assert _send(svc, _ANA, identity_label=_ANA, identity_email="eu@example.com")[1] == (
+        "eu@example.com")
+
+
+# ── a discipline's number is part of its name ────────────────────────────────────────────────
+@pytest.mark.parametrize("asked, reads", [
+    ("Cálculo I", ["Cálculo I", "Cálculo I - Aula adiada", "Cálculo I (2026)"]),
+    ("calculo i", ["Cálculo I", "Cálculo I - Aula adiada", "Cálculo I (2026)"]),
+    ("Cálculo II", ["Cálculo II", "Cálculo II - Parte I", "Cálculo II e III"]),
+    ("Cálculo III", ["Cálculo II e III", "Cálculo III"]),
+    ("Cálculo", ["Cálculo I", "Cálculo I - Aula adiada", "Cálculo I (2026)", "Cálculo II",
+                 "Cálculo II - Parte I", "Cálculo II e III", "Cálculo III"]),
+    ("Redes 1", ["Redes 1"]),
+    ("Redes 10", ["Redes 10"]),
+])
+def test_a_discipline_asked_with_a_number_reads_that_number_only(asked, reads):
+    sheet = ["Cálculo I", "Cálculo I - Aula adiada", "Cálculo I (2026)", "Cálculo II",
+             "Cálculo II - Parte I", "Cálculo II e III", "Cálculo III", "Redes 1", "Redes 10"]
+    assert [s for s in sheet if _fuzzy_match_discipline(asked, s)] == reads
+
+
+@pytest.mark.parametrize("asked, subject, reads", [
+    ("Cálculo II - Turma 1", "Cálculo II - Turma 1", True),
+    ("Cálculo II - Turma 1", "Cálculo II - Turma 10", False),
+    ("Cálculo 1", "Cálculo II - Turma 1", False),       # its number is II, the 1 is the class's
+    ("Redes 2026", "Redes I - Turma 2026", True),       # a year does not number a discipline
+])
+def test_the_number_of_something_else_is_not_the_disciplines(asked, subject, reads):
+    assert _fuzzy_match_discipline(asked, subject) is reads
+
+
+def test_the_listing_reads_one_calculus():
+    store = InMemorySpreadsheetStore()
+    subjects = ["Cálculo II", "Cálculo I", "Cálculo III"]
+    store.put(_SID, "Secretaria", [["Data", "Dia", "Professor", "Disciplina", "Sala", "Status"]]
+              + [[f"0{i + 3}/11/2026", "Ter", _ANA, s, "Azul", ""] for i, s in enumerate(subjects)])
+    svc = CoordinatorService(store, CoordinatorConfig(_RULES), today=lambda: date(2026, 11, 1))
+    report = ReadReport()
+    rows = svc.get_professor_schedule(professor=_ANA, discipline="Cálculo I", report=report, **_SUP)
+    assert [e.subject for e in rows] == ["Cálculo I"]
+    assert not report.unmatched_discipline

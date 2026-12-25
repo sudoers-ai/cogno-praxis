@@ -302,9 +302,10 @@ persona, through its tools, in the turn.
 `send_schedule_to_calendar` take a parameter the model must never see: `identity_directory`,
 `[{"label": <the identity's display name>, "email": <its address>}, …]` — your registry of
 identities. The vertical reads it ONLY for an oversight role and ONLY when the professors tab has
-no address for the professor named; the label that counts designates that professor by a plain
-folded substring (`_professor_hits`), stricter than the reading `professor=<name>` gets when it only
-shows data, and two labels with different addresses are refused. Four things are yours, the same way `identity_email` is:
+no address for the professor named, who has to be named in full (a part of a name is refused, naming
+who it could be). The label whose address is used is a whole name of that professor; a label that is
+only part of it is never enough, and two labels with different addresses are refused. Four things are
+yours, the same way `identity_email` is:
 - **Inject it and prune it** from the schema the model sees — a recipient a model can fill is a
   way to mail a professor's schedule to whoever asks — and overwrite whatever arrived.
 - **Who receives it**: which roles (the coordination, never a contact) and which identities

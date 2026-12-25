@@ -235,12 +235,11 @@ the full one, and accents decide neither. It is the token rule the rest of this 
 names people by: no `difflib`, no edit distance, no threshold of resemblance. It only ADDS
 matches to the substring that was there. A word of the shorter name that the fuller one does not
 carry stops it («Belmira Astrade» is not «Belmira Quostral Vendrim»), and a cell with the first
-name ALONE designates nobody by the new reading — it could be anyone with that first name, and
-`confirm_swap` moves the first class it finds. It reaches every oversight read and the two writes
-`_visible` scopes (`confirm_swap`, `record_class_response`); the non-oversight, privacy-filtered
-branch (`_own_spellings`) and the address a calendar is mailed to (`_professor_hits`) are
+name ALONE designates nobody by the new reading — it could be anyone with that first name. It
+reaches every oversight READ; the non-oversight, privacy-filtered branch (`_own_spellings`) is
 untouched. The estimate and the faculty record read names this way too: see «One reading of a
-teacher's name, three doors» below.
+teacher's name, three doors» below. The writes and the calendar need more than it: «A write or a
+send needs a whole name».
 `tests/unit/test_the_full_name_finds_the_short_grade_class.py`.
 
 ## A swap carries each cell's FORMATTING, not only its text (2026-11-17)
@@ -328,13 +327,47 @@ she is owed. The three doors now ask `_professor_designates`:
   cell carries a title. Where the sheet writes that word in several names, the estimate's refusal
   still lists them. The cost: somebody whose surname is a title («Mestre») is asked for by more than
   the surname.
-- **The calendar's destination did not widen.** `calendar_recipient` finds the address on the
-  professors tab, and then in the registry (`_registry_address`), by the plain folded substring: a
-  name read generously may show a record, not choose a mailbox. So a professor these doors find by a
-  title or a longer name can still have «no e-mail address on file» for a calendar; naming them as
-  the sheet does answers it.
 
 `tests/unit/test_a_teachers_name_is_read_one_way_through_three_doors.py`.
+
+## A write or a send needs a whole name
+
+`confirm_swap`, `record_class_response` and the calendar (`send_schedule_to_calendar`, its preview,
+`calendar_recipient`) took the coordination's `professor` by the listing's reading or by a plain
+substring, and acted on the first row or the first mailbox it fitted. «Ana» moved «Mariana
+Quostral»'s class when her row came first, or when only she taught that day, and mailed the classes
+of both to one of them. The question before the write repeats the name as typed, so nobody could see
+it. They now ask `_by_whole_name`:
+
+- **ONE person, named in full** — titles, spacing, case and accents aside — against the fullest
+  spelling the sheets have of each. «Professora Ana Vendrim» mails Ana Vendrim's calendar, which used
+  to answer «no e-mail address on file». The classes it touches are that person's: those written with
+  the whole name, and those under a short spelling the declared cast joins to it (`_professor_groups`).
+  With several rows on the date, one under the whole name comes first, spaced as asked if there is one.
+- **A part of a name does nothing**, however few people it fits. The error names them and says what
+  was not done («More than one professor matches that name: …», «… is not the whole name of a
+  professor here. Did you mean …?»). So does one word that others carry too, a short spelling of a
+  declared longer name, and one name under two titles with two mailboxes.
+- **The calendar's other refusals keep their words**: no address on file, an address that is not one,
+  no upcoming classes. A part of a name that has no address to go to is still told that.
+- **In the registry of identities** the address used is the one under that professor's whole name. A
+  label that is part of it, a timetable's short spelling included, can only contradict (two addresses
+  are refused), never answer.
+- **An answer needs a name too.** `record_class_response` from the coordination with no `professor`
+  recorded on the only class of the date, whoever taught it; it now asks, as the swap does.
+- A professor acting on their own classes is not touched: that is `_own_spellings`.
+
+What is left, on purpose: an undeclared colleague whose name is a shorter form of a declared one is
+read as that person, on these doors as in the estimate, until the professors tab declares them.
+
+`tests/unit/test_a_write_or_a_send_needs_a_whole_name.py`.
+
+## A discipline's number is part of its name
+
+`discipline="Cálculo I"` read II and III as well: it is inside both, letter by letter. The numbers
+asked — digits or roman numerals, as written — now have to be the subject's (`_numbers`), and the
+first one asked has to number the discipline itself: «Cálculo II - Turma 1» is not «Cálculo 1». A
+query with no number still reads all of them, and «2» is not read as «II».
 
 ## The coordination's e-mail: the tenant's tags, filled from these tools (R-T13, 2026-10-22)
 

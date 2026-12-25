@@ -618,6 +618,33 @@ def _note_unconfirmed(report: "Optional[ReadReport]", label: str,
         report.unconfirmed_similar = True
 
 
+_WORD_OR_NUMBER = re.compile(r"[0-9]+|[^\W\d_]+")
+#: «I» to «XXXIX», on a folded word. A word is never empty, so neither is the match.
+_ROMAN = re.compile(r"x{0,3}(?:ix|iv|v?i{0,3})")
+#: What keeps two numbers together: «Cálculo I e II».
+_JOINS_NUMBERS = frozenset({"e", "and", "a", "to", "ou", "or"})
+
+
+def _numbers(text: str) -> "tuple[frozenset[str], frozenset[str]]":
+    """``(every number written in text, the ones that number the discipline itself)`` — digits or
+    roman numerals, as written («2» is not read as «II»).
+
+    The second are the first run of them, and never a year: in «Cálculo II - Turma 1» the
+    discipline's number is II, and the 1 belongs to something else."""
+    every: set[str] = set()
+    own: set[str] = set()
+    ended = False
+    for word in _WORD_OR_NUMBER.findall(_norm(text)):
+        digits = word.isdigit()
+        if not digits and not _ROMAN.fullmatch(word):
+            ended = ended or (bool(own) and word not in _JOINS_NUMBERS)
+            continue
+        every.add(word)
+        if not ended and not (digits and len(word) >= 4):
+            own.add(word)
+    return frozenset(every), frozenset(own)
+
+
 def _fuzzy_match_discipline(query: str, candidate: str,
                             threshold: float = _DISCIPLINE_FUZZY_THRESHOLD) -> bool:
     """Fuzzy match a discipline query against a class subject (parent parity). Strategy:
@@ -625,10 +652,17 @@ def _fuzzy_match_discipline(query: str, candidate: str,
       2. per-token fuzzy: every query word must SequenceMatcher-match some candidate word above
          ``threshold`` — 'machne learning' → 'Machine Learning' (0.93), 'fundamentos' →
          'Fundamentals' (0.83). 'python' → 'Machine Learning' fails.
-    An empty query never matches (the caller skips filtering instead)."""
+    Before both, the NUMBERS asked have to be the subject's (:func:`_numbers`): «Cálculo I» is
+    inside «Cálculo II» letter by letter, and is another discipline. A query with no number reads
+    every one of them. An empty query never matches (the caller skips filtering instead)."""
     nq, nc = _norm(query), _norm(candidate)
     if not nq:
         return False
+    asked, asked_own = _numbers(query)
+    if asked:
+        every, own = _numbers(candidate)
+        if not (asked <= every and asked_own <= own):
+            return False
     if nq in nc:
         return True
     c_words = nc.split()
@@ -993,9 +1027,9 @@ def _professor_hits(target: str, groups: "Iterable[ProfessorGroup]") -> "list[Pr
     Accent-stripped, case-folded SUBSTRING (``"brisa"`` inside ``"otelo brisa"``), no title
     dropped, no abbreviation read, no typo tolerance. It has ONE reader,
     :meth:`CoordinatorService._registry_address`, which decides the address a calendar is mailed
-    to, and it is deliberately the STRICTER of two: the doors that only show a person's data read
-    the name with :func:`_people_designated`, and what those may read generously is not what a
-    destination may be decided by.
+    to, and there it only says which labels are ABOUT a person: the address used is the one under
+    the whole name (:func:`_by_whole_name`). The doors that only show a person's data read the name
+    with :func:`_people_designated`.
 
     A blank name is inside every key, so the caller passes none: :func:`_directory_rows` drops a
     blank label.
@@ -1033,6 +1067,47 @@ def _people_designated(target: str,
                                         for key in inside[0].keys):
                 return inside
     return hits
+
+
+def _by_whole_name(target: str, groups: "Iterable[ProfessorGroup]"
+                   ) -> "tuple[list[ProfessorGroup], list[ProfessorGroup]]":
+    """``(whose WHOLE name target is, who it could be)`` — what a door that WRITES or SENDS asks.
+
+    Moving a class, recording an answer and mailing a calendar act on one person and cannot show
+    whom before acting, so a part of a name decides nothing there, however few people it fits:
+    «Ana» is part of «Ana Vendrim» and is inside «Mariana Quostral». The first list is who the
+    whole name belongs to — titles, spacing, case and accents aside, against the FULLEST spelling of
+    each person (:attr:`ProfessorGroup.canonical`): «Ana Vendrim», on a timetable that shortens a
+    declared «Ana Souto Vendrim», is a part of hers. It holds more than one group only when the
+    sheets write that one name with and without a title. The second (:func:`_people_designated`) is
+    for the question the door asks when the first is empty (:func:`_ask_whose`).
+
+    A name of ONE word that others carry too is nobody's whole name here: it is as easily a short
+    way to write one of them.
+    """
+    everybody = list(groups)
+    near = _people_designated(target, everybody)
+    name = _untitled(target)
+    if _title_alone(_name_tokens(target)) or (" " not in name and len(near) > 1):
+        return [], near
+    return [g for g in everybody if _untitled(g.canonical) == name], near
+
+
+def _rows_of(people: "Iterable[ProfessorGroup]", entries: "list[ClassEntry]") -> "list[ClassEntry]":
+    """The rows of ``entries`` under any spelling of ``people``."""
+    keys = {key for g in people for key in g.keys}
+    return [e for e in entries if _norm(e.professor) in keys]
+
+
+def _ask_whose(target: str, near: "Sequence[ProfessorGroup]", *, what: str,
+               nothing: str) -> "CoordinatorError":
+    """The refusal of a write or a send whose ``target`` is nobody's whole name: it names who it
+    could be, so the question can be asked, and says that nothing was done."""
+    names = ", ".join(g.canonical for g in near)
+    who = (f"More than one professor matches that name: {names}." if len(near) > 1 else
+           f'"{target}" is not the whole name of a professor here. Did you mean {names}?')
+    return CoordinatorError(f"{who} Nothing was {nothing}. ASK the user whose {what} it is, then "
+                            f"call again with the full name.")
 
 
 def _directory_rows(directory: "Optional[Sequence[Any]]") -> "list[tuple[str, str]]":
@@ -2064,14 +2139,13 @@ class CoordinatorService:
         return dict(sorted(out.items()))
 
     @staticmethod
-    def _declared_people(rows: "Sequence[tuple[str, dict[str, str]]]", *,
-                         one: "Callable[[str], str]" = _spelled
+    def _declared_people(rows: "Sequence[tuple[str, dict[str, str]]]"
                          ) -> list[tuple[str, list[str], tuple[str, ...]]]:
         """**Layer one of two: the CAST** — the people the tenant's professors tab DECLARES,
         as ``(fullest spelling, every spelling of them)``, in the tab's own order. ``rows`` is
         :meth:`_faculty_records`, read by the caller so that one call reads the tab once.
 
-        Two rows that write ONE name (``one``: :func:`_spelled`, so the spacing does not count)
+        Two rows that write ONE name (:func:`_spelled`, so the spacing does not count)
         are one person, as two rows with the same cell always were. Two rows with different names
         are one person when they share an E-MAIL ADDRESS **and** one name is an
         abbreviation of the other (:func:`_is_abbreviation_of`). Both halves are required, and
@@ -2116,7 +2190,7 @@ class CoordinatorService:
         unsettled: list[tuple[str, str]] = []
         for i, a in enumerate(names):
             for b in names[i + 1:]:
-                same = one(a) == one(b)
+                same = _spelled(a) == _spelled(b)
                 if not same and not (mails[a] & mails[b]):
                     continue
                 ta, tb = _name_tokens(a), _name_tokens(b)
@@ -2143,8 +2217,8 @@ class CoordinatorService:
             warn.setdefault(canon[b], set()).add(canon[a])
         return [(c, v, tuple(sorted(warn.get(c, ())))) for c, v in cast]
 
-    def _professor_groups(self, entries: list[ClassEntry], report: Optional[ReadReport], *,
-                          one: "Callable[[str], str]" = _spelled) -> tuple[ProfessorGroup, ...]:
+    def _professor_groups(self, entries: list[ClassEntry],
+                          report: Optional[ReadReport]) -> tuple[ProfessorGroup, ...]:
         """**Layer two: every spelling in the data, anchored to the cast** — one
         :class:`ProfessorGroup` per person, ordered by the folded canonical so every worker
         renders the tenant the same way.
@@ -2191,32 +2265,30 @@ class CoordinatorService:
         no candidate to name, and inventing one out of the schedule alone is the pairwise
         guessing this design refuses. The honest failure is a sum that is SHORT and says so.
 
-        ``one`` says when two cells write the SAME name: :func:`_spelled`, where the spacing does
-        not count — «Belmira  Toledano» and «Belmira Toledano» are one person in one block. Only
-        :meth:`_registry_address` passes the cell as written (:func:`_norm`): what decides where
-        a calendar is mailed does not widen with it.
+        Two cells write the SAME name when they are spelt alike (:func:`_spelled`): the spacing
+        does not count, so «Belmira  Toledano» and «Belmira Toledano» are one person in one block.
         """
         universe = self._professor_universe(entries, report)
-        cast = self._declared_people(self._faculty_records(report), one=one)
+        cast = self._declared_people(self._faculty_records(report))
         declared: dict[str, int] = {}                  # folded declared spelling → cast index
         for i, (_canonical, spellings, _warn) in enumerate(cast):
             for s in spellings:
-                declared.setdefault(one(s), i)
+                declared.setdefault(_spelled(s), i)
         # The two halves of the second jump, each read off DECLARED data: who the tab says
         # teaches what, and what each schedule spelling is written beside. The schedule side is
         # the rows this call was HANDED — a listing resolves the names it is about to show —
         # so a narrower read is narrower evidence, and narrower evidence refuses more often.
-        teaches = self._declared_disciplines(declared, report, one=one)
+        teaches = self._declared_disciplines(declared, report)
         taught: dict[str, set[str]] = {}               # folded schedule spelling → disciplines
         for e in entries:
-            k, d = one(e.professor), _norm(_discipline(e.subject))
+            k, d = _spelled(e.professor), _norm(_discipline(e.subject))
             if k and d:
                 taught.setdefault(k, set()).add(d)
         members: dict[int, list[str]] = {i: [] for i in range(len(cast))}
         # one name → (its universe keys, the people it may be, the declared spelling to SHOW)
         alone: dict[str, tuple[list[str], tuple[str, ...], str]] = {}
         for key, spelling in universe.items():
-            name = one(spelling)
+            name = _spelled(spelling)
             if name in alone:                      # the same name again, spaced otherwise
                 alone[name][0].append(key)
                 continue
@@ -2259,8 +2331,8 @@ class CoordinatorService:
         head = [universe.get(_norm(c), c) for c, _s, _w in cast]
         groups = [
             ProfessorGroup(canonical=head[i], keys=tuple(keys),
-                           variants=tuple({one(k): universe[k] for k in keys
-                                           if one(k) != one(head[i])}.values()),
+                           variants=tuple({_spelled(k): universe[k] for k in keys
+                                           if _spelled(k) != _spelled(head[i])}.values()),
                            maybe_same=cast[i][2])
             for i, keys in members.items()] + [
             ProfessorGroup(canonical=universe[same[0]], keys=tuple(same), variants=(),
@@ -2614,10 +2686,21 @@ class CoordinatorService:
             return [rec for name, rec in records if _name_tokens(name) in mine]
         if not target:
             return [rec for _name, rec in records]
-        people = [ProfessorGroup(canonical=fullest, keys=tuple(_norm(s) for s in spellings),
-                                 variants=())
-                  for fullest, spellings, _warn in self._declared_people(records)]
-        keys = {key for person in _people_designated(target, people) for key in person.keys}
+        return self._records_of(_people_designated(target, self._people_on_the_tab(records)),
+                                records)
+
+    def _people_on_the_tab(
+            self, records: "Sequence[tuple[str, dict[str, str]]]") -> "list[ProfessorGroup]":
+        """:meth:`_declared_people` as groups: each person the professors tab declares, under
+        every spelling its rows use."""
+        return [ProfessorGroup(canonical=fullest, keys=tuple(_norm(s) for s in spellings),
+                               variants=())
+                for fullest, spellings, _warn in self._declared_people(records)]
+
+    @staticmethod
+    def _records_of(people: "Iterable[ProfessorGroup]",
+                    records: "Sequence[tuple[str, dict[str, str]]]") -> "list[dict[str, str]]":
+        keys = {key for person in people for key in person.keys}
         return [rec for name, rec in records if _norm(name) in keys]
 
     def _faculty_records(self, report: Optional[ReadReport]) -> list[tuple[str, dict[str, str]]]:
@@ -2690,10 +2773,10 @@ class CoordinatorService:
                 out.append((name, rec))
         return out
 
-    def _declared_disciplines(self, declared: dict[str, int], report: Optional[ReadReport], *,
-                              one: "Callable[[str], str]") -> dict[str, set[int]]:
+    def _declared_disciplines(self, declared: dict[str, int],
+                              report: Optional[ReadReport]) -> dict[str, set[int]]:
         """``{folded discipline: the cast the tab says teaches it}`` — cast indices, from
-        ``declared`` (``{declared spelling: index}``, folded by ``one``).
+        ``declared`` (``{declared spelling: index}``, spelt by :func:`_spelled`).
 
         The tenant's OWN declaration of who teaches what, read off the column the tab already
         carries and used for nothing else: it is half of :func:`_by_discipline_and_token`, and
@@ -2703,7 +2786,7 @@ class CoordinatorService:
         """
         out: dict[str, set[int]] = {}
         for name, rec in self._faculty_rows(report):
-            at = declared.get(one(name))
+            at = declared.get(_spelled(name))
             if at is None:
                 continue
             key = _norm(_discipline(_declared_column(rec, "disciplin")))
@@ -2775,10 +2858,11 @@ class CoordinatorService:
            only person the host authenticated. It wins there: it is the address the
            institution's own directory holds for them.
         2. the tenant's PROFESSORS TAB, under the role scoping of :meth:`get_professor_info` — a
-           professor sees their own row, an oversight role sees anyone's, found by the plain
-           folded substring and not by the wider reading that door shows a record with: this one
-           decides where a schedule is mailed. This is the first source for an oversight caller
-           sending SOMEONE ELSE'S calendar, and the fallback when the directory has no address on file.
+           professor sees their own row, an oversight role sees anyone's, found by the WHOLE
+           name (:func:`_by_whole_name`) and not by the wider reading that door shows a record
+           with: this one decides where a schedule is mailed. This is the first source for an
+           oversight caller sending SOMEONE ELSE'S calendar, and the fallback when the directory
+           has no address on file.
         3. the host's REGISTRY of identities (``identity_directory``: ``[{"label", "email"}]``,
            injected by the host for the coordination and never fillable by the model) — and
            only for an OVERSIGHT caller whose tab answered nothing (P5). Measured on a
@@ -2791,6 +2875,9 @@ class CoordinatorService:
         recipient resolved by whichever source happened to answer first is how a calendar
         reaches the wrong mailbox. The tab outranks the registry because it is the address the
         tenant recorded FOR this purpose; the registry is the address a person signed in with.
+
+        A name that is only PART of somebody's, or that two people carry, never yields an address:
+        where there is one to send to, this RAISES :class:`CoordinatorError` naming who it could be.
         """
         if not identity_label.strip():
             raise CoordinatorAccessError(_NO_IDENTITY)
@@ -2800,12 +2887,20 @@ class CoordinatorService:
         own = bool(identity_label.strip()) and _norm(target) == _norm(identity_label)
         if own and identity_email.strip():
             return identity_email.strip(), RECIPIENT_FROM_OWN_IDENTITY
-        if role.upper() in _OVERSIGHT_ROLES:
-            records = [rec for name, rec in self._faculty_records(report)
-                       if _norm(target) in _norm(name)]
+        oversight = role.upper() in _OVERSIGHT_ROLES
+        same: "list[ProfessorGroup]" = []
+        near: "list[ProfessorGroup]" = []
+        if oversight:
+            # The row written exactly as asked is read first: two rows may space one name in two
+            # ways and hold two addresses.
+            faculty = sorted(self._faculty_records(report),
+                             key=lambda row: _norm(row[0]) != _norm(target))
+            same, near = _by_whole_name(target, self._people_on_the_tab(faculty))
+            records = self._records_of(same or near, faculty)
         else:
             records = self.get_professor_info(professor=target, role=role,
                                               identity_label=identity_label, report=report)
+        found: list[str] = []
         refused = 0
         for rec in records:
             for header, value in rec.items():
@@ -2813,18 +2908,25 @@ class CoordinatorService:
                     # ONE address, asked of the cell AS WRITTEN (no strip before deciding): a
                     # cell that is not one is REFUSED, counted, never named, never trimmed.
                     if is_one_address(value):
-                        return value, RECIPIENT_FROM_SHEET
-                    refused += 1
+                        found.append(value)
+                    else:
+                        refused += 1
+        if found:
+            # One name on two rows, with and without a title, and two mailboxes: two people.
+            two = len(same) > 1 and len({a.casefold() for a in found}) > 1
+            if oversight and (two or not same):
+                raise _ask_whose(target, same or near, what="calendar", nothing="sent")
+            return found[0], RECIPIENT_FROM_SHEET
         if refused:
             # `reason`, `path` and `source` are LITERALS (the host's spelling, LOGGING.md):
             # only the count is a value, and the cell never is.
             _log.warning("stage=coordinator event=email_refused reason=invalid_recipient "
                          "path=calendar source=professors_tab count=%d", refused)
             return "", RECIPIENT_INVALID
-        if role.upper() in _OVERSIGHT_ROLES:
-            found = self._registry_address(target, identity_directory)
-            if found:
-                return found, RECIPIENT_FROM_REGISTRY
+        if oversight:
+            address = self._registry_address(target, identity_directory)
+            if address:
+                return address, RECIPIENT_FROM_REGISTRY
         return "", ""
 
     def _registry_address(self, target: str,
@@ -2832,15 +2934,17 @@ class CoordinatorService:
         """The address of the ONE registry identity whose label designates ``target`` — ``""``
         when none does; RAISES when two do with different addresses.
 
-        **The match is :func:`_professor_hits`**, a plain folded substring of the cell as written,
-        over the people the tenant's data carries (:meth:`_professor_groups`): the target has to
-        designate exactly ONE person, and a registry label counts only when it designates
-        exactly that person. It is NOT the reading an oversight ``professor=<name>`` gets from
-        the listing, the estimate and the record (:func:`_people_designated`), which drops a title
-        and reads a word more or less: a name those find may have no address here. So «Lia» —
-        inside «Lia Corvelo» and «Otília Fontoura» — designates nobody and is nobody's address; a
-        label written in a form the schedule never carries designates nobody either, and that is
-        the declared limit of the match.
+        **Two whole names decide**, over the people the tenant's data carries
+        (:meth:`_professor_groups`): the target has to be ONE person's (:func:`_by_whole_name`), and
+        so does the label whose address is used. It is NOT the reading an oversight
+        ``professor=<name>`` gets from the listing, the estimate and the record
+        (:func:`_people_designated`): a name those find may have no address here. A label that
+        is part of the name — :func:`_professor_hits`, a plain folded substring of the cell as
+        written — can only CONTRADICT: «Otelo» beside «Otelo Brisa» with another address is
+        refused, and alone it is nobody's address, even where a timetable writes Otelo Brisa so. So
+        «Lia» — inside «Lia Corvelo» and «Otília Fontoura» — is nobody's address; a label written in
+        a form the schedule never carries designates nobody either, and that is the declared limit
+        of the match.
 
         **Two labels for that person with DIFFERENT addresses are refused, never picked**: the
         refusal names the labels (never an address) and says where to fix it. The same address
@@ -2854,14 +2958,18 @@ class CoordinatorService:
         if not rows:
             return ""
         read = ReadReport()
-        groups = self._professor_groups(self.aggregate(report=read), None, one=_norm)
+        groups = self._professor_groups(self.aggregate(report=read), None)
         if read.errors:
             return ""
-        wanted = _professor_hits(target, groups)
-        if len(wanted) != 1:
+        same, near = _by_whole_name(target, groups)
+        wanted = same or _professor_hits(target, groups)
+        if not same and len(wanted) != 1:
             return ""
-        hits = [(label, address) for label, address in rows
-                if _professor_hits(label, groups) == wanted]
+        hits = []
+        for label, address in rows:
+            people = _professor_hits(label, groups)
+            if people and all(g in wanted for g in people):
+                hits.append((label, address))
         by_address: "dict[str, list[str]]" = {}
         for label, address in hits:
             by_address.setdefault(address.casefold(), []).append(label)
@@ -2873,7 +2981,11 @@ class CoordinatorService:
                 f"{wanted[0].canonical} and their e-mail addresses differ ({labels}) — this "
                 f"cannot choose between them. Record the address on the professors tab, which "
                 f"is read first, or correct the registry. Nothing was sent.")
-        return hits[0][1] if hits else ""
+        name = _untitled(target)
+        address = next((a for label, a in hits if not same or _untitled(label) == name), "")
+        if address and not same:
+            raise _ask_whose(target, near or wanted, what="calendar", nothing="sent")
+        return address
 
     def _prepare_calendar(
             self, *, sender: Optional[CalendarSender], professor: str, role: str,
@@ -2900,9 +3012,11 @@ class CoordinatorService:
         lives here; returning it is how the caller uses it without re-testing what this method
         already decided.
         """
-        entries = self.get_professor_schedule(
-            professor=professor, role=role, identity_label=identity_label, month=month,
-            turma=turma, apply_horizon=False, report=report)
+        everything = self.aggregate(report=report)
+        rows, err = self._visible(everything, professor=professor, role=role,
+                                  identity_label=identity_label, report=report)
+        if err:
+            raise CoordinatorAccessError(err)
         # WHO the calendar is about, resolved exactly as ``_visible`` resolves it: an oversight
         # caller means whoever they named (empty = the whole master schedule), everyone else is
         # pinned to themselves. Reading it as "the named one, else me" would quietly turn a
@@ -2913,6 +3027,16 @@ class CoordinatorService:
             raise CoordinatorError(
                 "Name the professor whose calendar to send — a calendar is one person's, so "
                 "the whole master schedule has no single recipient. Nothing was sent.")
+        # …and named in FULL: the classes sent are that one person's. A part of a name still goes
+        # through the checks below, so that a missing address is said as one; it never sends.
+        same: "list[ProfessorGroup]" = []
+        near: "list[ProfessorGroup]" = []
+        if oversight:
+            same, near = _by_whole_name(target, self._professor_groups(everything, None))
+            if same or not near:
+                rows = _rows_of(same, everything)
+        entries = self._filter_schedule(rows, month=month, turma=turma, apply_horizon=False,
+                                        report=report)
         if not entries:
             raise CoordinatorError(
                 f"No upcoming classes were found for {target or 'this professor'}, so there is "
@@ -2936,6 +3060,8 @@ class CoordinatorService:
                 f"There is no e-mail address on file for {target}, so there is nowhere to send "
                 f"the calendar. This is a missing address, not a failure — ask them to have it "
                 f"recorded. Nothing was sent.")
+        if oversight and not same:
+            raise _ask_whose(target, near, what="calendar", nothing="sent")
         if sender is None:
             raise CoordinatorError(
                 "No e-mail is configured for this institution, so the calendar cannot be sent "
@@ -3034,6 +3160,31 @@ class CoordinatorService:
         return len(events), recipient, dropped
 
     # ── the spreadsheet write ────────────────────────────────────────────────────────
+    def _rows_to_write(self, entries: list[ClassEntry], *, professor: str, role: str,
+                       identity_label: str) -> list[ClassEntry]:
+        """The rows a WRITE may choose from: the caller's own, or — for an oversight role — those
+        of the ONE person ``professor`` names in full (:func:`_by_whole_name`).
+
+        :meth:`_visible` scopes a READ, where a part of a name lists every row it fits, each with
+        its name. A write takes the first row of the date, so there it raises naming who the part
+        could be, whatever the order of the sheet and whoever teaches that day. An empty
+        ``professor`` from an oversight role is left to the caller, which knows what to ask."""
+        rows, err = self._visible(entries, professor=professor, role=role,
+                                  identity_label=identity_label)
+        if err:
+            raise CoordinatorAccessError(err)
+        if role.upper() not in _OVERSIGHT_ROLES or not professor.strip():
+            return rows
+        same, near = _by_whole_name(professor, self._professor_groups(entries, None))
+        if near and not same:
+            raise _ask_whose(professor.strip(), near, what="class", nothing="changed")
+        # Where the date has several rows of that person, the one under the name asked comes before
+        # one under a short spelling the sheets join to it, and the one spaced as asked before one
+        # spaced otherwise.
+        name = _untitled(professor)
+        return sorted(_rows_of(same, entries), key=lambda e: (
+            _untitled(e.professor) != name, name not in _norm(e.professor)))
+
     def _why_not_a_destination(self, src: ClassEntry, new_date: str) -> str:
         """WHY this date cannot receive the class — the sentence a bare refusal owes the reader.
 
@@ -3087,10 +3238,8 @@ class CoordinatorService:
             raise CoordinatorError(
                 f"Cannot swap right now: {len(report.errors)} spreadsheet(s) could not be read "
                 f"({unread}) — the schedule is only partly loaded. Try again shortly.")
-        vis, err = self._visible(entries, professor=professor, role=role,
-                                 identity_label=identity_label)
-        if err:
-            raise CoordinatorAccessError(err)
+        vis = self._rows_to_write(entries, professor=professor, role=role,
+                                  identity_label=identity_label)
         # An EMPTY professor is the caller's own class — for a caller pinned to their own name.
         # For the coordination (the same predicate `_visible` reads) it is the whole master
         # schedule, and `src_matches[0]` below would move whichever class comes first on that
@@ -3185,10 +3334,15 @@ class CoordinatorService:
             raise CoordinatorError(
                 f"Cannot record an answer right now: {len(read.errors)} spreadsheet(s) could "
                 f"not be read ({unread}) — the schedule is only partly loaded. Try again shortly.")
-        vis, err = self._visible(entries, professor=professor, role=role,
-                                 identity_label=identity_label)
-        if err:
-            raise CoordinatorAccessError(err)
+        vis = self._rows_to_write(entries, professor=professor, role=role,
+                                  identity_label=identity_label)
+        if role.upper() in _OVERSIGHT_ROLES and not professor.strip():
+            # The coordination sees every class, so the only one on that date is SOMEBODY'S, not
+            # the caller's: the same question ``confirm_swap`` asks.
+            raise CoordinatorError(
+                f"Which professor's class? Nothing was recorded: you see every professor's "
+                f"classes, so an answer with no professor cannot tell whose class on {class_date} "
+                f"it is about. ASK the user whose class it is, then call again with professor set.")
         if turma.strip():
             keys = self.resolve_turmas(turma)
             if not keys:

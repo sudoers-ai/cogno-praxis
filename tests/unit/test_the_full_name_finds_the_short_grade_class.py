@@ -56,9 +56,12 @@ OTHER_BELMIRA = "Belmira Astrade"
 GRADE_ACCENT = "Ismênia Fólbrant"
 
 
-def _svc(rows: "list[list[str]]", *, today: date = date(2026, 11, 10)) -> CoordinatorService:
+def _svc(rows: "list[list[str]]", *, today: date = date(2026, 11, 10),
+         declared: "list[str]" = ()) -> CoordinatorService:
     store = InMemorySpreadsheetStore()
     store.put(SID, "Secretaria", [_HEADER] + rows)
+    if declared:
+        store.put(SID, "Informacoes Adicionais", [["Professor"], *([name] for name in declared)])
     return CoordinatorService(store, CoordinatorConfig(_RULES), today=lambda: today)
 
 
@@ -84,13 +87,26 @@ def test_the_full_registry_name_finds_the_class_the_grade_keeps_short():
 
 
 def test_a_swap_named_by_the_full_registry_name_moves_the_short_class():
-    """availability and the WRITE read by the same predicate — the swap, named by the cadastro,
-    locates the class the grade keeps short and exchanges it into the free slot."""
-    svc = _svc([_row("13", GRADE_SHORT), _free("16")])
+    """The swap, named by the cadastro, locates the class the grade keeps short and exchanges it
+    into the free slot — because the professors tab DECLARES her, and the short spelling fits
+    nobody else there: it is hers."""
+    svc = _svc([_row("13", GRADE_SHORT), _free("16")], declared=[CADASTRO_FULL, OTHER_BELMIRA])
     src, dst = svc.confirm_swap(professor=CADASTRO_FULL, original_date="13/11",
                                 new_date="16/11", **OVERSIGHT)
     assert src.professor == GRADE_SHORT
     assert (src.date_str, dst.date_str) == ("13/11/2026", "16/11/2026")
+
+
+def test_a_swap_named_by_a_full_name_no_tab_declares_is_asked_about():
+    """With no declaration, a longer name only RESEMBLES the grade's: the read shows the class
+    under its own name, and the write asks instead of moving it."""
+    svc = _svc([_row("13", GRADE_SHORT), _free("16")])
+    assert _names(svc, CADASTRO_FULL) == [GRADE_SHORT]
+    with pytest.raises(CoordinatorError, match=f"Did you mean {GRADE_SHORT}. Nothing was changed"):
+        svc.confirm_swap(professor=CADASTRO_FULL, original_date="13/11", new_date="16/11",
+                         **OVERSIGHT)
+    assert svc.confirm_swap(professor=GRADE_SHORT, original_date="13/11", new_date="16/11",
+                            **OVERSIGHT)[0].professor == GRADE_SHORT
 
 
 def test_a_query_that_drops_a_middle_word_resolves():

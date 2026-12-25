@@ -11,7 +11,8 @@ the listing and the record show rows, each with its name. The estimate is ONE fi
 only for a name that identifies one person — with two it refuses and names them, and a name that
 only resembles somebody's (a word more, a word skipped, a word cut) is a question, never a sum.
 
-The address a calendar is mailed to is NOT one of the doors: it keeps the stricter match.
+The address a calendar is mailed to is NOT one of the doors: it needs the whole name
+(`test_a_write_or_a_send_needs_a_whole_name.py`).
 
 Every name and address here is invented.
 """
@@ -161,6 +162,20 @@ def test_a_cell_spaced_otherwise_is_still_her_and_not_the_longer_name(cell, aske
     assert _pay(svc, longer) == (longer, 2)
 
 
+def test_a_part_of_a_name_is_read_in_a_cell_spaced_otherwise():
+    svc = _svc(["Belmira  Souto\u00a0 Toledano", _OTHER], [])
+    assert len(_listing(svc, "Souto Toledano")) == 1
+    assert _pay(svc, "Souto Toledano")[1] == 1
+
+
+def test_a_misspelt_cell_spaced_otherwise_is_still_shown_under_the_declared_name():
+    svc = _svc(["Belmira  Toledanno"], [])
+    svc.store.put(_SID, "Docentes", [["Disciplina", "Professor", "E-mail"],
+                                     ["Redes", "Belmira \u00a0 Toledano", ""]])
+    shown = [g.shown_as for g in svc._professor_groups(svc.aggregate(), None) if g.shown_as]
+    assert [" ".join(name.split()) for name in shown] == [_BELMIRA]
+
+
 def test_one_person_spaced_in_two_ways_is_one_block_of_the_faculty():
     svc = _svc(["Belmira  Toledano", _BELMIRA, "Otelo  Brisalvo", "Otelo Brisalvo"],
                [("Belmira\tToledano", "um@example.com"), (_BELMIRA, "")])
@@ -237,6 +252,26 @@ def test_a_full_name_the_sheet_writes_with_a_title_is_still_full():
     assert _pay(svc, "Belmira Toledano") == ("Prof. Belmira Toledano", 1)
 
 
+def test_one_name_under_two_titles_answers_for_the_title_asked():
+    svc = _svc([f"Prof. {_BELMIRA}", f"Dra. {_BELMIRA}", f"Dra. {_BELMIRA}"], [])
+    assert _pay(svc, f"Dra. {_BELMIRA}") == (f"Dra. {_BELMIRA}", 2)
+    assert _refusal(svc, _BELMIRA).startswith(f'"{_BELMIRA}" matches 2 professors')
+
+
+def test_a_part_of_the_timetables_short_spelling_is_a_part_of_the_declared_name():
+    # «Souto Toledano» stands together on the timetable, and not in the name the tab declares.
+    declared = "Belmira Souto Maior Toledano"
+    svc = _svc(["Belmira Souto Toledano", _OTHER], [(declared, "")])
+    assert _pay(svc, "Souto Toledano") == (declared, 1)
+
+
+def test_the_refusal_names_everybody_the_name_could_be():
+    # The sheet's own spelling, one that contains it, and one it shortens.
+    names = [_BELMIRA, f"{_BELMIRA} Souto", "Belmira Quintar Toledano"]
+    assert _refusal(_svc(names, []), _BELMIRA).startswith(
+        f'"{_BELMIRA}" matches 3 professors — {names[2]}, {names[0]}, {names[1]}.')
+
+
 def test_a_part_of_two_names_is_still_refused():
     # The control: what the substring already refused stays refused, a full spelling included.
     svc = _svc(["Zilda", "Mazilda Quostral"], [("Zilda", ""), ("Mazilda Quostral", "")])
@@ -244,12 +279,13 @@ def test_a_part_of_two_names_is_still_refused():
         _pay(svc, "Zilda")
 
 
-# ── the address a calendar is mailed to does not widen ───────────────────────────────────────
-@pytest.mark.parametrize("asked", [f"Professor {_BELMIRA}", "Belmira Souto Toledano"])
-def test_the_calendars_destination_keeps_the_stricter_match(asked):
+# ── the address a calendar is mailed to needs the whole name ─────────────────────────────────
+def test_the_calendars_destination_does_not_read_a_resemblance():
     svc = _one_belmira()
-    assert svc.calendar_recipient(professor=asked, **_SUPERVISOR) == ("", "")
-    assert svc.calendar_recipient(professor=_BELMIRA, **_SUPERVISOR)[0] == "belmira@example.com"
+    for whole in (_BELMIRA, f"Professor {_BELMIRA}"):
+        assert svc.calendar_recipient(professor=whole, **_SUPERVISOR)[0] == "belmira@example.com"
+    with pytest.raises(CoordinatorError, match=f"Did you mean {_BELMIRA}. Nothing was sent"):
+        svc.calendar_recipient(professor="Belmira Souto Toledano", **_SUPERVISOR)
 
 
 def test_a_label_that_only_resembles_her_name_is_not_her_address():
