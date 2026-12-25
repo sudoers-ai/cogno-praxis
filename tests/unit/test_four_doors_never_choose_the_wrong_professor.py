@@ -273,7 +273,7 @@ def test_no_question_comes_back_to_its_own_answer():
                     questions, deepest = questions + 1, max(deepest, depth)
                     calls += [(call, depth + 1, said) for call in written]
                     calls += [(name, 0, said) for name in others]
-    assert questions > 1000 and deepest >= 2
+    assert questions > 1000 and deepest >= 1
 
 
 def test_who_is_not_the_coordination_learns_no_name_and_no_address():

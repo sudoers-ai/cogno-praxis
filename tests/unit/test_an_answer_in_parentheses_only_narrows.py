@@ -118,3 +118,30 @@ def test_a_yes_about_a_cell_of_two_people_brings_no_class_of_the_other(door):
         # Two classes on the day, and both may be hers: which one is asked, and his is not listed.
         which = _refused(fresh(), door, yes)
         assert all(s in which for s in allowed) and subject[his] not in which and subject[him] not in which
+
+
+# ── «Ana Vendrim (Ana Vendrim)»: her own name is always an answer ────────────────────────────
+_TITLED = ["Me.", "Dra.", "Profa.", "Prof.ª", "Professora", "Esp.", "Prof. Dr."]
+
+
+@pytest.mark.parametrize("door", _DOORS)
+def test_the_no_a_question_proposes_works_where_the_sheets_write_a_title(door):
+    r = random.Random(4)
+    for _ in range(24):
+        her, title = _name(r, _HER), _one(r, _TITLED)
+        full, both = f"{title} {her}", f"{her} / {_name(r, _HIM)}"
+        plain = r.random() < .5                                # some of her classes with no title
+        cells = [full, both, *([her] if plain else [])]
+        whole = {"Tema aaa", *(["Tema ccc"] if plain else [])}
+        asked = _one(r, [her, her.upper(), full])
+        if door in ("pay", "calendar"):
+            tab = [(full, "her@example.com")]
+            said = _refused(_svc(cells, tab), door, asked)
+            yes, no = _calls(said)
+            assert _act(_svc(cells, tab), door, no) == whole, (no, said)
+            assert _act(_svc(cells, tab), door, yes) == whole | {"Tema bbb"}
+        else:
+            # Two addresses under one name: «it is one person» is said with her own name too.
+            tab = [(full, "her@example.com"), (full, "hers@example.com")]
+            said = _refused(_svc(cells[:1], tab), door, asked)
+            assert _act(_svc(cells[:1], tab), door, _calls(said)[0]) == {"Tema aaa"}, said

@@ -1231,6 +1231,14 @@ def _under_the_title(target: str, whole: "Sequence[ProfessorGroup]") -> "list[Pr
     return fits if len(fits) == 1 else []
 
 
+def _written_so(target: str, people: "Iterable[ProfessorGroup]") -> "list[ProfessorGroup]":
+    """Those of ``people`` whose whole name is written exactly as ``target`` — or the only one who bears
+    it, where all that is missing is a title. It is who «Ana (Ana)» is."""
+    bearers = [g for g in people if _untitled(target) in _whole_names(g)]
+    return [g for g in bearers if _spelled(g.canonical) == _spelled(target)] or (
+        bearers if len(bearers) == 1 and _titles_agree(target, bearers[0].canonical) else [])
+
+
 #: What stands between two professors in one cell: «Ana Vendrim / Otelo Brisalvo», «Ana e Otelo».
 _BETWEEN_NAMES = re.compile(r"\s*[/&+,;]\s*|\s+(?:e|and|com|with)\s+")
 
@@ -1323,8 +1331,7 @@ def _ways_out(asked: _Asked, near: "Sequence[ProfessorGroup]") -> str:
     about (:func:`_by_whole_name`): without it the question would come back to its own answer."""
     name, target = _untitled(asked.name), asked.name
     bearers = [_clean(g.canonical) for g in near if name in _whole_names(g)]
-    exact = [c for c in bearers if _spelled(c) == _spelled(target)] or (
-        bearers if len(bearers) == 1 and _titles_agree(target, bearers[0]) else [])
+    exact = [_clean(g.canonical) for g in _written_so(target, near)]
     out = (f' For the one written exactly "{exact[0]}", call with professor="{asked.shown} ({exact[0]})".'
            if exact and len(near) > 1 else "")
     if len(bearers) > 1:
@@ -3195,17 +3202,19 @@ class CoordinatorService:
 
         «Ana Souto Vendrim (Ana Vendrim)» is how a caller answers «the schedule writes "Ana Vendrim",
         is it hers?» (:func:`_ask_if_hers`): the name in full, and in parentheses the spellings as the
-        sheets write them. «Ana Souto Vendrim (Ana Souto Vendrim)» says that no other one is, and an
-        address says which mailbox is hers (:func:`_ask_which_mailbox`). Each has to be a name the
+        sheets write them. «Ana Souto Vendrim (Ana Souto Vendrim)» says that no other one is, also
+        where the sheets write her «Me. Ana Souto Vendrim», and it stands for every whole name of hers.
+        An address says which mailbox is hers (:func:`_ask_which_mailbox`). Each has to be a name the
         sheets carry, or an address the professors tab holds under that very name; anything else in
         parentheses is part of the name asked, which then is nobody's whole name and is asked about."""
         parts = _WITH_ANSWERS.fullmatch(professor)
         if parts is None:
             return _Asked(professor)
         name, inside = parts.groups()
-        faculty = self._faculty_rows(None)
+        faculty, entries = self._faculty_rows(None), self.aggregate()
+        same, near = _by_whole_name(_Asked(name), self._professor_groups(entries, None), faculty)
         known: "dict[str, set[str]]" = {}       # a cell, however an answer writes it → the cell
-        for cell in (*(e.professor for e in self.aggregate()), *(n for n, _ in faculty)):
+        for cell in (*(e.professor for e in entries), *(n for n, _ in faculty)):
             for written in (cell, _clean(cell), _in_answer(cell)):
                 known.setdefault(_spelled(written), set()).add(_spelled(cell))
         hers = {address.casefold(): address for box in _mailboxes(
@@ -3213,13 +3222,16 @@ class CoordinatorService:
         # A cell is read WHOLE first: one that names two people is no answer about each of them.
         answers = [inside.strip()] if _spelled(inside) in known else [
             part.strip() for part in inside.split(";")]
-        if _spelled(professor) in known or not all(
-                a.casefold() in hers or _spelled(a) in known for a in answers):
-            return _Asked(professor)
         spellings = tuple(a for a in answers if a.casefold() not in hers)
+        own = {a for a in spellings if _untitled(a) == _untitled(name) and _titles_agree(a, name)}
+        if _spelled(professor) in known or not all(a in own or _spelled(a) in known for a in spellings):
+            return _Asked(professor)
+        said = {cell for a in spellings if a not in own for cell in known[_spelled(a)]}
+        for a in own:
+            said |= {_spelled(a), *(_spelled(v) for g in same or _written_so(a, near)
+                                    for v in (g.canonical, *g.declared))}
         return _Asked(name, spellings,
-                      tuple(hers[a.casefold()] for a in answers if a.casefold() in hers),
-                      frozenset(cell for a in spellings for cell in known[_spelled(a)]))
+                      tuple(hers[a.casefold()] for a in answers if a.casefold() in hers), frozenset(said))
 
     def _registry_address(self, asked: _Asked, directory: "Optional[Sequence[Any]]") -> str:
         """The address of the ONE registry identity whose label designates the name asked — ``""``
