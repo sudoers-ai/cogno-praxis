@@ -47,6 +47,9 @@ __all__ = [
     "release_waitlist",
     "owner_alert_due",
     "policy_from_mapping",
+    "EntryOpening",
+    "entry_enabled",
+    "entry_opening_from_mapping",
 ]
 
 # The certificate version this entry logic understands, and the title ceiling, both taken from
@@ -357,3 +360,52 @@ def policy_from_mapping(config: Mapping) -> LeaguePolicy:
 
 def _as_mapping(value: object) -> Mapping:
     return value if isinstance(value, Mapping) else {}
+
+
+# --------------------------------------------------------------------- the entry block
+@dataclass(frozen=True)
+class EntryOpening:
+    """The fixed parameters of the first-steps opening code a new member receives. The fields are
+    the ones :func:`cogno_praxis.league.keys.make_opening_code` takes under the same names.
+    ``discipline_id`` is the discipline the opening is minted for; empty means that no entry
+    opening is minted."""
+
+    discipline_id: str
+    level: str = "beginner"
+    hours: int = 0
+    minutes: int = 0
+    hint_pct: int = 0
+
+
+def entry_enabled(config: object) -> bool:
+    """Whether the ``entry.enabled`` switch of the configuration is on. Fails CLOSED: a missing
+    block, a missing key, or any value other than the boolean ``True`` (``"true"`` and ``1``
+    included) is off, so a league that never configured the entry does not register anyone."""
+    return _as_mapping(_as_mapping(config).get("entry")).get("enabled") is True
+
+
+def entry_opening_from_mapping(config: object) -> EntryOpening:
+    """Build an :class:`EntryOpening` from the ``entry`` block of the mapping
+    :func:`policy_from_mapping` reads. The shape is::
+
+        {"entry": {"discipline": "example_course", "level": "beginner",
+                   "hours": 10, "minutes": 5, "hint_pct": 50}}
+
+    A missing block, or a field that is missing or of the wrong type, falls back to its default:
+    no discipline, ``"beginner"`` and zeros. The numbers are NOT clamped here; the code mint
+    checks its own ranges."""
+    entry = _as_mapping(_as_mapping(config).get("entry"))
+
+    def integer(key: str) -> int:
+        value = entry.get(key)
+        return value if isinstance(value, int) and not isinstance(value, bool) else 0
+
+    discipline = entry.get("discipline")
+    level = entry.get("level")
+    return EntryOpening(
+        discipline_id=discipline if isinstance(discipline, str) else "",
+        level=level if isinstance(level, str) and level else "beginner",
+        hours=integer("hours"),
+        minutes=integer("minutes"),
+        hint_pct=integer("hint_pct"),
+    )

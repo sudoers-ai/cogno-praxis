@@ -17,11 +17,14 @@ from cogno_praxis.league.entry import (
     STATE_BLOCKED,
     STATE_PENDING_EMAIL,
     EntryDecision,
+    EntryOpening,
     EntryRecord,
     LeaguePolicy,
     batch_due,
     compose_batch,
     decide_entry,
+    entry_enabled,
+    entry_opening_from_mapping,
     owner_alert_due,
     policy_from_mapping,
     release_waitlist,
@@ -368,3 +371,45 @@ def test_a_non_mapping_config_falls_back_to_the_defaults(config):
     assert (p.per_day, p.spacing_s, p.paused) == (20, 120, False)
     assert p.no_room_bands == frozenset({1}) and p.no_name_bands == frozenset({1})
     assert p.confirm_email is False
+
+
+# --------------------------------------------------------------------- the entry block
+@pytest.mark.parametrize("config,expected", [
+    ({"entry": {"enabled": True}}, True),
+    ({"entry": {"enabled": False}}, False),
+    ({"entry": {"enabled": 1}}, False),
+    ({"entry": {"enabled": "true"}}, False),
+    ({"entry": {"enabled": None}}, False),
+    ({"entry": {"Enabled": True}}, False),
+    ({"entry": {}}, False),
+    ({"entry": True}, False),
+    ({"enabled": True}, False),
+    ({}, False),
+    (None, False),
+    ("entry", False),
+    ([("entry", {"enabled": True})], False),
+])
+def test_the_entry_switch_fails_closed(config, expected):
+    assert entry_enabled(config) is expected
+
+
+def test_the_entry_opening_reads_every_field():
+    config = {"entry": {"discipline": "example_course", "level": "advanced",
+                        "hours": 10, "minutes": 5, "hint_pct": 50}}
+    assert entry_opening_from_mapping(config) == EntryOpening(
+        discipline_id="example_course", level="advanced", hours=10, minutes=5, hint_pct=50)
+
+
+@pytest.mark.parametrize("config", [
+    None, "entry", 42, {}, {"entry": None}, {"entry": []}, {"entry": {}},
+    {"entry": {"discipline": 7, "level": "", "hours": "10", "minutes": True, "hint_pct": 1.5}},
+    {"entry": {"discipline": None, "level": 3, "hours": None}},
+])
+def test_an_unreadable_entry_field_falls_back_to_its_default(config):
+    assert entry_opening_from_mapping(config) == EntryOpening(
+        discipline_id="", level="beginner", hours=0, minutes=0, hint_pct=0)
+
+
+def test_the_entry_opening_numbers_are_not_clamped():
+    opening = entry_opening_from_mapping({"entry": {"hours": -1, "hint_pct": 900}})
+    assert (opening.hours, opening.hint_pct) == (-1, 900)
