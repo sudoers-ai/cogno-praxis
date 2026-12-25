@@ -176,8 +176,10 @@ async def issue_title(tokens: TokenStore, *, scope: str, group: str, contact: st
 def _days_have_passed(since: "Optional[str]", days: int, now: datetime) -> bool:
     """Whether ``days`` went by since a stored time. When only one of the two has a zone, neither is read
     with it. A time that cannot be read is never far enough."""
+    text = str(since)
     try:
-        start = datetime.fromisoformat(str(since))
+        # Python 3.10 does not read the «Z» of UTC, and a request with one would never expire.
+        start = datetime.fromisoformat(f"{text[:-1]}+00:00" if text.endswith("Z") else text)
     except ValueError:
         return False
     if (start.tzinfo is None) != (now.tzinfo is None):

@@ -241,6 +241,12 @@ def test_a_time_that_cannot_be_read_ends_nothing(stored):
     assert may_ask_again(_request("recusado", decided_at=stored), NOW, 6) is False
 
 
+def test_a_time_written_with_the_letter_of_utc_is_read_on_every_python():
+    assert request_expired(_request(opened_at="2031-03-03T18:00:00Z"), NOW, 6) is True
+    assert request_expired(_request(opened_at="2031-03-03T18:00:01Z"), NOW, 6) is False
+    assert may_ask_again(_request("recusado", decided_at="2031-03-03T18:00:00.000Z"), NOW, 6) is True
+
+
 def test_a_time_without_a_zone_is_read_on_the_clock_of_the_other():
     assert request_expired(_request(opened_at="2031-03-03T15:00:00"), NOW, 6) is True
     assert request_expired(_request(opened_at="2031-03-03T15:00:01"), NOW, 6) is False
