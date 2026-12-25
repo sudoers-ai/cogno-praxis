@@ -48,7 +48,7 @@ from cogno_praxis.coordinator.rsvp import (
 )
 from cogno_praxis.coordinator.store import SpreadsheetStore
 from cogno_praxis.email_address import INVALID_RECIPIENT, is_one_address
-from cogno_praxis.honorifics import is_query_name_title
+from cogno_praxis.honorifics import is_query_name_title, title_kind
 from cogno_praxis.logsafe import id_sha
 from cogno_praxis.coordinator.types import (
     ClassEntry,
@@ -447,6 +447,21 @@ def _spelled(name: str) -> str:
 def _untitled(name: str) -> str:
     """:func:`_spelled`, without its leading title (:func:`_drop_leading_title`)."""
     return " ".join(_drop_leading_title(_name_tokens(name)))
+
+
+def _titles(name: str, *, gender: bool = False) -> "frozenset[str]":
+    """What the leading title of ``name`` says (:func:`~cogno_praxis.honorifics.title_kind`): empty
+    with no title, two members for «Prof. Dr.». With ``gender``, «Prof.» and «Profa.» differ."""
+    tokens = _name_tokens(name)
+    kinds = [title_kind(t) for t in tokens[:len(tokens) - len(_drop_leading_title(tokens))]]
+    return frozenset(kind + mark if gender else kind for kind, mark in kinds)
+
+
+def _titles_agree(a: str, b: str, *, gender: bool = False) -> bool:
+    """Does neither name carry a title the other one contradicts? A title that is only MISSING says
+    nothing: «Ana Vendrim» may be «Prof. Ana Vendrim», «Dra. Ana Vendrim» may not."""
+    ta, tb = _titles(a, gender=gender), _titles(b, gender=gender)
+    return ta <= tb or tb <= ta
 
 
 def _title_alone(tokens: "tuple[str, ...]") -> bool:
@@ -1076,11 +1091,15 @@ def _by_whole_name(target: str, groups: "Iterable[ProfessorGroup]"
     Moving a class, recording an answer and mailing a calendar act on one person and cannot show
     whom before acting, so a part of a name decides nothing there, however few people it fits:
     «Ana» is part of «Ana Vendrim» and is inside «Mariana Quostral». The first list is who the
-    whole name belongs to — titles, spacing, case and accents aside, against the FULLEST spelling of
+    whole name belongs to — spacing, case and accents aside, against the FULLEST spelling of
     each person (:attr:`ProfessorGroup.canonical`): «Ana Vendrim», on a timetable that shortens a
     declared «Ana Souto Vendrim», is a part of hers. It holds more than one group only when the
-    sheets write that one name with and without a title. The second (:func:`_people_designated`) is
-    for the question the door asks when the first is empty (:func:`_ask_whose`).
+    sheets write that one name with and without a title. The second is for the question the door
+    asks when the first is empty (:func:`_ask_whose`).
+
+    **A title that differs is a difference** (:func:`_titles_agree`): «Dra. Ana Vendrim» is not
+    «Prof. Ana Vendrim», so with only the second on file nobody is chosen. Where the sheets hold
+    both, the one under the title asked is chosen, and the name with no title is asked about.
 
     A name of ONE word that others carry too is nobody's whole name here: it is as easily a short
     way to write one of them.
@@ -1090,7 +1109,23 @@ def _by_whole_name(target: str, groups: "Iterable[ProfessorGroup]"
     name = _untitled(target)
     if _title_alone(_name_tokens(target)) or (" " not in name and len(near) > 1):
         return [], near
-    return [g for g in everybody if _untitled(g.canonical) == name], near
+    whole = [g for g in everybody if _untitled(g.canonical) == name]
+    if all(_titles_agree(a.canonical, b.canonical, gender=True) for a in whole for b in whole):
+        chosen = whole if all(_titles_agree(target, g.canonical) for g in whole) else []
+    else:
+        chosen = _under_the_title(target, whole)
+    return chosen, near if chosen or not whole else whole
+
+
+def _under_the_title(target: str, whole: "Sequence[ProfessorGroup]") -> "list[ProfessorGroup]":
+    """The ONE person of ``whole`` — namesakes the sheets keep apart — whose title ``target`` carries:
+    the spelling as it is written, or the only one that says the same title. ``[]`` otherwise, and
+    always for a name asked with no title: it is every one of them."""
+    if not _titles(target):
+        return []
+    fits = ([g for g in whole if _spelled(g.canonical) == _spelled(target)]
+            or [g for g in whole if _titles(g.canonical) == _titles(target)])
+    return fits if len(fits) == 1 else []
 
 
 def _rows_of(people: "Iterable[ProfessorGroup]", entries: "list[ClassEntry]") -> "list[ClassEntry]":

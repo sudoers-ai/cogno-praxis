@@ -263,6 +263,48 @@ def test_one_name_under_two_titles_with_two_mailboxes_is_two_people():
     assert _send(_svc([_ANA], tab=one), _ANA)[1].casefold() == "ana@example.com"
 
 
+# ── a title that differs is a difference ─────────────────────────────────────────────────────
+@_DOORS
+@pytest.mark.parametrize("cell, asked", [
+    (f"Prof. {_ANA}", f"Dra. {_ANA}"), (f"Dr. {_ANA}", f"Professora {_ANA}"),
+    (f"Mestre {_ANA}", f"Dr. {_ANA}")])
+def test_the_same_name_under_another_title_is_asked_about(door, what, nothing, cell, asked):
+    svc = _svc([cell], tab=[(cell, "ana@example.com")])
+    assert _refused(door, svc, asked) == (
+        f'"{asked}" is not the whole name of a professor here. Did you mean {cell}? Nothing was '
+        f"{nothing}. ASK the user whose {what} it is, then call again with the full name.")
+    done = door(svc, cell)                                   # the way out: the name it proposes
+    assert done[1] == "ana@example.com" if door is _send else done
+
+
+@pytest.mark.parametrize("asked, subject", [
+    (f"Dra. {_ANA}", "Disciplina 1"), (f"doutora {_ANA}", "Disciplina 1"),
+    (f"Prof. {_ANA}", "Disciplina 0"), (f"Professora {_ANA}", "Disciplina 0")])
+def test_two_people_under_two_titles_are_told_apart_by_the_title_asked(asked, subject):
+    day = [f"Prof. {_ANA}", f"Dra. {_ANA}"]
+    assert _record(_svc(day, tab=[]), asked)[0].subject == subject
+    assert _swap(_svc(day, tab=[]), asked)[0].subject == subject
+
+
+@pytest.mark.parametrize("door", [_swap, _record, _send])
+@pytest.mark.parametrize("day", [
+    [f"Prof. {_ANA}", f"Dra. {_ANA}"], [f"Prof. {_ANA}", f"Profa. {_ANA}"]])
+def test_the_name_with_no_title_is_both_of_them(door, day):
+    svc = _svc(day, tab=[(name, f"{i}@example.com") for i, name in enumerate(day)])
+    said = _refused(door, svc, _ANA)
+    assert said.startswith("More than one professor matches that name: ")
+    assert all(name in said for name in day)
+
+
+def test_the_gender_of_a_title_decides_only_between_two_written_names():
+    # A request translated into English arrives «Professor …» for a «professora».
+    for cell in (f"Profa. {_ANA}", f"Prof. {_ANA}"):
+        assert _record(_svc([cell], tab=[]), f"Professor {_ANA}")[0].professor == cell
+    both = [f"Prof. {_ANA}", f"Profa. {_ANA}"]
+    assert _record(_svc(both, tab=[]), f"Profa. {_ANA}")[0].professor == f"Profa. {_ANA}"
+    assert "More than one professor" in _refused(_record, _svc(both, tab=[]), f"Professora {_ANA}")
+
+
 def test_the_row_spaced_as_asked_gives_its_own_address():
     tab = [("Ana  Vendrim", "antiga@example.com"), (_ANA, "ana@example.com")]
     assert _send(_svc([_ANA], tab=tab), _ANA)[1] == "ana@example.com"

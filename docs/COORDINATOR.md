@@ -339,7 +339,11 @@ Quostral»'s class when her row came first, or when only she taught that day, an
 of both to one of them. The question before the write repeats the name as typed, so nobody could see
 it. They now ask `_by_whole_name`:
 
-- **ONE person, named in full** — titles, spacing, case and accents aside — against the fullest
+- **A title that differs is a difference** (`_titles_agree`). «Dra. Ana Vendrim» is not «Prof. Ana
+  Vendrim»: with only the second on file the door asks, and with both the title asked decides and
+  the bare name asks. A title only one side carries says nothing, and neither does its gender in the
+  name asked: a request translated into English arrives «Professor …» for a «professora».
+- **ONE person, named in full** — spacing, case and accents aside — against the fullest
   spelling the sheets have of each. «Professora Ana Vendrim» mails Ana Vendrim's calendar, which used
   to answer «no e-mail address on file». The classes it touches are that person's: those written with
   the whole name, and those under a short spelling the declared cast joins to it (`_professor_groups`).

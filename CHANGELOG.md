@@ -274,6 +274,8 @@ closed word. `docs/LEAGUE.md` describes them, and its examples and the README's 
   - `calendar_recipient` and `professor_email` raise the same error where they returned an address
     for a part of a name;
   - a registry label that is only part of the professor's name no longer answers with its address;
+  - a title that differs is a difference: «Dra. Ana Vendrim» does not act for «Prof. Ana Vendrim», and
+    where the sheets hold both, the title asked decides and the bare name asks;
   - `record_class_response` from the coordination with no `professor` asks whose class it is.
   `tests/unit/test_a_write_or_a_send_needs_a_whole_name.py`.
 - **`coordinator/service.py`**: a `discipline` asked with a number reads that number only: «Cálculo I»

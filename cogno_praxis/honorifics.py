@@ -38,6 +38,17 @@ ROUTING_ADDRESS: frozenset[str] = frozenset({
 HONORIFICS: frozenset[str] = QUERY_NAME_TITLES | HOST_NAME_TITLES | ROUTING_ADDRESS
 
 
+#: What a title SAYS, and the mark of its gender. «Prof.» and «Professora» say one thing; «Prof.» and
+#: «Dra.» two, and two names that differ by that may be two people.
+_KINDS: "dict[str, tuple[str, str]]" = {
+    "prof": ("professor", "m"), "professor": ("professor", "m"),
+    "profa": ("professor", "f"), "professora": ("professor", "f"),
+    "dr": ("doctor", "m"), "doutor": ("doctor", "m"),
+    "dra": ("doctor", "f"), "doutora": ("doctor", "f"),
+    "mestre": ("master", "m"), "sr": ("courtesy", "m"), "sra": ("courtesy", "f"),
+}
+
+
 def _bare(token: str) -> str:
     return str(token or "").strip().strip(".")
 
@@ -45,6 +56,14 @@ def _bare(token: str) -> str:
 def is_query_name_title(token: str) -> bool:
     """Is ``token`` (already folded) a title the schedule QUERY drops from a name's front?"""
     return _bare(token) in QUERY_NAME_TITLES
+
+
+def title_kind(token: str) -> "tuple[str, str]":
+    """``(what the title says, "m" / "f")`` for a ``token`` :func:`is_query_name_title` takes, and
+    ``("", "")`` for any other word. The gender separates two names WRITTEN down («Prof. X» beside
+    «Profa. X»); between a name asked and one written it says nothing, because a request translated
+    into English arrives masculine («Professor X» for «a professora X»)."""
+    return _KINDS.get(_bare(token), ("", ""))
 
 
 def is_host_name_title(token: str) -> bool:
