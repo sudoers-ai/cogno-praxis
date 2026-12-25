@@ -9,6 +9,7 @@ Every id and sentence here is invented.
 
 from __future__ import annotations
 
+import dataclasses
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
@@ -50,7 +51,12 @@ def test_a_receipt_is_a_jpeg_a_png_a_webp_or_a_pdf(mime):
                                   "text/html; image/png", "application/octet-stream", "", "x", None])
 def test_anything_else_is_not_a_receipt(mime):
     assert not rc.receipt_is_supported(mime)
-    assert rc.classify_receipt(mime=mime, size=1).reason == rc.REFUSE_UNSUPPORTED
+    assert rc.classify_receipt(mime=mime, size=1) == rc.ReceiptVerdict(False, "unsupported")
+
+
+def test_the_limits_are_five_megabytes_three_files_three_days_and_ninety():
+    assert (rc.MAX_RECEIPT_BYTES, rc.MAX_RECEIPTS_PER_ORDER, rc.RECEIPT_WINDOW_DAYS,
+            rc.RECEIPT_RETENTION_DAYS) == (5_242_880, 3, 3, 90)
 
 
 def test_the_ceiling_is_allowed_and_one_byte_over_is_not():
@@ -118,6 +124,10 @@ def test_a_closed_order_with_no_moment_is_kept_and_a_naive_one_reads_as_utc():
     old = _Row(status="paid", updated_at=(NOW - timedelta(days=10)).replace(tzinfo=None))
     assert rc.receipt_expired(old, NOW, retention_days=9) is True
     assert rc.receipt_expired(old, NOW, retention_days=11) is False
+    just = _order(status="paid", days_ago=0.01)                 # no retention, nor a negative one
+    assert rc.receipt_expired(just, NOW, retention_days=0) is True
+    assert rc.receipt_expired(just, NOW, retention_days=-3) is True
+    assert rc.receipt_expired(_order(status="paid", days_ago=-1), NOW, retention_days=-3) is False
 
 
 # ── the bytes ─────────────────────────────────────────────────────────────────────────────
@@ -172,6 +182,12 @@ def test_a_bad_table_is_refused_when_it_is_built(change):
     assert rc.ReceiptPhrases(**good) == PHRASES
     with pytest.raises(ValueError, match="ReceiptPhrases"):
         rc.ReceiptPhrases(**{**good, **change})
+
+
+def test_a_verdict_and_a_table_are_never_edited_in_place():
+    for record, field in ((rc.ReceiptVerdict(True), "store"), (PHRASES, "default_language")):
+        with pytest.raises(dataclasses.FrozenInstanceError):
+            setattr(record, field, "x")
 
 
 def test_there_is_no_default_sentence():

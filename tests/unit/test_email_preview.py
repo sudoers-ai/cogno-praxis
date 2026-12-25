@@ -112,6 +112,8 @@ def test_every_word_shown_can_be_the_callers():
     assert free_tag_preview("desk", mine) == "@free_tag@desk"
     with pytest.raises(ValueError, match="PreviewTexts.free_tag"):
         PreviewTexts(free_tag="({tag})")
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        mine.free_tag = "x"          # type: ignore[misc]
 
 
 def test_a_marker_the_example_cannot_fill_is_shown_by_its_name():

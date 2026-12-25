@@ -56,7 +56,12 @@ def test_each_refusal_is_named_beside_the_template_it_is_about(bad, sentence):
     assert sentence in _why(bad)
     stored, refused = normalise_templates([GOOD, bad], persona=P)
     assert stored == "" and [r["index"] for r in refused] == [1]
+    assert refused[0]["name"] == (str(bad.get("name") or "") if isinstance(bad, dict) else "")
     assert _why(GOOD) == []                                                  # the control
+
+
+def test_a_field_that_is_not_text_is_said_once_and_not_as_an_empty_one():
+    assert _why(_with(body=7)) == [T.not_text] == _why(_with(subject=7))
 
 
 def test_a_marker_that_does_not_exist_is_the_validators_refusal():
@@ -74,6 +79,12 @@ def test_what_is_stored_is_the_template_and_nothing_else():
          "profiles": ["ADMIN", "EMPLOYEE"], "active": True}]
     stored, _ = normalise_templates([_with(name="Ação")], persona=P)
     assert "Ação" in stored                                      # readable text, not escapes
+
+
+def test_the_ceilings():
+    assert (et.MAX_TEMPLATES, et.MAX_NAME_CHARS, et.MAX_SUBJECT_CHARS, et.MAX_REMOVED_TAGS) == (
+        20, 80, 500, 500)
+    assert _why(_with(name="n" * 80)) == []
 
 
 def test_a_list_that_is_not_one_and_a_list_too_long():
@@ -136,6 +147,7 @@ def test_a_ceiling_refusal_quotes_neither_a_bad_id_nor_a_name_out_of_its_ceiling
     (entry,) = oversized_templates([big], "")
     assert (entry["id"], entry["name"]) == ("", "")
     assert oversized_templates([big], "", keep_ids=["two words"])[0]["id"] == "two words"
+    assert oversized_templates([{**big, "name": "n" * 80}], "")[0]["name"] == "n" * 80
     assert oversized_templates([_with(id="", subject="s" * 501)], "")[0]["id"] == ""
 
 
@@ -143,6 +155,7 @@ def test_what_is_not_a_list_of_templates_is_left_to_the_save_door():
     big = _with(subject="s" * 501)
     assert oversized_templates("x", "") == []
     assert oversized_templates([big] * (et.MAX_TEMPLATES + 1), "") == []
+    assert len(oversized_templates([big] * et.MAX_TEMPLATES, "")) == et.MAX_TEMPLATES
     assert oversized_templates(["x", None, _with(subject=None, body=None)], "not json") == []
 
 
@@ -201,6 +214,10 @@ def test_a_requester_fires_the_active_templates_of_their_own_profile(role, fired
 def test_a_template_goes_back_to_the_map_it_came_from():
     (kept,) = parse_templates(json.dumps([GOOD]), persona=P)
     assert kept.as_dict() == GOOD
+    assert et.EmailTemplate("a", "b", "c", "d", ()).active is True
+    for record, field in ((kept, "body"), (T, "no_id")):
+        with pytest.raises(dataclasses.FrozenInstanceError):
+            setattr(record, field, "x")
 
 
 # ── the tenant's tags ─────────────────────────────────────────────────────────────────────
@@ -266,6 +283,7 @@ def test_a_source_is_one_of_two_words_and_a_free_tags_only(name, source, sentenc
 def test_the_sources_the_save_keeps():
     for source in et.TAG_SOURCES:
         assert et.normalise_custom_tag_sources({"desk": source}, TAGS) == ({"desk": source}, ())
+        assert et.custom_tag_source_problems("desk", source, TAGS) == ()
     assert et.normalise_custom_tag_sources(None, TAGS) == ({}, ())
     assert et.normalise_custom_tag_sources(["desk"], TAGS) == ({}, (T.sources_not_an_object,))
     assert et.custom_tag_source_problems("desk", "conversa", "x") == (      # type: ignore[arg-type]
@@ -384,6 +402,14 @@ def test_every_sentence_can_be_the_callers_and_none_of_the_defaults_is_left():
 def test_a_sentence_with_a_slot_it_does_not_have_is_refused_when_it_is_built(change):
     with pytest.raises(ValueError, match=f"TemplateTexts.{next(iter(change))}"):
         TemplateTexts(**change)
+
+
+def test_a_bad_slot_is_answered_with_the_slots_there_are():
+    with pytest.raises(ValueError, match="has no slot max; it has: count, limit$"):
+        TemplateTexts(name_too_long="{count} {limit} {max}")
+    with pytest.raises(ValueError, match="has no slot name; it has: none$"):
+        TemplateTexts(no_name="no {name}")
+    assert et._fill_text("{a} {b} {a, b}", a="{b}") == "{b} {b} {a, b}"     # one pass
 
 
 def test_a_value_is_never_read_as_a_sentence():

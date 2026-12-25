@@ -10,6 +10,7 @@ Every id, name and value here is invented.
 
 from __future__ import annotations
 
+import dataclasses
 import itertools
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
@@ -203,6 +204,27 @@ async def test_an_unknown_order_status_or_kind_is_named():
     assert await store.events("tenant-a", "o-1") == []
 
 
+def test_a_record_is_never_edited_in_place():
+    row = PaidByCustomer("contact-1", "R$", 1, Decimal("1"))
+    event = OrderEvent("tenant-a", "o-1", "contact-1", T0, "created", "paid", "staff")
+    for record, field in ((_order(), "total"), (event, "to_status"), (row, "total")):
+        with pytest.raises(dataclasses.FrozenInstanceError):
+            setattr(record, field, None)
+
+
+async def test_the_moments_given_are_kept_and_the_missing_ones_stamped():
+    store = InMemoryOrderStore()
+    before = datetime.now(timezone.utc)
+    await store.create(_order(order_id="o-1", ref="R1", created_at=T0))
+    await store.create(_order(order_id="o-2", ref="R2", created_at=T0,
+                              updated_at=T0 + timedelta(hours=1)))
+    await store.create(_order(order_id="o-3", ref="R3"))
+    given, both, neither = [await store.get("tenant-a", f"o-{i}") for i in (1, 2, 3)]
+    assert (given.created_at, given.updated_at) == (T0, T0)
+    assert (both.created_at, both.updated_at) == (T0, T0 + timedelta(hours=1))
+    assert before <= neither.created_at == neither.updated_at <= datetime.now(timezone.utc)
+
+
 # ── reads ─────────────────────────────────────────────────────────────────────────────────
 async def test_a_listing_is_the_tenants_newest_first_and_filtered():
     store = InMemoryOrderStore()
@@ -221,6 +243,14 @@ async def test_a_listing_is_the_tenants_newest_first_and_filtered():
     assert await ids(identity_id="contact-1", status="paid") == ["o-2"]
     assert await ids(limit=2) == ["o-2", "o-1"]
     assert await ids(limit=0) == [] and await ids(limit=-3) == []
+
+
+async def test_a_listing_nobody_bounded_is_a_hundred():
+    store = InMemoryOrderStore()
+    for i in range(101):
+        await store.create(_order(order_id=f"o-{i}", ref=f"R{i}"))
+    assert len(await store.list("tenant-a")) == 100
+    assert len(await store.list("tenant-a", limit=101)) == 101
 
 
 async def test_what_each_contact_paid_is_one_row_per_currency_and_a_half_open_window():

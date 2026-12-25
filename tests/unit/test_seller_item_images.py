@@ -9,6 +9,7 @@ rename. The item names are invented; every image is generated here.
 from __future__ import annotations
 
 import binascii
+import dataclasses
 import io
 import itertools
 import os
@@ -59,7 +60,7 @@ def _refusal(data: bytes) -> str:
 @pytest.mark.parametrize("data,fmt", [
     (_bytes("JPEG"), "jpeg"), (_bytes("PNG"), "png"), (_bytes("WEBP"), "webp"),
     (b"%PDF-1.4\n...", None), (b"GIF89a....", None), (b"", None), (b"\xff\xd8", None),
-    (b"RIFF\x00\x00\x00\x00WAVE", None), (b"RIFF\x00\x00\x00\x00WEB", None)])
+    (b"RIFF\x00\x00\x00\x00WEBP", "webp"), (b"RIFF\x00\x00\x00\x00WAVE", None), (b"RIFF\x00\x00\x00\x00WEB", None)])
 def test_the_format_is_the_magic_bytes(data, fmt):
     assert sniff_format(data) == fmt
 
@@ -278,6 +279,15 @@ def test_what_comes_out_is_a_png_with_transparency_and_a_jpeg_without(data, mime
     assert (got, sniff_format(out)) == (mime, fmt)
 
 
+def test_the_jpeg_is_written_at_quality_85_and_the_png_optimised():
+    for mode, fmt, options in (("RGB", "JPEG", {"quality": 85}), ("RGBA", "PNG", {"optimize": True})):
+        noise = Image.frombytes(mode, (64, 64), os.urandom(64 * 64 * len(mode)))
+        source, want = io.BytesIO(), io.BytesIO()
+        noise.save(source, "PNG")
+        noise.save(want, fmt, **options)
+        assert reencode(source.getvalue())[1] == want.getvalue(), fmt
+
+
 def test_a_long_side_is_clamped_and_a_short_one_is_left():
     assert Image.open(io.BytesIO(reencode(_bytes("PNG", size=(3200, 100)))[1])).size == (1600, 50)
     assert Image.open(io.BytesIO(reencode(_bytes("PNG", size=(1600, 9)))[1])).size == (1600, 9)
@@ -289,6 +299,20 @@ def test_a_result_still_over_the_ceiling_is_refused():
     Image.frombytes("RGBA", (side, side), os.urandom(side * side * 4)).save(raw, "PNG")
     assert len(raw.getvalue()) > ii.MAX_IMAGE_BYTES
     assert _refusal(raw.getvalue()) == ii.REASON_TOO_BIG
+
+
+def test_the_limits_and_their_edges(monkeypatch):
+    assert (ii.MAX_IMAGE_BYTES, ii.MAX_IMAGES_PER_ITEM, ii.MAX_SIDE_PX, ii.MAX_PIXELS) == (
+        2_097_152, 4, 1600, 40_000_000)
+    data = _bytes("PNG", size=(24, 24))
+    _mime, out = reencode(data)
+    monkeypatch.setattr(ii, "MAX_PIXELS", 24 * 24)
+    monkeypatch.setattr(ii, "MAX_IMAGE_BYTES", len(out))
+    assert reencode(data) == ("image/jpeg", out)                     # at both edges it is kept
+    monkeypatch.setattr(ii, "MAX_IMAGE_BYTES", len(out) - 1)
+    assert _refusal(data) == ii.REASON_TOO_BIG
+    monkeypatch.setattr(ii, "MAX_PIXELS", 24 * 24 - 1)
+    assert _refusal(data) == ii.REASON_TOO_MANY_PIXELS
 
 
 # ── the optional extra ────────────────────────────────────────────────────────────────────
@@ -332,6 +356,16 @@ def _image(item: str = "service:a", tenant: str = T, **kw) -> CatalogImage:
     return CatalogImage(tenant, item, "image/jpeg", b"x", 1, **kw)
 
 
+def test_a_new_row_is_nobodys_main_and_has_an_id_and_a_listed_one_is_never_edited():
+    a, b = _image(), _image(image_id="given")
+    assert (a.position, a.is_main, b.image_id) == (0, False, "given")
+    assert a.image_id and a.image_id != _image().image_id
+    meta = ii.CatalogImageMeta("i", "service:a", "image/png", 1, True)
+    assert meta.position == 0
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        meta.is_main = False          # type: ignore[misc]
+
+
 async def test_the_first_image_is_the_main_one_and_the_item_has_a_cap():
     store = InMemoryCatalogImageStore()
     rows = [await store.add_bounded(_image(), ii.MAX_IMAGES_PER_ITEM)
@@ -363,20 +397,36 @@ async def test_a_listing_carries_no_bytes_and_a_row_is_read_in_its_tenant():
     assert await store.set_main(T, "nope") is False
 
 
+async def test_choosing_a_main_image_touches_one_item_of_one_tenant():
+    store = InMemoryCatalogImageStore()
+    first, second = await store.add_bounded(_image(), 4), await store.add_bounded(_image(), 4)
+    other_item = await store.add_bounded(_image("service:b"), 4)
+    other_tenant = await store.add_bounded(_image(tenant="tenant-b"), 4)
+    assert await store.set_main(T, second.image_id)
+    assert [r.is_main for r in (first, second, other_item, other_tenant)] == [
+        False, True, True, True]
+
+
 async def test_deleting_the_main_image_promotes_the_oldest_one_left():
     store = InMemoryCatalogImageStore()
     t0 = datetime(2030, 1, 1, tzinfo=timezone.utc)
     main = await store.add_bounded(_image(created_at=t0 + timedelta(days=5)), 4)
     newer = await store.add_bounded(_image(created_at=t0 + timedelta(days=2)), 4)
     older = await store.add_bounded(_image(created_at=t0 + timedelta(days=1)), 4)
+    # older still, and another item's, and another tenant's: neither is promoted
+    for item, tenant in (("service:b", T), ("service:a", "tenant-b")):
+        first = await store.add_bounded(_image(item, tenant=tenant, created_at=t0), 4)
+        await store.add_bounded(_image(item, tenant=tenant, created_at=t0), 4)
+        await store.delete(tenant, first.image_id)
     assert await store.delete("tenant-b", main.image_id) is None
     gone = await store.delete(T, main.image_id)
     assert gone is not None and gone.image_id == main.image_id
-    assert [(m.image_id, m.is_main) for m in await store.list_meta(T)] == [
-        (older.image_id, True), (newer.image_id, False)]
+    assert [(m.image_id, m.is_main) for m in await store.list_meta(T)
+            if m.item_id == "service:a"] == [(older.image_id, True), (newer.image_id, False)]
     await store.delete(T, newer.image_id)                                     # not the main
     await store.delete(T, older.image_id)                                     # the last one
-    assert await store.list_meta(T) == [] and await store.delete(T, older.image_id) is None
+    assert {m.item_id for m in await store.list_meta(T)} == {"service:b"}
+    assert await store.delete(T, older.image_id) is None
 
 
 # ── the re-key on a save ──────────────────────────────────────────────────────────────────
@@ -423,13 +473,21 @@ async def test_a_save_moves_and_removes_and_leaves_one_main_per_item():
         for keep in range(16):
             saved = {n for i, n in enumerate(names) if keep >> i & 1}
             store = InMemoryCatalogImageStore()
-            for item in items:
-                await store.add_bounded(_image(item), 4)
-                await store.add_bounded(_image(item), 4)
+            mine: "dict[str, list[CatalogImage]]" = {item: [] for item in items}
+            for item in items * 2:
+                mine[item].append(await store.add_bounded(_image(item), 4))
             other = await store.add_bounded(_image("a", tenant="tenant-b"), 4)
             removed = await apply_catalog_rekey(store, T, rekey, saved)
             left = await store.list_meta(T)
             assert removed + len(left) == 6
+            where = {m.image_id: m.item_id for m in left}
+            for item in items:
+                landed = {where.get(i.image_id) for i in mine[item]}
+                new = rekey.get(item, item)
+                if new == item:                  # not renamed: it stays if saved, else it is gone
+                    assert landed == {item if item in saved else None}, (rekey, saved, item)
+                else:                            # renamed: where it was sent, or nowhere
+                    assert landed in ({new}, {None}), (rekey, saved, item)
             for item in {m.item_id for m in left}:
                 rows = [m for m in left if m.item_id == item]
                 assert (len(rows), sum(m.is_main for m in rows)) == (2, 1), (rekey, saved, item)
