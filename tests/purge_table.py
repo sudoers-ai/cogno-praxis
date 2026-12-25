@@ -18,7 +18,7 @@ from cogno_praxis.scheduler.store import CONFIRMED, Appointment, Host
 SPELLINGS = ("g-1", " g-1", "g-1 ", "  g-1  ", "\tg-1\n")
 BLANKS = ("", "   ", "\t\n", None)
 
-_THEIRS = frozenset({"their agenda", "their booking"})
+_THEIRS = frozenset({"their agenda", "their booking", "their older booking"})
 #: ``(stored, asked, the appointments that go)``.
 CASES: "list[tuple[str, Any, frozenset[str]]]" = [
     *((stored, asked, _THEIRS) for stored in SPELLINGS for asked in SPELLINGS),
@@ -38,6 +38,8 @@ def _seed(store: Any, stored: str) -> None:
     for host_id in (stored, "g-10", "dr"):
         store.put_host(Host(host_id, "Dr. Tavorin", "GP"))
     rows = [("their agenda", stored, "c-7", "Zilda"), ("their booking", "dr", stored, "Ana"),
+            # a spelling no professional's row has: only the listing of a guest finds it
+            ("their older booking", "dr", f"{stored} ", "Ana"),
             ("longer id", "g-10", "g-10", "Bob"), ("longer at the front", "dr", "xg-1", "Cid"),
             ("other case", "dr", "G-1", "Eva"), ("blank inside", "dr", "g -1", "Rui"),
             ("no owner", "dr", "", "Rute"), ("blank owner", "dr", "  ", "Otto"),
