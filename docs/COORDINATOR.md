@@ -401,6 +401,11 @@ it. They now ask `_by_whole_name`:
 What is left: two people with one full name and one title, with no second address on the professors
 tab. Nothing in the sheets tells them apart; a title, or an address for each, does.
 
+What it costs is questions, and `tests/unit/test_four_doors_never_choose_the_wrong_professor.py`
+counts them: generated faculties made to collide, the four doors, and for every request whether the
+door was right, asked, found nobody or acted on somebody else. The last is zero but for those
+namesakes, and no question comes back to its own answer. Run as a script, the file prints the table.
+
 `tests/unit/test_a_write_or_a_send_needs_a_whole_name.py`.
 
 ## A discipline's number is part of its name

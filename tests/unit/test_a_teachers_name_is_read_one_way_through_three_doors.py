@@ -385,6 +385,13 @@ def test_a_name_only_the_timetable_writes_shorter_than_two_declared_ones_is_aske
     assert _pay(svc, f"{_BELMIRA} ({_BELMIRA})") == (_BELMIRA, 1)
 
 
+def test_the_declared_name_it_shortens_is_in_the_question_whatever_its_title():
+    svc = _svc([_BELMIRA], [("Prof. Belmira Souto Toledano", "")])
+    said = _refusal(svc, _BELMIRA)
+    assert said.startswith(f'"{_BELMIRA}" matches 2 professors — {_BELMIRA}, Prof. Belmira Souto Toledano.')
+    assert _pay(svc, f"{_BELMIRA} ({_BELMIRA})") == (_BELMIRA, 1)
+
+
 def test_one_person_under_two_titles_can_be_said_to_be_one():
     names = [f"Prof. {_BELMIRA}", f"Dra. {_BELMIRA}"]
     svc = _svc(names, [])

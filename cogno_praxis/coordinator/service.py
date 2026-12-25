@@ -1200,11 +1200,12 @@ def _by_whole_name(asked: _Asked, groups: "Iterable[ProfessorGroup]",
         return [g for g in whole if _spelled(g.canonical) == _spelled(target) and g not in told
                 ] + told, near
     others = [g for g in everybody if g not in whole]
-    if " " not in name and any(name in key.split() for g in others for key in g.keys):
-        return [], near
-    if not any(g.declared for g in whole) and any(g.declared and _is_abbreviation_of(
-            tuple(name.split()), _drop_leading_title(_name_tokens(g.canonical))) for g in others):
-        return [], near
+    longer = [g for g in others if any(name in key.split() for key in g.keys)] if " " not in name else (
+        [] if any(g.declared for g in whole) else
+        [g for g in others if g.declared and _is_abbreviation_of(
+            tuple(name.split()), _drop_leading_title(_name_tokens(g.canonical)))])
+    if longer:                                 # …named with everybody else the name could be
+        return [], [g for g in everybody if g in near or g in longer]
     boxes = [_mailboxes(tab, frozenset(map(_spelled, g.declared))) for g in whole]
     if (all(_titles_agree(a.canonical, b.canonical, gender=True) for a in whole for b in whole)
             and (max(map(len, boxes), default=0) > 1

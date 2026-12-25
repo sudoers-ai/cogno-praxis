@@ -299,7 +299,8 @@ closed word. `docs/LEAGUE.md` describes them, and its examples and the README's 
   - a refusal repeats at most 100 characters of the name asked, on one line and with no control
     character;
   - `record_class_response` from the coordination with no `professor` asks whose class it is.
-  `tests/unit/test_a_write_or_a_send_needs_a_whole_name.py`.
+  `tests/unit/test_a_write_or_a_send_needs_a_whole_name.py`; on generated faculties,
+  `tests/unit/test_four_doors_never_choose_the_wrong_professor.py`.
 - **`honorifics.py`**: «Prof.ª», «Dr.ª», «Me.», «Ma.», «Mestra», «MSc», «PhD» and «Esp.» before a name
   are titles for the coordinator (`QUERY_NAME_TITLES`), so a class under «Me. Ana Vendrim» is found by
   her name. «Me.» and «Ma.» need the dot: «Ma» is a name. A host that reads the same table, or pins its
