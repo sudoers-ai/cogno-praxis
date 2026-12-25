@@ -19,7 +19,7 @@ opaque strings the host resolves/authorizes.
 | `ledger.py` | The generic double-entry ledger (`Ledger`, `Leg`, `Posting`) — balanced postings, idempotency by key, account floors. No money semantics, no tool, no logging. |
 | `stores/postgres.py` | `PgBookkeeperStore` (the cash-book adapter) + `AsyncPgLedger` (the ledger over the host's async pool) + the additive schema migration. |
 | `service.py` | `BookkeeperService` — orchestrates engine+store, applies **role visibility** (EMPLOYEE sees own; oversight sees all; a blank identity recorded nothing, see «Host integration»). Raises `BookkeeperError`; the server maps to recoverable tool errors. |
-| `server.py` | `build_server(service)` → FastMCP. `python -m cogno_praxis.bookkeeper.server` runs the stdio server. |
+| `server.py` | `build_server(service)` → FastMCP. `python -m cogno_praxis.bookkeeper.server` runs the stdio server; importing the module opens nothing. |
 | `prompts/{system,scope,limits,voice}.txt` | The BOOKKEEPER persona prompts (the host loads them). |
 
 ## Tools (LLM-facing)

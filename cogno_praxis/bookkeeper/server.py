@@ -25,9 +25,10 @@ structurally, and ``tests/unit/test_tool_annotations.py`` measures it rather tha
 the layer that asks the human. See :func:`_removal_proposal_text` for what that cost twice.
 
 ``build_server(service)`` is the only injection seam (the host builds a service over its own
-store adapter). The module-level ``mcp`` is an in-memory demo for standalone runs and tests.
+store adapter). There is no module-level ``mcp``: importing this module opens nothing, whatever the
+environment holds, and only running it reads ``COGNO_BOOKKEEPER_DSN`` / ``COGNO_PG_DSN``.
 
-Run the demo standalone (stdio):  ``python -m cogno_praxis.bookkeeper.server``
+Run standalone (stdio; in memory without a DSN):  ``python -m cogno_praxis.bookkeeper.server``
 """
 
 from __future__ import annotations
@@ -338,8 +339,8 @@ def _seeded_service() -> BookkeeperService:
     return BookkeeperService(store, today=clock)
 
 
-mcp = build_server(_seeded_service())
-
-
 if __name__ == "__main__":
-    mcp.run()
+    # Build the server ONLY when run as the stdio entrypoint, like the scheduler and the companies
+    # vertical: at module level it ran on a mere import of `build_server`, and an import that finds
+    # a DSN in the environment would open that database and run its DDL.
+    build_server(_seeded_service()).run()

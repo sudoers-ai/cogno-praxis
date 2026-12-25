@@ -8,8 +8,8 @@ neither tool writes, opens a connection, reads a database or reads the environme
 change, running it and merging it are not this vertical's (``docs/ADMIN.md``).
 
 The tool surface of the other verticals is read STATICALLY from their ``server.py`` (see
-``service.py``): building their FastMCP objects would import them, and importing the bookkeeper's
-server opens Postgres when its DSN is in the environment.
+``service.py``): building their FastMCP objects would import them, and a reader has no business
+running the code of the modules it describes.
 
 ``build_server(service)`` is the only injection seam. There is no module-level ``mcp`` (the
 scheduler's rule: a server is built only by its caller or under ``__main__``).

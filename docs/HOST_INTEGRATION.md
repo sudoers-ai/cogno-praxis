@@ -147,7 +147,8 @@ keep them out of `cogno-engram` (which is conversation/episodic memory).
   Postgres (`PgAppointmentStore`, scoped by `COGNO_SCHEDULER_SCOPE`); without it, it is the
   in-memory demo with three demo professionals. The scheduler has NO module-level `mcp`: the
   server is built only under `__main__`, because building it on import opened two connections
-  per subprocess. §8 lists every variable.
+  per subprocess. The bookkeeper and the companies vertical follow the same rule, so importing
+  any of the three opens nothing. §8 lists every variable.
 - **Or the host writes its own entry point** that builds the service over its adapter and runs
   it (see `examples/run_with_db.py`):
 

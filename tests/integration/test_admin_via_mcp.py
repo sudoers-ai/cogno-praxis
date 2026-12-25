@@ -7,7 +7,6 @@ The child's environment carries no ``COGNO_*`` / ``PG*`` variable. No network, n
 """
 
 import json
-import os
 import sys
 from pathlib import Path
 
@@ -18,12 +17,12 @@ pytest.importorskip("cogno_mcp", reason="cogno-mcp not installed")
 
 from cogno_mcp import MCPDispatcher, stdio_session  # noqa: E402
 
+from tests.integration.child_env import child_env  # noqa: E402
+
 _ROOT = Path(__file__).resolve().parents[2]
 SERVER = str(_ROOT / "cogno_praxis" / "admin" / "server.py")
-# Point the child at THIS checkout (the same block, for the same reason, as the scheduler's).
-_ENV = {k: v for k, v in os.environ.items() if not k.startswith(("COGNO", "PG"))}
-_ENV["PYTHONPATH"] = os.pathsep.join([str(_ROOT), os.environ.get("PYTHONPATH", "")]).rstrip(
-    os.pathsep)
+# Point the child at THIS checkout, with no address of a database in its environment.
+_ENV = child_env(_ROOT)
 
 
 @pytest.mark.asyncio

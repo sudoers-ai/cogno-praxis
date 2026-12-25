@@ -32,7 +32,6 @@ livro novo, portanto um teste que apaga uma linha não decide o que o vizinho me
 """
 
 import json
-import os
 import sys
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -49,13 +48,14 @@ from cogno_anima.types import (                                               # 
     IntentResult, NoumenoResult, PipelineContext, StageMetrics, committed_this_turn)
 from cogno_mcp import MCPDispatcher, stdio_session                            # noqa: E402
 
+from tests.integration.child_env import child_env                             # noqa: E402
+
 _ROOT = Path(__file__).resolve().parents[2]
 TWIN = str(Path(__file__).resolve().parent / "gate_twin_server.py")
 # O subprocesso tem de importar ESTE checkout, não o editable install que de outro modo o
 # ensombra — senão este ficheiro mede a árvore de outra pessoa. Mesmo bloco, mesma razão, que
 # em test_bookkeeper_via_mcp.py.
-_ENV = {**os.environ, "PYTHONPATH": os.pathsep.join(
-    [str(_ROOT), os.environ.get("PYTHONPATH", "")]).rstrip(os.pathsep)}
+_ENV = child_env(_ROOT)
 
 EU = "emp-1"
 SYS = "You are an executor. Use the tools to manage the ledger."

@@ -151,6 +151,11 @@ by which a privileged change waits for the administrator's decision. No tool rea
   nothing for a blank id. An oversight role still reads the whole book. An id is compared, and
   recorded, without the blanks around it. The rule is `cogno_praxis.authorship`
   (`caller_id`, `recorded_by`), which `companies` now reads too, with the answers it already gave.
+- **`bookkeeper.server`: importing the module opens nothing.** The server is built only when the
+  module is run (`python -m cogno_praxis.bookkeeper.server`), as the scheduler's and the companies
+  vertical's already were. The module-level `mcp` is gone: `build_server(service)` is the way to one.
+- **A server the integration tests spawn is given a closed environment.** It carries what a Python
+  process needs to start and no address of a database, whatever the shell that runs the tests holds.
 - **The integration tests run only in `cogno_praxis_test`, on this machine.** The guard before the
   `DROP TABLE`s takes the name whole and reads `COGNO_TEST_PG_DSN` with the driver's own parser and
   the libpq environment. What does not certainly end there is refused at collection. Nothing in the
