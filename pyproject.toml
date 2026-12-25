@@ -55,8 +55,9 @@ coordinator = [
     "openpyxl>=3.1",
     "httpx>=0.24",
 ]
-# The re-encode of a catalogue item's images (`seller/item_images.py`): the pixels, and nothing else. Imported
-# inside that one function; without it the call raises `ImagingUnavailable` and nothing else changes.
+# The re-encode of a catalogue item's images (`seller/item_images.py`): the pixels, and nothing else; and the
+# WebP made from an uploaded animation (`league/animation.py`). Imported inside those two functions; without it
+# the call raises `ImagingUnavailable` or `AnimationUnavailable`, and nothing else changes.
 images = [
     "Pillow>=10.0",
 ]

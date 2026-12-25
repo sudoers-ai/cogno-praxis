@@ -394,13 +394,14 @@ or applying the change are the host's. See
 Not every capability is an MCP server. `cogno_praxis.league` is a **pure rule package** a host
 imports directly — no FastMCP server, no store, no network, no model, no registered tool, and no
 state of its own. It is the arithmetic and parsing of a learning league where a companion app does
-the work and the Cogno reads and mints short codes over the chat. One module writes, `league.book`,
-and only to the ledger the host hands it. The host holds every record and decides which functions a
-persona may reach; the package only computes and reads. Every function treats its input as text from
-a stranger. Some answer a bad one with a verdict and others refuse by raising: a reader of a code raises
-`LeagueKeyError`, whose `Reason` comes from a closed list, and a gate on stored data raises
-`LeagueDataError`, `LabDataError` or `UnreadableSheet`. The host catches those, so a forged code is a
-refusal it can branch on and never a crash.
+the work and the Cogno reads and mints short codes over the chat. What an engine module writes or
+sends goes through a ledger, a store or a channel the host hands it, and no sentence a person reads is
+in the package. The host holds every record and decides which functions a persona may reach. Every
+function treats its input as text from a stranger. Some answer a bad one with a verdict and others refuse
+by raising: a reader of a code raises `LeagueKeyError`, whose `Reason` comes from a closed list, a token
+that cannot be stored raises `TokenRefused`, and a check of stored data raises `LeagueDataError`,
+`LabDataError` or `UnreadableSheet`. The host catches those, so a forged code is a refusal it can branch on
+and never a crash.
 
 | Module | What it is |
 |---|---|
@@ -413,7 +414,12 @@ refusal it can branch on and never a crash.
 | **`league.sponsor`** | the sponsor-chain rules and the gates they open, and the short `AFIL-XXXX-XXXX` sponsor code a member hands a newcomer to name them as its sponsor — eight Crockford-base32 symbols, no check digit (existence and single use are the host's record), and deliberately NOT surfaced from free text by `league.scan` |
 | **`league.story`**, **`league.narration`**, **`league.rotation`**, **`league.play`**, **`league.private_link`** | telling a story to a group: the shape of a story and of its recorded narrations, with a tolerant reader and a strict gate each; which part of a call goes out next, read back from the references of the past sends; a story on a schedule; and the link that opens the private chat. Imported by module path; a save they refuse raises `league.errors.LeagueDataError` with a closed word. See [`docs/LEAGUE.md`](docs/LEAGUE.md) |
 | **`league.exam`**, **`league.lab`**, **`league.lab_summary`** | an exam of timed questions as an immutable record, under rules the caller writes down, graded by exact fractions and failing closed when a verdict is missing; the judging of a practice lab — an answer, a pasted package, a pair of certificates, an answer sheet whose public view has nothing that depends on its answers; and its counts per stage. Imported by module path. See [`docs/LEAGUE.md`](docs/LEAGUE.md) |
-| **`league.book`** | the loans, purchases, charges and credits of the league's tokens as idempotent postings on the bookkeeper's double-entry ledger. The one module of the package that writes, and only to the ledger the host hands it. Imported by module path. See [`docs/LEAGUE.md`](docs/LEAGUE.md) |
+| **`league.question_bank`**, **`league.exam_document`**, **`league.answer_keys`** | the questions a class is asked and the document of an exam, read from documents of the application in its own words, with the answers behind the few methods that need them; the choice and the order of the options, always the same for the same person; and a wrapper that keeps an answer key away from every reader but its loader. Imported by module path. See [`docs/LEAGUE.md`](docs/LEAGUE.md) |
+| **`league.book`** | the loans, purchases, charges and credits of the league's tokens as idempotent postings on the bookkeeper's double-entry ledger, the one the host hands it. Imported by module path. See [`docs/LEAGUE.md`](docs/LEAGUE.md) |
+| **`league.records`**, **`league.stores`**, **`league.ports`**, **`league.texts`**, **`league.phrasebook`**, **`league.pack`** | what the engine asks of the application: the records it stores, the protocols of its storage and channels, and its texts. A module declares the key and the fields of a text and never its wording; a package of texts is read whole or refused, and `python -m cogno_praxis.league.check <folder>` says why. Imported by module path. See [`docs/LEAGUE.md`](docs/LEAGUE.md) |
+| **`league.tokens`**, **`league.issuer`**, **`league.path`**, **`league.opening`**, **`league.deadline`** | the codes of a league and when each one is given: the token record and its store, a member's own opening, the path of courses, the opening for a class, and the days a member has. They return codes to the caller and never send one. Imported by module path. See [`docs/LEAGUE.md`](docs/LEAGUE.md) |
+| **`league.sponsor_codes`**, **`league.registry_file`**, **`league.titles`** | the codes a sponsor invites people with, drawn within a limit, listed, and spent once; the public file of the registry, the same bytes for the same rows; and going up a title, from the rules of a company to the code. Imported by module path. See [`docs/LEAGUE.md`](docs/LEAGUE.md) |
+| **`league.gallery`**, **`league.animation`** | the pictures and links a team chose for a room, sent one at a time within the limits of the day, and never twice when the first send may have arrived; and an uploaded GIF checked at every frame and made into an animated WebP. The conversion needs Pillow: `pip install "cogno-praxis[images]"`. Imported by module path. See [`docs/LEAGUE.md`](docs/LEAGUE.md) |
 
 The engine modules in use, each with invented data (these examples run as tests):
 
@@ -485,6 +491,45 @@ assert counts["cursos"][0]["etapas"][0]["nota_media"] == 4.5
 ```
 
 ```python
+from functools import partial
+
+from cogno_praxis.league import answer_keys, exam_document, question_bank
+
+# league.question_bank: the words of the document are the application's
+lines = question_bank.QuestionLines(
+    course="Course", question="Question", answer="Answer", why="Why", material="Reading", max_material=200)
+grammar = question_bank.BankGrammar(
+    title="Example questions:", sections={"Ground floor": "beginner"}, level_words={"beginner": "ember"},
+    id_letters={"beginner": "G"}, lines=lines, steps="Steps", extras="Extras")
+bank = question_bank.parse_bank("""Course: tea_blending
+## Ground floor
+### G-1 · step 1
+Question: Which leaf is rolled by hand?
+- A) The green one
+- B) The dry one
+- C) The young one
+- D) The old one
+Answer: C
+""", grammar)
+asked = bank.pick("beginner", hero=31)
+shown = bank.shuffle(asked, hero=31)
+assert shown.options["ABCD".index(shown.right_letter)] == "The young one"
+assert "young" not in repr((bank, asked, shown))
+
+# league.exam_document: the mark in a title has one reading
+exams = exam_document.ExamGrammar(
+    title="Example exam:", lines=lines, kind="Exam", kind_exit="whole path", level="Level",
+    difficulty="Difficulty", subject="Subject", criterion="Criterion", levels={"upper floor": "junior"},
+    difficulties={"plain": "easy"}, exit_per_course=3, min_criteria=1, max_criteria=3)
+is_key = partial(exam_document.is_exam_title, grammar=exams)
+assert is_key("EXAMPLE  exam : tea") and not is_key("Example questions: tea")
+
+# league.answer_keys: a store without them
+sealed = answer_keys.AnswerKeySeal(store := object(), sealed=is_key)
+assert not hasattr(sealed, "delete_document")      # a method nobody named is not there
+```
+
+```python
 import asyncio
 from cogno_praxis.league import book
 
@@ -497,6 +542,140 @@ async def main():
     assert await ledger.balance(book.hero_account(7)) == 120
 
 asyncio.run(main())
+```
+
+```python
+import asyncio
+import datetime as dt
+
+from cogno_praxis.league import pack, phrasebook, ports, records, stores, texts
+
+# league.pack: a folder with everything the engine does not know, whole or refused
+league = pack.load_pack("examples/league_pack")
+assert league.titles[0] == "White" and league.gaps == ()
+
+# league.texts: a text is asked for by its key and filled with its fields
+said = texts.Texts(league.specs, league.wording, league.words, languages=league.languages)
+greeting = said.render("scope-1", "example.greeting", "en", name="Ana")
+assert asyncio.run(greeting) == "Hello, Ana."
+assert texts.room_text("The room is open.") == "The room is open."
+
+# league.phrasebook: how a language says a value
+assert phrasebook.WORD_GROUPS["status"] == ("hero", "student")
+assert said.words("en").duration(5_400) == "1 hour & 30 minutes"
+assert said.words("en").day(dt.date(2031, 3, 9)) == "2031-03-09"
+
+# league.records: what the application stores, in words that do not change
+room = records.Room("scope-1", "r1", name="Example Room", title=2)
+assert "Example Room" not in repr(room)
+
+# league.stores: the protocols the application writes over its database
+assert not isinstance(object(), stores.RoomsStore)
+
+
+# league.ports: a send that raised may have arrived
+async def lost():
+    raise TimeoutError
+
+assert asyncio.run(ports.outcome_of(lost())) is ports.Delivery.UNSURE
+```
+
+```python
+import asyncio
+import datetime as dt
+
+from cogno_praxis.league import deadline, issuer, opening, path, tokens
+from cogno_praxis.league.entry import entry_opening_from_mapping, policy_from_mapping
+from cogno_praxis.league.keys import read_opening_code
+from cogno_praxis.league.records import Term
+
+rate = {"hours": 15, "minutes": 30, "hint_pct": 5}
+stored = {"entry": {"enabled": True, "discipline": "knots", "deadline_days": 13, **rate},
+          "path": {"enabled": True, "done_at": "beginner", "courses": ["knots", "kites"],
+                   "levels": {level: rate for level in ("beginner", "junior", "mid", "senior")}},
+          "term": {"enabled": True}}
+today, whose = dt.date(2031, 3, 9), {"scope": "scope-1", "hero": 90417, "contact": "contact-1"}
+
+# league.tokens: one row for each thing the league gave. The table is the application's; this one is in memory
+store = tokens.InMemoryTokenStore(max_extras=1, now=lambda: dt.datetime.now(dt.timezone.utc))
+
+# league.path: where a member is, and the code of an open step
+courses = path.course_path(stored)
+step = path.next_step(courses, [], [], hero=90417)
+assert (step.state, step.course, step.level) == ("code", "knots", "beginner")
+code, until = asyncio.run(path.step_code(courses, step, tokens=store, today=today, **whose))
+assert until == dt.date(2031, 3, 22) and read_opening_code(code).minutes == 30
+
+# league.issuer: the code a member was welcomed with is the same one, however often it is asked for
+welcome = issuer.issue_entry(opened_on=today, tokens=store, entry=entry_opening_from_mapping(stored),
+                             policy=policy_from_mapping(stored), **whose)
+assert asyncio.run(welcome) == code
+
+# league.opening: the levels of a course, for a whole class
+levels = {"beginner": opening.LevelRequest("2031-04-20", hours=15, minutes=0, hint_pct=0)}
+(level,) = asyncio.run(opening.open_class(store, scope="scope-1", group="group-1", course="kites",
+                                          levels=levels, today=today, refused=()))
+assert read_opening_code(level.code).for_class and level.code not in repr(level)
+
+# league.deadline: the step that is due
+rules = deadline.TermConfig(warn_day=12, alert_day=21, return_day=28, hour=9)
+limits = {"warn_day": (2, 90), "alert_day": (2, 90), "return_day": (3, 91), "hour": (7, 19)}
+config = deadline.term_config(stored, defaults=rules, limits=limits)
+assert deadline.due_step(Term(started_at="2031-03-09T15:30:00-03:00"), config, dt.date(2031, 3, 21)) == "warn"
+```
+
+```python
+import asyncio
+from datetime import date, datetime, timezone
+from types import SimpleNamespace
+
+from cogno_praxis.league import registry_file, sponsor_codes, titles
+from cogno_praxis.league.records import TitleRequest
+from cogno_praxis.league.sponsor import make_sponsor_code
+
+now = datetime(2031, 3, 9, 12, tzinfo=timezone.utc)
+
+# league.sponsor_codes: the codes of a sponsor, out of the application's store
+async def sponsor_codes_of(scope, hero):
+    return {make_sponsor_code(4_321): {"at": "2031-03-01T12:00:00+00:00", "used_by": None, "used_at": None}}
+members = SimpleNamespace(sponsor_codes_of=sponsor_codes_of)
+(held,) = asyncio.run(sponsor_codes.open_codes(members, scope="scope-1", hero=7, ttl_days=20, now=now))
+assert held.open_until == "2031-03-21T12:00:00+00:00" and held.code not in repr(held)
+
+# league.titles: when a request expires, and which level a title counts
+request = TitleRequest("scope-1", 7, opened_at="2031-03-01T12:00:00+00:00")
+assert titles.request_expired(request, now, wait_days=8)
+assert not titles.request_expired(request, now, wait_days=9)
+assert titles.level_of_title(2) == "junior"
+
+# league.registry_file: the public file, with the names of your own titles
+row = registry_file.RegistryRow(hero=7, active=True, public=True, age_band=4, title=1, public_name="Ana",
+                                certificate_day=date(2031, 1, 2), since=date(2031, 1, 3))
+data = registry_file.build_registry_file(
+    [row], key=b"a key of your own", day=date(2031, 3, 9), titles=["a", "b", "c", "d", "e", "f", "g"],
+    status_words={"hero": "hero", "student": "student"})
+assert '"nome": "Ana"' in data.decode()
+assert not registry_file.registry_enabled({"registry": {"enabled": "yes"}})
+```
+
+```python
+# league.gallery: what a room may be shown, and which item goes next
+from cogno_praxis.league import gallery
+
+rules = gallery.GalleryRules(kinds=("photo", "drawing"), per_day=2, per_day_range=(0, 5), max_items=12,
+                             max_url=400, max_caption=120)
+block = gallery.validate_gallery({"enabled": True, "items": [
+    {"url": "https://example.org/lamp.png", "kind": "photo", "caption": "The lamp"},
+    {"url": "https://example.org/tree", "kind": "drawing"}]}, rules=rules)
+assert gallery.link_text(block["items"][0]) == "The lamp\nhttps://example.org/lamp.png"
+assert gallery.least_sent(block["items"][:1], [], "room-a") == block["items"][0]
+```
+
+```python
+# league.animation: the name of a stored file
+from cogno_praxis.league import animation
+
+assert animation.is_sha256("0f" * 32) and not animation.is_sha256("../lamp")
 ```
 
 See [`docs/HOST_INTEGRATION.md` §9](docs/HOST_INTEGRATION.md).

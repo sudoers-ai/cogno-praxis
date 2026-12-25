@@ -3,8 +3,8 @@
 A student does the work in the companion learning app, which mints a delivery token; the Cogno
 reads it, confirms whose it is, mints the codes that open the next level (per student or per
 class) and credit coins, and computes the grade. This package is only that arithmetic and
-parsing — no database, no network, no model, no registered tool, no stored state or balance. One
-module writes, :mod:`cogno_praxis.league.book`, and only to the ledger the caller hands it.
+parsing — no database, no network, no model, no registered tool, no stored state or balance. What
+an engine module writes or sends goes through a ledger, a store or a channel the caller hands it.
 
 * :mod:`cogno_praxis.league.keys` — reading a delivery token (treated as text from a stranger),
   the ownership check against a contact's e-mails, and minting/reading the opening and credit
@@ -35,6 +35,26 @@ re-exported here, because their verbs only say what they do next to the module's
 * :mod:`cogno_praxis.league.lab` — the judging of a practice lab's answers, package and certificates.
 * :mod:`cogno_praxis.league.lab_summary` — a practice lab in counts that name nobody.
 * :mod:`cogno_praxis.league.book` — the token economy as postings on a ledger the caller supplies.
+* :mod:`cogno_praxis.league.records` — what the application stores for a league, and its stored words.
+* :mod:`cogno_praxis.league.stores` — the protocols of that storage.
+* :mod:`cogno_praxis.league.ports` — the channels, the token book, the clock and the log.
+* :mod:`cogno_praxis.league.texts` — which texts there are, and how one is filled.
+* :mod:`cogno_praxis.league.phrasebook` — how a value is said inside a sentence.
+* :mod:`cogno_praxis.league.pack` — a league's package, read whole or refused.
+* :mod:`cogno_praxis.league.check` — the same, from the command line.
+* :mod:`cogno_praxis.league.question_bank` — the questions of a course, with the answers kept apart.
+* :mod:`cogno_praxis.league.exam_document` — the document of an exam and the draw of an attempt.
+* :mod:`cogno_praxis.league.answer_keys` — a store of documents without its answer keys.
+* :mod:`cogno_praxis.league.tokens` — the token behind every code, its checks and its store.
+* :mod:`cogno_praxis.league.issuer` — the one place a member's own opening code is made.
+* :mod:`cogno_praxis.league.path` — the courses in sequence, and which code a member gets next.
+* :mod:`cogno_praxis.league.opening` — the levels of a course opened for a class.
+* :mod:`cogno_praxis.league.deadline` — the days a member has, and the new round.
+* :mod:`cogno_praxis.league.sponsor_codes` — the invitation codes of a sponsor.
+* :mod:`cogno_praxis.league.registry_file` — the public file of the registry.
+* :mod:`cogno_praxis.league.titles` — a request for a title, and its code.
+* :mod:`cogno_praxis.league.animation` — an uploaded animation, checked and made small.
+* :mod:`cogno_praxis.league.gallery` — the gallery of a room, one item at a time.
 """
 
 from cogno_praxis.league.coins import (

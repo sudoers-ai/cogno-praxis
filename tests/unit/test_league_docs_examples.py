@@ -12,7 +12,11 @@ ROOT = Path(__file__).resolve().parents[2]
 PAGES = ("docs/LEAGUE.md", "README.md")
 #: The modules of the engine, each with an example in the README.
 ENGINE = ("story", "narration", "rotation", "play", "private_link",
-          "exam", "lab", "lab_summary", "book")
+          "exam", "lab", "lab_summary", "book",
+          "records", "stores", "ports", "texts", "phrasebook", "pack",
+          "question_bank", "exam_document", "answer_keys",
+          "tokens", "issuer", "path", "opening", "deadline",
+          "sponsor_codes", "registry_file", "titles", "animation", "gallery")
 
 
 def _examples(page: str) -> "list[str]":
