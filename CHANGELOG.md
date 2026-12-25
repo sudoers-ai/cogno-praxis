@@ -186,7 +186,9 @@ by which a privileged change waits for the administrator's decision. No tool rea
   the libpq environment. What does not certainly end there is refused at collection: every host of a
   list has to be this machine, and a database one of the servers' own variables opens
   (`COGNO_PG_DSN`, `COGNO_BOOKKEEPER_DSN`, `COGNO_COMPANY_DSN`, `COGNO_SCHEDULER_DSN`) is in use,
-  whatever its name. Nothing in the package changes.
+  whatever its name and however its port is written (`05432` is 5432). The refusal does not repeat a
+  database name that may be a piece of a password with an unescaped slash. Nothing in the package
+  changes.
 
 ### Fixed
 

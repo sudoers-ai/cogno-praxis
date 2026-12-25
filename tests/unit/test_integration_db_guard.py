@@ -11,6 +11,7 @@ The case that motivated it: on 2026-08-04 the integration suite ran with
 
 from __future__ import annotations
 
+import contextlib
 import importlib.util
 import sys
 from pathlib import Path
@@ -100,6 +101,22 @@ REFUSED = {
                             "the database COGNO_PG_DSN opens"),
     "in use, one of two ports": (_SAFE, {"COGNO_PG_DSN": f"host=/a,/b port=1,5432 dbname={_OURS}"},
                                  "the database COGNO_PG_DSN opens"),
+    # the driver reads a port as a number, however it is written
+    "in use, a port with a zero in front": (
+        _SAFE, {"COGNO_PG_DSN": f"postgresql://localhost:05432/{_OURS}"},
+        "the database COGNO_PG_DSN opens"),
+    "in use, our own port with a zero in front": (
+        f"host=localhost port=05432 dbname={_OURS}", {"COGNO_PG_DSN": _SAFE},
+        "the database COGNO_PG_DSN opens"),
+    "in use, PGPORT with a zero in front": (
+        f"postgresql://localhost/{_OURS}", {"PGPORT": "05432", "COGNO_PG_DSN": _SAFE},
+        "the database COGNO_PG_DSN opens"),
+    "in use, a list of ports with a zero in front": (
+        _SAFE, {"COGNO_PG_DSN": f"host=/a,/b port=1,005432 dbname={_OURS}"},
+        "the database COGNO_PG_DSN opens"),
+    "in use, blanks around the port": (
+        _SAFE, {"COGNO_PG_DSN": f"host=localhost port=' 5432 ' dbname={_OURS}"},
+        "the database COGNO_PG_DSN opens"),
     "in use, named by the user": (_SAFE, {"COGNO_PG_DSN": f"postgresql://{_OURS}@localhost"},
                                   "the database COGNO_PG_DSN opens"),
     "in use, through a service": (_SAFE, {"COGNO_PG_DSN": "service=main"},
@@ -125,6 +142,8 @@ ACCEPTED = {
     "the string wins": (_SAFE, {"PGDATABASE": "cogno", "PGHOST": "db.example.com"}),
     "two hosts, both here": (f"host=/tmp/pg,localhost,127.0.0.1 dbname={_OURS}", {}),
     "another database in use": (_SAFE, {"COGNO_PG_DSN": "postgresql://u:pw@localhost:5432/cogno"}),
+    "a port that is no number opens nothing": (
+        _SAFE, {"COGNO_PG_DSN": f"host=localhost port=abc dbname={_OURS}"}),
     "the same name on another port": (_SAFE, {"COGNO_PG_DSN": f"postgresql://localhost:6000/{_OURS}"}),
     "a blank variable": (_SAFE, {"COGNO_PG_DSN": "  "}),
 }
@@ -136,6 +155,30 @@ def test_what_does_not_certainly_open_our_database_is_refused(dsn, env, why):
     assert why in m.why_refused(dsn, env)
     assert not m.names_a_test_database(dsn, env)
     assert "pw" not in m.why_refused(dsn, env), "the refusal quoted the password"
+
+
+@pytest.mark.parametrize("dsn", [
+    f"postgresql://u:pw/leaked?host=@localhost/{_OURS}",
+    f"postgresql://u:pw/leaked?host=x@localhost:5432/{_OURS}",
+    "postgresql://u:pw/leaked?application_name=@localhost:5432/cogno",
+    "postgres://u:p@pw/leaked?host=y@localhost/cogno",
+    "postgresql://pw/leaked?host=@localhost/cogno"],
+    ids=["empty host", "a host", "another parameter", "an at sign before it", "no user"])
+def test_a_password_split_by_the_parser_is_not_repeated_as_a_name(dsn):
+    """A slash nobody escaped ends the address inside the password, and the piece after it is what the
+    driver takes for the database: the refusal does not print it."""
+    m = _conftest()
+    assert (m._as_the_driver_reads(dsn, {}) or {}).get("dbname") == "leaked", "the premise"
+    why = m.why_refused(dsn, {})
+    assert "it opens another database" in why
+    assert "leaked" not in why and "pw" not in why
+
+
+def test_a_name_that_is_certainly_a_name_is_still_said():
+    # an escaped slash, and an address with a password that needs no escaping
+    for dsn in ("postgresql://u:pw%2Fx@localhost/cogno", "postgresql://u:p?w@localhost:5432/cogno",
+                "postgresql:///cogno?host=/tmp", "host=localhost password=p@w/x dbname=cogno"):
+        assert "it opens 'cogno'" in _conftest().why_refused(dsn, {}), dsn
 
 
 @pytest.mark.parametrize("variable", ["COGNO_PG_DSN", "COGNO_BOOKKEEPER_DSN", "COGNO_COMPANY_DSN",
@@ -292,6 +335,40 @@ def test_the_default_is_a_skip_when_somebody_uses_the_disposable_database(monkey
     m = _conftest()
     monkeypatch.setattr(m, "_server_is_listening", lambda dsn: pytest.fail("it was probed"))
     assert m.resolve_test_dsn({"COGNO_PG_DSN": _SAFE}) == ""
+
+
+class _Dialled:
+    """``socket.create_connection`` that opens nothing: the addresses in ``up`` answer."""
+
+    def __init__(self, *up: "tuple[str, int]") -> None:
+        self.up, self.asked = up, []
+
+    def __call__(self, address, timeout=None):
+        self.asked.append(address)
+        if address not in self.up:
+            raise ConnectionRefusedError(111, "refused")
+        return contextlib.nullcontext()
+
+
+@pytest.mark.parametrize("up, listening, asked", [
+    ([("127.0.0.1", 6001)], True, [("localhost", 6000), ("127.0.0.1", 6001)]),
+    ([("localhost", 6000)], True, [("localhost", 6000)]),
+    ([], False, [("localhost", 6000), ("127.0.0.1", 6001)])],
+    ids=["the first refuses", "the first answers", "both refuse"])
+def test_the_probe_tries_each_server_of_a_list_as_the_driver_does(up, listening, asked, monkeypatch):
+    m, dialled = _conftest(), _Dialled(*up)
+    monkeypatch.setattr(m.socket, "create_connection", dialled)
+    dsn = f"postgresql://localhost:06000,127.0.0.1:6001/{_OURS}"
+    assert m._server_is_listening(dsn) is listening
+    assert dialled.asked == asked
+
+
+def test_the_probe_goes_past_a_socket_that_is_not_there_and_a_port_that_is_no_number(monkeypatch, tmp_path):
+    m, dialled = _conftest(), _Dialled(("localhost", 6001))
+    monkeypatch.setattr(m.socket, "create_connection", dialled)
+    assert m._server_is_listening(f"host={tmp_path}/gone,localhost,localhost port=1,abc,6001 dbname={_OURS}")
+    assert dialled.asked == [("localhost", 6001)]
+    assert m._server_is_listening(f"host={tmp_path} dbname={_OURS}"), "the folder of a socket is there"
 
 
 def test_an_explicit_dsn_still_wins_including_a_dangerous_one():

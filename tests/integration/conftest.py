@@ -82,13 +82,22 @@ def _is_local(host: str) -> bool:
     return host.lower() in _LOCAL_HOSTS or host.startswith(("/", "@"))
 
 
-def _servers(read: Mapping[str, str]) -> list[tuple[str, str]]:
+def _port(written: str) -> int | str:
+    """The port as the driver reads it: a number, so ``05432`` is 5432. What is not a number opens
+    nothing and stays as it was written."""
+    try:
+        return int(written)
+    except ValueError:
+        return written
+
+
+def _servers(read: Mapping[str, str]) -> list[tuple[str, int | str]]:
     """Every ``(host, port)`` the driver may open: both are lists, and it tries them in turn."""
     hosts = (read.get("hostaddr") or read.get("host") or "").split(",")
     ports = (read.get("port") or "").split(",")
     if len(ports) == 1:                                     # one port serves every host
         ports = ports * len(hosts)
-    return [(host or "localhost", port or "5432") for host, port in zip(hosts, ports)]
+    return [(host or "localhost", _port(port or "5432")) for host, port in zip(hosts, ports)]
 
 
 def _in_use(read: Mapping[str, str], env: Mapping[str, str]) -> str:
@@ -112,6 +121,19 @@ def _in_use(read: Mapping[str, str], env: Mapping[str, str]) -> str:
     return ""
 
 
+def _shown(database: str, dsn: str) -> str:
+    """The name of a refused database, as the refusal may print it.
+
+    The parser ends the address of a URL at its first slash, so a password with a slash nobody escaped
+    is cut there and a piece of it is read as the database. The ``@`` that should have ended the
+    password is then past that slash: such a name is not repeated, nor is one with odd characters.
+    """
+    cut_inside_the_password = "@" in dsn.partition("://")[2].partition("/")[2]
+    if cut_inside_the_password or not re.fullmatch(r"[\w.-]{1,63}", database):
+        return "another database"
+    return repr(database)
+
+
 def why_refused(dsn: str, env: Mapping[str, str] | None = None) -> str:
     """Why these suites may not ``DROP TABLE`` through ``dsn``; ``""`` when they may.
 
@@ -129,8 +151,7 @@ def why_refused(dsn: str, env: Mapping[str, str] | None = None) -> str:
     if not database:
         return "it names no database, so the driver would choose one"
     if database not in _ALLOWED_DATABASES:
-        shown = repr(database) if re.fullmatch(r"[\w.-]{1,63}", database) else "another database"
-        return (f"it opens {shown}, and these suites run only in "
+        return (f"it opens {_shown(database, dsn)}, and these suites run only in "
                 f"{' or '.join(map(repr, sorted(_ALLOWED_DATABASES)))}")
     if not all(_is_local(host) for key in ("host", "hostaddr") for host in read.get(key, "").split(",")):
         return "its server is not on this machine"
