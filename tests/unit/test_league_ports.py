@@ -4,12 +4,14 @@ application has to write."""
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import inspect
 
 import pytest
 
 from cogno_praxis.league import ports, stores
 from cogno_praxis.league.ports import Delivery, outcome_of
+from cogno_praxis.league.records import SENT_ROOM_NOTICE, SENT_UNCAPPED, Sent, Waiting
 
 
 # ── a send ───────────────────────────────────────────────────────────────────────────────────────────
@@ -112,6 +114,84 @@ def test_a_store_that_misses_a_method_is_told_apart(name):
     for method in METHODS[name]:
         short = type("Short", (), dict.fromkeys(METHODS[name] - {method}, lambda self: None))
         assert not isinstance(short(), protocol)
+
+
+# ── the ledger of sends ──────────────────────────────────────────────────────────────────────────────
+
+class Ledger:
+    """:class:`~cogno_praxis.league.stores.SendLedger` in memory, as its docstrings promise it."""
+
+    def __init__(self):
+        self.lines: "list[Sent]" = []
+
+    def _of(self, scope, kind, ref):
+        return [line for line in self.lines if (line.scope, line.kind, line.ref) == (scope, kind, ref)]
+
+    async def count_day(self, scope, day):
+        return sum(line.ok and line.kind not in SENT_UNCAPPED for line in self.lines
+                   if (line.scope, line.day) == (scope, day))
+
+    async def last_at(self, scope):
+        return max((line.sent_at for line in self.lines
+                    if line.scope == scope and line.kind not in SENT_UNCAPPED), default=None)
+
+    async def record(self, rec, *, at):
+        self.lines.append(dataclasses.replace(rec, id=len(self.lines) + 1, sent_at=at))
+        return self.lines[-1]
+
+    async def reserve(self, rec, *, at):
+        if self._of(rec.scope, rec.kind, rec.ref):
+            return False
+        await self.record(dataclasses.replace(rec, ok=False), at=at)
+        return True
+
+    async def confirm(self, scope, kind, ref, *, at):
+        gone = self._of(scope, kind, ref)
+        self.lines = [dataclasses.replace(line, ok=True, sent_at=at) if line in gone else line
+                      for line in self.lines]
+
+    async def release(self, scope, kind, ref, *, at):
+        gone = [line for line in self._of(scope, kind, ref) if line.sent_at == at and not line.ok]
+        self.lines = [line for line in self.lines if line not in gone]
+
+    async def was_told(self, scope, kind, ref):
+        return any(line.ok for line in self._of(scope, kind, ref))
+
+    async def ref_sent(self, scope, kind, ref):
+        return await self.was_told(scope, kind, ref)
+
+    async def of_kind(self, scope, kind):
+        return [line for line in self.lines if (line.scope, line.kind) == (scope, kind)]
+
+
+def _notice(wait: Waiting, ref: str) -> Sent:
+    return Sent(wait.scope, wait.channel, SENT_ROOM_NOTICE, "2031-03-09", wait.contact, ref)
+
+
+@pytest.mark.asyncio
+async def test_two_people_who_wait_for_the_same_room_are_both_told():
+    ledger = Ledger()
+    assert isinstance(ledger, stores.SendLedger)
+    first, second = (Waiting("scope-1", hero, f"person-{hero}", 2, "telegram", "room-7") for hero in (31, 17))
+    for wait in (first, second):
+        assert await ledger.reserve(_notice(wait, wait.contact), at="2031-03-09T10:00:00")
+        assert not await ledger.reserve(_notice(wait, wait.contact), at="2031-03-09T10:00:01")
+    # One arrives and the other was never tried: only the one that was not tried may be sent again.
+    await ledger.confirm("scope-1", SENT_ROOM_NOTICE, first.contact, at="2031-03-09T10:00:02")
+    await ledger.release("scope-1", SENT_ROOM_NOTICE, second.contact, at="2031-03-09T10:00:00")
+    assert await ledger.was_told("scope-1", SENT_ROOM_NOTICE, first.contact)
+    assert not await ledger.was_told("scope-1", SENT_ROOM_NOTICE, second.contact)
+    assert not await ledger.reserve(_notice(first, first.contact), at="2031-03-09T10:05:00")
+    assert await ledger.reserve(_notice(second, second.contact), at="2031-03-09T10:05:00")
+    assert await ledger.count_day("scope-1", "2031-03-09") == 1
+
+
+@pytest.mark.asyncio
+async def test_the_room_as_the_reference_would_tell_one_person_only():
+    ledger = Ledger()
+    first, second = (Waiting("scope-1", hero, f"person-{hero}", 2, "telegram", "room-7") for hero in (31, 17))
+    assert await ledger.reserve(_notice(first, first.room), at="2031-03-09T10:00:00")
+    assert not await ledger.reserve(_notice(second, second.room), at="2031-03-09T10:00:00")
 
 
 def test_a_title_that_did_not_go_up_is_not_a_member():

@@ -112,7 +112,7 @@ BATCH_SENT = "enviado"
 BATCH_FAILED = "falhou"
 BATCH_STATES = (BATCH_SENDING, BATCH_SENT, BATCH_FAILED)
 #: What the league sends without being asked, by kind. A line of the ledger of sends has one of them.
-SENT_ROOM_NOTICE = "aviso_sala"              # a place in a room, to somebody who waited for it
+SENT_ROOM_NOTICE = "aviso_sala"              # a place in a room, to one person who waited for it
 SENT_TEAM_NOTICE = "aviso_dono"              # to whoever runs the league
 SENT_WELCOME = "boas_vindas"                 # the greeting of the day, in a room
 SENT_NARRATION = "narracao"                  # a recorded scene, in a room
@@ -124,8 +124,9 @@ SENT_GALLERY = "portao"                      # a link of the gallery, in a room
 SENT_TERM = "prazo"                          # a step of a member's own deadline, in private
 SENT_TERM_ROOM = "prazo_sala"                # the line about it in the room
 SENT_PACKAGE = "pacote"                      # what a newcomer gets in private
-SENT_RECEPTION_NOTICE = "recepcao_aviso"     # to who joined the entry room without a certificate
-SENT_RECEPTION_REMOVAL = "recepcao_saida"    # a removal from the entry room
+# The reception is not the entry room: it is who joins the group of an open room.
+SENT_RECEPTION_NOTICE = "recepcao_aviso"     # to who joined such a group without a certificate
+SENT_RECEPTION_REMOVAL = "recepcao_saida"    # a removal from it
 SENT_RECEPTION_TEAM = "recepcao_equipe"      # what one pass over it found, to the team
 SENT_KINDS = (
     SENT_ROOM_NOTICE, SENT_TEAM_NOTICE, SENT_WELCOME, SENT_NARRATION, SENT_HERO_CODE, SENT_TITLE_NOTICE,
@@ -190,7 +191,9 @@ OWNER_DECISIONS: "frozenset[EntryDecision]" = frozenset({
 
 
 # ── the records ──────────────────────────────────────────────────────────────────────────────────────
-# An instant is an ISO string, as the store wrote it, and ``None`` when the thing has not happened.
+# An instant is an ISO string, as the store wrote it, and ``None`` when the thing has not happened. A field
+# that ends in ``_at`` is an instant, and one that ends in ``_on`` is a day. The ``repr`` of a record shows
+# nothing a person typed, no address, and no id of a room or a group, which can have a phone number in it.
 
 @dataclass(frozen=True)
 class Member:
@@ -198,7 +201,7 @@ class Member:
     from, and ``name`` the one the application knows.
 
     * ``title`` and who gave it (:data:`TITLE_SOURCES`), ``age_band`` and ``state``
-      (:data:`MEMBER_STATES`);
+      (:data:`MEMBER_STATES`), which is blocked when nobody says it;
     * ``entry_group`` is the group the first certificate was pasted in, ``""`` for one sent in private.
       Like ``channel``, it is written once;
     * ``sponsor`` is a hero or ``None``, and ``sponsor_set`` tells «said they have none» from «has not
@@ -215,11 +218,11 @@ class Member:
     title: int = 0
     title_by: str = TITLE_BY_CERTIFICATE
     age_band: int = 0
-    state: str = STATE_ACTIVE
+    state: str = STATE_BLOCKED
     title_at: "Optional[str]" = None
     certificate_day: "Optional[str]" = None
     created_at: "Optional[str]" = None
-    entry_group: str = ""
+    entry_group: str = field(default="", repr=False)
     sponsor: "Optional[int]" = None
     sponsor_set: bool = False
     sponsor_confirmed: bool = False
@@ -265,14 +268,14 @@ class Exit:
 @dataclass(frozen=True)
 class Loan:
     """One loan of a sponsor to a protégé, written once. ``hero`` is the protégé, who owes, and ``sponsor``
-    the hero who lent. The numbers are the frozen :class:`~cogno_praxis.league.economy.LoanTerms`; what is
-    still owed is in the book."""
+    the hero who lent. ``opened_on`` is the day it was made. The numbers are the frozen
+    :class:`~cogno_praxis.league.economy.LoanTerms`; what is still owed is in the book."""
 
     scope: str
     hero: int
     sponsor: int
     terms: LoanTerms
-    opened_at: "Optional[str]" = None
+    opened_on: "Optional[str]" = None
 
 
 @dataclass(frozen=True)
@@ -287,11 +290,11 @@ class StoredExam:
 
 @dataclass(frozen=True)
 class Term:
-    """One member's deadline. ``started_on`` is when the clock of this ``round`` began, and the other three
+    """One member's deadline. ``started_at`` is when the clock of this ``round`` began, and the other three
     are when each of :data:`TERM_MARKS` happened in it. With ``out_at`` set, the member is out
     until a new round begins."""
 
-    started_on: "Optional[str]" = None
+    started_at: "Optional[str]" = None
     round: int = 1
     warned_at: "Optional[str]" = None
     alerted_at: "Optional[str]" = None
@@ -321,12 +324,12 @@ class Room:
     ``story`` to ``origin_scene`` are for a room that is told a story."""
 
     scope: str
-    id: str
+    id: str = field(repr=False)
     kind: str = ROOM_OF_TITLE
     name: str = field(default="", repr=False)
     title: "Optional[int]" = None
     channel: str = ""
-    group: str = ""
+    group: str = field(default="", repr=False)
     invite: str = field(default="", repr=False)
     course: str = ""
     minimum: int = 0
@@ -337,7 +340,7 @@ class Room:
     edition: int = 0
     starts_on: "Optional[str]" = None
     ends_on: "Optional[str]" = None
-    parent: str = ""
+    parent: str = field(default="", repr=False)
     origin_scene: str = ""
     created_at: "Optional[str]" = None
     updated_at: "Optional[str]" = None
@@ -353,7 +356,7 @@ class Waiting:
     contact: str = field(default="", repr=False)
     title: int = 0
     channel: str = ""
-    room: "Optional[str]" = None
+    room: "Optional[str]" = field(default=None, repr=False)
     state: str = WAIT_OPEN
     since: "Optional[str]" = None
     told_at: "Optional[str]" = None
@@ -362,13 +365,14 @@ class Waiting:
 
 @dataclass(frozen=True)
 class QueueItem:
-    """One arrival that waits for a reply to the whole room. ``key`` is the hero in text and
-    ``shown_name`` the name that may be said there, ``""`` when the person is not to be named. The store
+    """One arrival that waits for a reply to the whole room. ``key`` is the hero in text, or the ADDRESS of
+    somebody who joined and has no hero, so it is as private as ``contact`` and is never logged.
+    ``shown_name`` is the name that may be said there, ``""`` when the person is not to be named. The store
     gives ``id``, and ``batch`` is ``None`` until a batch takes the item."""
 
     scope: str
     channel: str
-    group: str
+    group: str = field(repr=False)
     subject: str
     key: str = field(default="", repr=False)
     contact: str = field(default="", repr=False)
@@ -388,7 +392,7 @@ class Batch:
     scope: str
     id: str
     channel: str = ""
-    group: str = ""
+    group: str = field(default="", repr=False)
     subject: str = ""
     size: int = 0
     state: str = BATCH_SENDING
@@ -405,7 +409,7 @@ class ReadyGroup:
 
     scope: str
     channel: str
-    group: str
+    group: str = field(repr=False)
     subject: str
     first: str
     last: str
@@ -415,8 +419,12 @@ class ReadyGroup:
 @dataclass(frozen=True)
 class Sent:
     """One line of the ledger of what the league sent without being asked. ``kind`` is one of
-    :data:`SENT_KINDS`, ``day`` the day in the company's zone, and ``ref`` names the event, so the same one
-    is not sent twice. ``ok`` is whether it was delivered."""
+    :data:`SENT_KINDS` and ``day`` the day in the company's zone. ``ok`` is True only when it was delivered:
+    a line without it is a send that failed, or one that was reserved and has no answer yet.
+
+    ``ref`` names the event, so the same one is not sent twice. The ledger takes one reservation for each
+    ``kind`` and ``ref``, so what goes to one person says who in it. That of :data:`SENT_ROOM_NOTICE` is the
+    person who waited, and not the room: two people may wait for the same one."""
 
     scope: str
     channel: str
@@ -424,7 +432,7 @@ class Sent:
     day: str = ""
     contact: str = field(default="", repr=False)
     ref: str = field(default="", repr=False)
-    ok: bool = True
+    ok: bool = False
     id: int = 0
     sent_at: "Optional[str]" = None
 

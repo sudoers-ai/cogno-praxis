@@ -115,9 +115,9 @@ FIELDS = {
     R.TitleRequest: "scope hero from_title to_title origin sponsor state opened_at sponsor_at decided_at "
                     "decided_by",
     R.Exit: "scope hero state left_at by",
-    R.Loan: "scope hero sponsor terms opened_at",
+    R.Loan: "scope hero sponsor terms opened_on",
     R.StoredExam: "rev sheet",
-    R.Term: "started_on round warned_at alerted_at out_at",
+    R.Term: "started_at round warned_at alerted_at out_at",
     R.ActiveMember: "scope hero contact channel title term exams_passed",
     R.Room: "scope id kind name title channel group invite course minimum capacity state story "
             "story_version edition starts_on ends_on parent origin_scene created_at updated_at",
@@ -128,18 +128,46 @@ FIELDS = {
     R.Sent: "scope channel kind day contact ref ok id sent_at",
     R.StoredConfig: "scope data version updated_at updated_by",
 }
-#: What a new record says when the caller leaves it out, apart from the empty values.
+#: What each field is when the caller leaves it out. A field that is not here has to be given. A member nobody
+#: said is active is blocked, and a send nobody said arrived did not.
 DEFAULTS = {
-    R.Member: {"title_by": "cert_site", "state": "active"},
-    R.TitleRequest: {"to_title": 1, "origin": "member", "state": "aberto"},
-    R.Term: {"round": 1}, R.ActiveMember: {"term": R.Term()},
-    R.Room: {"kind": "sala", "state": "planejada"},
-    R.Waiting: {"state": "esperando"}, R.Batch: {"state": "enviando"}, R.Sent: {"ok": True},
+    R.Member: dict(
+        contact="", channel="", name="", title=0, title_by="cert_site", age_band=0, state="blocked",
+        title_at=None, certificate_day=None, created_at=None, entry_group="", sponsor=None,
+        sponsor_set=False, sponsor_confirmed=False, github="", public=False, public_name="", request=None,
+        exit=None, loan=None),
+    R.TitleRequest: dict(
+        from_title=0, to_title=1, origin="member", sponsor=None, state="aberto", opened_at=None,
+        sponsor_at=None, decided_at=None, decided_by=None),
+    R.Exit: dict(left_at=None, by=""),
+    R.Loan: dict(opened_on=None),
+    R.StoredExam: dict(rev=0, sheet=None),
+    R.Term: dict(started_at=None, round=1, warned_at=None, alerted_at=None, out_at=None),
+    R.ActiveMember: dict(contact="", channel="", title=0, term=R.Term(), exams_passed={}),
+    R.Room: dict(
+        kind="sala", name="", title=None, channel="", group="", invite="", course="", minimum=0,
+        capacity=None, state="planejada", story="", story_version=0, edition=0, starts_on=None, ends_on=None,
+        parent="", origin_scene="", created_at=None, updated_at=None),
+    R.Waiting: dict(contact="", title=0, channel="", room=None, state="esperando", since=None, told_at=None,
+                    joined_at=None),
+    R.QueueItem: dict(key="", contact="", shown_name="", outcome="", message="", id=0, batch=None,
+                      received_at=None),
+    R.Batch: dict(channel="", group="", subject="", size=0, state="enviando", attempts=0, created_at=None,
+                  next_attempt_at=None, sent_at=None),
+    R.ReadyGroup: {},
+    R.Sent: dict(day="", contact="", ref="", ok=False, id=0, sent_at=None),
+    R.StoredConfig: dict(data={}, version=0, updated_at=None, updated_by=""),
 }
-SECRETS = {
-    R.Member: "contact name github public_name", R.Exit: "by", R.StoredExam: "sheet",
-    R.ActiveMember: "contact", R.Room: "name invite", R.Waiting: "contact",
-    R.QueueItem: "key contact shown_name", R.Sent: "contact ref", R.StoredConfig: "data updated_by",
+#: The fields that reach a person, a room or a group, and with them the id that can have a phone number in it.
+ADDRESSES = {
+    R.Member: "contact entry_group", R.ActiveMember: "contact", R.Room: "id group invite parent",
+    R.Waiting: "contact room", R.QueueItem: "group key contact", R.Batch: "group", R.ReadyGroup: "group",
+    R.Sent: "contact ref",
+}
+#: What else a record does not show: what a person typed, and who did it.
+TYPED = {
+    R.Member: "name github public_name", R.Exit: "by", R.StoredExam: "sheet", R.Room: "name",
+    R.QueueItem: "shown_name", R.StoredConfig: "data updated_by",
 }
 IDS = [cls.__name__ for cls in FIELDS]
 
@@ -152,27 +180,38 @@ def test_every_record_is_listed():
 def test_the_fields_their_order_and_their_defaults(cls):
     fields = dataclasses.fields(cls)
     assert [f.name for f in fields] == FIELDS[cls].split()
-    for f in fields:
-        if f.default is not dataclasses.MISSING:
-            value = f.default
-        elif f.default_factory is not dataclasses.MISSING:
-            value = f.default_factory()
-        else:
-            continue
-        if f.name in DEFAULTS.get(cls, {}):
-            assert value == DEFAULTS[cls][f.name]
-        else:
-            assert not value, f"{cls.__name__}.{f.name}"
+    missing = dataclasses.MISSING
+    left_out = {f.name: f.default if f.default is not missing else f.default_factory()
+                for f in fields if f.default is not missing or f.default_factory is not missing}
+    # ``0``, ``""``, ``False`` and ``None`` are four answers, so the kind counts as much as the value.
+    assert {name: (type(value), value) for name, value in left_out.items()} == {
+        name: (type(value), value) for name, value in DEFAULTS[cls].items()}
 
 
 @pytest.mark.parametrize("cls", FIELDS, ids=IDS)
 def test_a_record_is_frozen_and_does_not_show_what_a_person_typed(cls):
     record = cls(**{f.name: f"<{f.name}>" for f in dataclasses.fields(cls)})
-    hidden = set(SECRETS.get(cls, "").split())
+    hidden = set(f"{ADDRESSES.get(cls, '')} {TYPED.get(cls, '')}".split())
     for f in dataclasses.fields(cls):
         assert (f"<{f.name}>" in repr(record)) is (f.name not in hidden), f.name
     with pytest.raises(dataclasses.FrozenInstanceError):
         setattr(record, dataclasses.fields(cls)[0].name, "other")
+
+
+@pytest.mark.parametrize("cls", ADDRESSES, ids=lambda cls: cls.__name__)
+def test_no_address_and_no_id_of_a_group_is_printed(cls):
+    marker = "@@ADDRESS@@"
+    hidden = ADDRESSES[cls].split()
+    record = cls(**{**{f.name: 7 for f in dataclasses.fields(cls)}, **dict.fromkeys(hidden, marker)})
+    assert [getattr(record, name) for name in hidden] == [marker] * len(hidden)
+    for shown in (repr(record), str(record), f"{record}", "%s" % (record,), repr([record])):
+        assert marker not in shown and "scope" in shown
+
+
+def test_a_new_field_with_an_address_has_to_be_listed():
+    reaches = {"contact", "group", "room", "parent", "key", "ref", "entry_group", "invite"}
+    for cls, names in FIELDS.items():
+        assert reaches & set(names.split()) <= set(ADDRESSES.get(cls, "").split()), cls.__name__
 
 
 def test_two_records_do_not_share_a_mutable_default():
@@ -183,7 +222,7 @@ def test_two_records_do_not_share_a_mutable_default():
 # ── the contract of a loan ───────────────────────────────────────────────────────────────────────────
 
 def test_a_loan_becomes_the_contract_the_book_repays():
-    loan = R.Loan("scope-1", 31, 17, TERMS, opened_at="2031-01-23")
+    loan = R.Loan("scope-1", 31, 17, TERMS, opened_on="2031-01-23")
     assert R.contract_of(loan) == Contract(sponsor=17, due_on=DUE, repay_pct=45)
     assert R.contract_of_member(R.Member("scope-1", 31, loan=loan)) == R.contract_of(loan)
     assert R.contract_of_member(R.Member("scope-1", 31)) is None
