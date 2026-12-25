@@ -401,8 +401,8 @@ it. They now ask `_by_whole_name`:
   took the first row of the date; it now lists that professor's classes of the day, and `turma` and
   `discipline` bring the answer. A discipline is its whole name, as a professor is: «Orgânica» does not
   move «Inorgânica». Spacing, case and accents aside, and with or without the note a secretary puts after
-  it («Redes - Reposição»), it is the name the refusal lists. Two rows of one class group and one discipline cannot be told apart
-  here, and the refusal says so. `record_class_response` already asked.
+  it («Redes - Reposição»), it is the name the refusal lists. Two rows of one class group and one
+  discipline cannot be told apart here, and the refusal says so. `record_class_response` already asked.
 - **No question comes back to its own answer** (`_ways_out`). Where the name asked about IS a whole
   name, the refusal ends with the call that settles it: «Ana (Ana)» for the one written exactly so,
   «Ana Vendrim (Prof. Ana Vendrim; Dra. Ana Vendrim)» when the two are one person.

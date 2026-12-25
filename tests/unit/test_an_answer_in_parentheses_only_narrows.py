@@ -120,6 +120,8 @@ def test_a_yes_about_a_cell_of_two_people_brings_no_class_of_the_other(door):
 
         said = _refused(fresh(), door, her)
         assert f'"{both}"' in said                           # the cell as the sheet writes it
+        # The cell typed as the sheet writes it, «;» and all, is that cell and no other.
+        assert _act(fresh(), door, f"{her} ({both})") == {subject[both]}
         yes = _calls(said)[0]
         if door in ("pay", "calendar"):
             assert _act(fresh(), door, yes) == allowed
@@ -179,6 +181,32 @@ def test_a_name_in_the_parentheses_that_is_somebody_elses_is_asked_about(door):
                 refusal = _refused(_svc(cells, tab), door, f"{asked} ({said})")
                 assert "is not another way the sheets write " + asked in refusal, (asked, said, refusal)
                 assert "ASK the user" in refusal and not _calls(refusal)
+
+
+@pytest.mark.parametrize("door", _DOORS)
+def test_a_title_the_name_asked_contradicts_is_no_answer_for_it(door):
+    # «Dra. X» with only «Prof. X» on file is a question about whose name it is, and stays one.
+    r = random.Random(12)
+    for _ in range(12):
+        her = _name(r, _HER)
+        asked, theirs = (f"{title} {her}" for title in _one(r, [
+            ("Dra.", "Prof."), ("Prof.", "Dr."), ("Me.", "Profa."), ("Professora", "Esp.")]))
+        for tab in ([], _tab(theirs), _tab(theirs, f"{asked.split()[0]} {_name(r, _HIM)}")):
+            svc = _svc([theirs, _short(r, her)], tab)
+            assert "is not another way the sheets write" in _refused(svc, door, f"{asked} ({theirs})")
+            assert "Did you mean " + theirs in _refused(svc, door, asked) or not tab
+            if tab:                             # her address is under her own title only
+                assert "is not another way" in _refused(svc, door, f"{asked} (p0@example.com)")
+
+
+@pytest.mark.parametrize("door", _DOORS)
+def test_a_cell_with_parentheses_of_its_own_is_asked_for_as_it_is_written(door):
+    r = random.Random(13)
+    for _ in range(12):
+        her, him = _name(r, _HER), _name(r, _HIM)
+        cell = f"{her} ({_one(r, ['Banca', 'substituta', him])})"
+        svc = _svc([her, cell, him], _tab(her, cell, him))
+        assert _act(svc, door, cell) == {"Tema bbb"} and _act(svc, door, her) == {"Tema aaa"}
 
 
 def _may_be(cell: str, name: str) -> bool:
