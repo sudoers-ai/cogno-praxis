@@ -284,6 +284,9 @@ closed word. `docs/LEAGUE.md` describes them, and its examples and the README's 
     shows both addresses to the coordination and asks. `professor="Ana Vendrim (ana@example.com)"`
     says which one a calendar goes to, `professor="Ana Vendrim (Ana Vendrim)"` that it is one person.
     A professor whose own name holds two is told so, and shown neither;
+  - the pay estimate needs the whole name too. «Toledano» alone asked for one Toledano and answered with
+    her remuneration; it is a question now, and so is a class the timetable writes short, which was
+    summed and named under the block;
   - `record_class_response` from the coordination with no `professor` asks whose class it is.
   `tests/unit/test_a_write_or_a_send_needs_a_whole_name.py`.
 - **`coordinator/service.py`**: a `discipline` asked with a number reads that number only: «Cálculo I»
@@ -294,7 +297,7 @@ closed word. `docs/LEAGUE.md` describes them, and its examples and the README's 
   it resolves to nobody and the caller asks. `tests/unit/test_an_agenda_title_is_a_whole_word.py`.
 - **`coordinator/service.py`**: the pay estimate and the faculty record find a teacher by the
   listing's reading (the title dropped, a word more or less, whatever the spacing of the cell), and
-  whatever is written or sent needs the whole name (above). What a caller sees change:
+  a figure, like whatever is written or sent, needs the whole name (above). What a caller sees change:
   - two possible teachers: the estimate refuses and names them; the record shows both;
   - a name that only resembles the one candidate's (a longer one, a skipped or a cut word, a title
     with part of a name) no longer finds nobody, nor pays the shorter record: the estimate asks «Did

@@ -122,10 +122,13 @@ def test_part_of_a_name_that_is_not_a_run_of_its_words_is_asked_about(asked):
 
 
 @pytest.mark.parametrize("asked", ["Quirina", "Valtor", "Quirina Osmir", "osmir  VALTOR"])
-def test_words_that_stand_together_in_one_name_still_answer(asked):
+def test_a_part_of_the_only_name_it_fits_lists_the_rows_and_asks_before_a_figure(asked):
+    # «Valtor» may be a colleague with that family name whom no sheet carries.
     full = "Quirina Osmir Valtor"
     svc = _svc([full, _OTHER], [(full, ""), (_OTHER, "")])
-    assert _pay(svc, asked) == (full, 1)
+    assert _refusal(svc, asked) == _asks(asked, full)
+    assert _record(svc, asked) == [full]
+    assert _pay(svc, full) == (full, 1)
 
 
 def test_another_middle_name_is_another_person():
@@ -138,8 +141,12 @@ def test_another_middle_name_is_another_person():
     assert full not in _refusal(svc, asked)
     assert _record(svc, asked) == []
     for hers in (full, short, f"Professora {full}", f"Professora {short}"):
-        assert _pay(svc, hers) == (full, 2)
         assert _record(svc, hers) == [full]
+    for part in (short, f"Professora {short}"):
+        assert _refusal(svc, part) == _asks(part, full)
+    for whole in (full, f"Professora {full}"):
+        assert _refusal(svc, whole).startswith(f'The schedule writes "{short}", which may be {whole}')
+        assert _pay(svc, f"{whole} ({short})") == (full, 2)
 
 
 # ── the spacing of a cell is no part of a name ───────────────────────────────────────────────
@@ -165,7 +172,8 @@ def test_a_cell_spaced_otherwise_is_still_her_and_not_the_longer_name(cell, aske
 def test_a_part_of_a_name_is_read_in_a_cell_spaced_otherwise():
     svc = _svc(["Belmira  Souto\u00a0 Toledano", _OTHER], [])
     assert len(_listing(svc, "Souto Toledano")) == 1
-    assert _pay(svc, "Souto Toledano")[1] == 1
+    assert "Did you mean Belmira" in _refusal(svc, "Souto Toledano")
+    assert _pay(svc, "Belmira Souto Toledano")[1] == 1
 
 
 def test_a_misspelt_cell_spaced_otherwise_is_still_shown_under_the_declared_name():
@@ -262,14 +270,51 @@ def test_a_part_of_the_timetables_short_spelling_is_a_part_of_the_declared_name(
     # «Souto Toledano» stands together on the timetable, and not in the name the tab declares.
     declared = "Belmira Souto Maior Toledano"
     svc = _svc(["Belmira Souto Toledano", _OTHER], [(declared, "")])
-    assert _pay(svc, "Souto Toledano") == (declared, 1)
+    assert _refusal(svc, "Souto Toledano") == _asks("Souto Toledano", declared)
+    assert "there is no class of theirs to estimate" in _refusal(svc, declared)
+    assert _pay(svc, f"{declared} (Belmira Souto Toledano)") == (declared, 1)
 
 
-def test_the_refusal_names_everybody_the_name_could_be():
-    # The sheet's own spelling, one that contains it, and one it shortens.
-    names = [_BELMIRA, f"{_BELMIRA} Souto", "Belmira Quintar Toledano"]
+@pytest.mark.parametrize("classes, faculty", [
+    ([f"Prof. {_BELMIRA}", _BELMIRA], [(_BELMIRA, "um@example.com")]),       # the title on one row only
+    ([_BELMIRA, f"Dra. {_BELMIRA}"], [(f"Dra. {_BELMIRA}", "")]),
+])
+def test_one_name_with_and_without_a_title_is_one_figure(classes, faculty):
+    svc = _svc(classes, faculty)
+    for asked in (_BELMIRA, next(c for c in classes if c != _BELMIRA)):
+        est = svc.estimate_professor_pay(professor=asked, period="novembro", **_SUPERVISOR)
+        assert int(est.hours) // 4 == 2
+        assert {est.professor, *est.variants} == set(classes) and est.maybe_same == ()
+
+
+def test_the_same_name_under_another_title_is_no_figure():
+    svc = _svc([f"Prof. {_BELMIRA}"], [(f"Prof. {_BELMIRA}", "")])
+    assert _refusal(svc, f"Dra. {_BELMIRA}") == _asks(f"Dra. {_BELMIRA}", f"Prof. {_BELMIRA}")
+
+
+def test_two_addresses_under_one_name_are_no_figure_until_the_caller_says_it_is_one_person():
+    svc = _svc([_BELMIRA], [(_BELMIRA, "um@example.com"), (_BELMIRA, "dois@example.com")])
+    said = _refusal(svc, _BELMIRA)
+    assert said.startswith(f"The professors tab has 2 e-mail addresses for {_BELMIRA}: ")
+    assert f'Nothing was estimated. ASK the user whether it is one person: if it is, call again with ' \
+           f'professor="{_BELMIRA} ({_BELMIRA})"' in said
+    assert _pay(svc, f"{_BELMIRA} ({_BELMIRA})") == (_BELMIRA, 1)
+
+
+def test_a_question_about_a_short_cell_is_about_the_period_asked():
+    svc = _svc([_BELMIRA], [("Belmira Souto Toledano", "")])
+    whole = "Belmira Souto Toledano"
+    assert _refusal(svc, whole).startswith("The schedule writes")
+    est = svc.estimate_professor_pay(professor=whole, period="dezembro", **_SUPERVISOR)
+    assert not est.groups and (est.variants, est.maybe_same) == ((), ())
+
+
+def test_the_refusal_names_everybody_a_part_of_a_name_could_be():
+    # Two that contain it, one it shortens; whoever is called just that is not asked about at all.
+    names = [f"{_BELMIRA} Souto", "Belmira Quintar Toledano", f"Otelo {_BELMIRA}"]
     assert _refusal(_svc(names, []), _BELMIRA).startswith(
-        f'"{_BELMIRA}" matches 3 professors — {names[2]}, {names[0]}, {names[1]}.')
+        f'"{_BELMIRA}" matches 3 professors — {names[1]}, {names[0]}, {names[2]}.')
+    assert _pay(_svc([_BELMIRA, *names], []), _BELMIRA) == (_BELMIRA, 1)
 
 
 def test_a_part_of_two_names_is_still_refused():

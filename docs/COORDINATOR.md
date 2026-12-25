@@ -299,19 +299,24 @@ rather than reading the whole faculty back.
 The two sections above taught the LISTING to read a name; the estimate and the faculty record still
 matched a plain substring. So «Professor Belmira Toledano» and «Belmira Souto Toledano» listed two
 classes, had no faculty record, and were «No professor matching…» when the coordination asked what
-she is owed. The three doors now ask `_professor_designates`:
+she is owed. The three doors now ask `_professor_designates`, and the estimate, whose answer is a
+figure about one person, takes only the whole name for an answer:
 
 | door | asked of | two people fit | the name only resembles one person's |
 |---|---|---|---|
 | `get_professor_schedule` (`_visible`) | each class's professor cell | both, each line with its name | shown, each line with its name |
-| `estimate_professor_pay` (`_resolve_professor`) | each person (`_people_designated` over `_professor_groups`) | refused, both named: one figure cannot be about two people | asked: «Did you mean …?» |
+| `estimate_professor_pay` (`_resolve_professor`) | each person (`_people_designated` over `_professor_groups`) | refused, both named: one figure cannot be about two people | asked: «Did you mean …?», a part of the name included |
 | `get_professor_info` | each person the professors tab declares (`_declared_people`) | both, each record with its name | shown, each record with its name |
 
-- **A figure needs a name that identifies** (`_identifies`): whole words that stand together in one
-  spelling of the person («Toledano», «Belmira Toledano»), or the same name once the titles are
-  dropped. A word more, a word skipped, a word cut or a title with part of a name may be a colleague
-  the sheets do not hold, so the estimate's refusal names the candidate and asks. The name it
-  proposes is then an answer.
+- **A figure needs the whole name**, as a write or a send does (`_by_whole_name`, next section): one
+  person's remuneration must not go out under a colleague's name. «Toledano», «Belmira», a word more, a
+  word skipped or cut may be a colleague the sheets do not hold, so the estimate's refusal names the
+  candidate and asks. The name it proposes is then an answer.
+- **A class written short is asked about, not summed.** With «Belmira Toledano» on the timetable for a
+  declared «Belmira Souto Toledano», the estimate asks whether those classes are hers. «Belmira Souto
+  Toledano (Belmira Toledano)» sums them and the block names the spelling; «Belmira Souto Toledano
+  (Belmira Souto Toledano)» leaves them out and the block says so. The faculty's estimate (`"*"`) still
+  joins them and names them, as before.
 - **The person is asked, not their short spelling.** With «Belmira Toledano» on the timetable for a
   declared «Belmira Souto Toledano», «Belmira Quintar Toledano» fits the short spelling only: it is
   another name, and the estimate and the record find nobody. The listing reads each cell alone, so it

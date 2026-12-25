@@ -235,18 +235,34 @@ def test_NOTHING_JOINS_WITHOUT_A_DECLARATION_and_the_empty_tab_is_the_live_shape
 
 
 # ── asking BY NAME: the door that returned half a month ───────────────────────────────
-def test_asking_BY_EITHER_SPELLING_answers_with_the_WHOLE_month_under_the_declared_name():
-    """The measured defect at the by-name door: a two-word spelling is not a substring of the
-    four-word one it abbreviates, so asking by the short spelling matched only the short rows
-    and returned HALF the remuneration, under a header carrying the person's name and no
-    warning. Either spelling now answers with every class, under the declared name."""
+def test_asking_BY_A_PART_OF_THE_NAME_is_asked_back_and_never_answers_half_a_month():
+    """The measured defect at the by-name door: asking by the short spelling matched only the short
+    rows and returned HALF the remuneration, under a header carrying the person's name and no
+    warning. A part of a name is now a question, whoever it fits, and so are the classes written
+    short under the whole one: they may be a colleague's, and leaving them out in silence would be
+    the half month again. The caller who says they are hers gets every class."""
+    import pytest
+
+    from cogno_praxis.coordinator import CoordinatorError
     rows = [_class("02", "Helena Quintar"), _class("09", HELENA)]
     svc = _svc(rows, FACULTY)
-    for asked in ("Helena Quintar", HELENA, "helena quintar", "Quintar"):
-        est = svc.estimate_professor_pay(period="2026-09", professor=asked, **OVERSIGHT)
-        assert est.professor == HELENA, asked
-        assert (est.hours, est.base) == (8, 960.0), asked
-        assert est.variants == ("Helena Quintar",), asked
+    for asked in ("Helena Quintar", "helena quintar", "Quintar", "Helena"):
+        with pytest.raises(CoordinatorError, match=f"Did you mean {HELENA}. ASK the user"):
+            svc.estimate_professor_pay(period="2026-09", professor=asked, **OVERSIGHT)
+    with pytest.raises(CoordinatorError) as question:
+        svc.estimate_professor_pay(period="2026-09", professor=HELENA, **OVERSIGHT)
+    assert str(question.value) == (
+        f'The schedule writes "Helena Quintar", which may be {HELENA} or somebody else. Nothing was '
+        f"estimated. ASK the user whether it is the same person: if it is, call again with "
+        f'professor="{HELENA} (Helena Quintar)"; if it is not, with professor="{HELENA} ({HELENA})".')
+    whole = svc.estimate_professor_pay(period="2026-09", professor=f"{HELENA} (Helena Quintar)",
+                                       **OVERSIGHT)
+    assert (whole.professor, whole.hours, whole.base) == (HELENA, 8, 960.0)
+    assert (whole.variants, whole.maybe_same) == (("Helena Quintar",), ())
+    # …and the caller who says they are not gets the other half, which says what it left out.
+    half = svc.estimate_professor_pay(period="2026-09", professor=f"{HELENA} ({HELENA})", **OVERSIGHT)
+    assert (half.professor, half.hours, half.variants) == (HELENA, 4, ())
+    assert half.maybe_same == ("Helena Quintar",)
 
 
 def test_a_name_matching_TWO_PEOPLE_is_still_refused_never_summed():
