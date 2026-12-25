@@ -2,6 +2,7 @@
 
 ## Unreleased — the voice prompts carry no emoji clause; `league`: public names, course tokens and the entry block; `scheduler`: the reader of the appointment listing
 ## Unreleased — the voice prompts carry no emoji clause; `league`: public names, course tokens, the entry block, and stories, narrations and plays
+## Unreleased — the voice prompts carry no emoji clause; `league`: public names, course tokens, the entry block, stories, narrations, plays, exams and the practice lab
 
 ### Added
 
@@ -41,9 +42,24 @@
   `private_link` builds the link from a room to the private chat. The modules are imported by path, not from
   `cogno_praxis.league`. They send nothing, store nothing and read no clock. `docs/LEAGUE.md`
   describes them; its examples and the README's run as tests.
+- **`league.exam`**: an exam in a private chat as an immutable record. The questions are asked one at a
+  time, each with its own time; how many, the pass mark, the weights, the times and the waits are the
+  caller's `ExamConfig`, which has no default for any of them. The clock is the arrival time the caller
+  passes in; the score is an exact fraction, and a score below the pass mark is never shown as the mark;
+  a verdict that is missing or malformed leaves the exam ungraded instead of failed, and the attempt is
+  not spent.
+- **`league.lab`** and **`league.lab_summary`**: the judging of a practice lab without a model
+  (`check_answer`, `read_package`, `check_pair`, `choose_variation`), with the caller's own limits of
+  tries (`AttemptLimits`); an answer sheet whose refusals name the question and a code, never the answer
+  (`validate_answer_sheet`), and whose public view has nothing that depends on the answers, not even a
+  fingerprint (`public_answer_sheet`); the rating in a short reply (`read_rating`) and the counts per
+  stage (`summarize_lab`), which name nobody. `docs/LEAGUE.md` describes the three modules.
+- **`cogno_praxis.textfold`**: `fold`, the accent-and-case fold for comparing two texts.
 
 ### Changed
 
+- The bookkeeper's search and the scheduler's name checker fold through `cogno_praxis.textfold.fold`
+  instead of a copy each. The answers are the same, and both modules still have the name `_fold`.
 - **`prompts/voice.txt` of `sdr`, `seller`, `closer`, `aftersales`, `scheduler` and `admin`**: the
   voice prompts no longer carry their own emoji clause; a host that wants one supplies it. In the four
   sales prompts the clause leaves the style bullet and the rest of the bullet stays; in

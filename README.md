@@ -391,6 +391,7 @@ code is a value the host can branch on.
 | **`league.grade`** | the work grade and the final grade, exact until a single rounding rule, from a `Rubric` and a `GradeConfig` the caller supplies (the weights belong to the discipline, not to the library) |
 | **`league.sponsor`** | the sponsor-chain rules and the gates they open, and the short `AFIL-XXXX-XXXX` sponsor code a member hands a newcomer to name them as its sponsor — eight Crockford-base32 symbols, no check digit (existence and single use are the host's record), and deliberately NOT surfaced from free text by `league.scan` |
 | **`league.story`**, **`league.narration`**, **`league.rotation`**, **`league.play`**, **`league.private_link`** | telling a story to a group: the shape of a story and of its recorded narrations, with a tolerant reader and a strict gate each; which part of a call goes out next, read back from the references of the past sends; a story on a schedule; and the link that opens the private chat. Imported by module path; a save they refuse raises `league.errors.LeagueDataError` with a closed word. See [`docs/LEAGUE.md`](docs/LEAGUE.md) |
+| **`league.exam`**, **`league.lab`**, **`league.lab_summary`** | an exam of timed questions as an immutable record, under rules the caller writes down, graded by exact fractions and failing closed when a verdict is missing; the judging of a practice lab — an answer, a pasted package, a pair of certificates, an answer sheet whose public view has nothing that depends on its answers; and its counts per stage. Imported by module path. See [`docs/LEAGUE.md`](docs/LEAGUE.md) |
 
 The engine modules in use, each with invented data (these examples run as tests):
 
@@ -429,6 +430,36 @@ assert play.preview(settings, left, datetime(2030, 1, 8, 8, 0), 3)[0]["date"] ==
 # league.private_link: the way from the room to the private chat
 assert private_link.private_link("telegram", {"private": {"tg": "@example_bot"}}, "room a") == (
     "https://t.me/example_bot?start=liga_room-a")
+```
+
+```python
+from datetime import datetime, timedelta, timezone
+from cogno_praxis.league import exam, lab, lab_summary
+
+# league.exam: the rules are the application's, and none has a default
+rules = exam.ExamConfig(
+    release=True, pass_pct=65, weights={"junior": 3, "mid": 4, "senior": 5},
+    minutes={"junior": 9, "mid": 7, "senior": 8}, retry_hours=30, attempts=2, cooldown_days=12,
+    composition=((exam.JUNIOR, exam.HARD),), tolerance=timedelta(seconds=45),
+    abandoned_after=timedelta(minutes=20))
+now = datetime(2030, 1, 7, 12, 0, tzinfo=timezone.utc)
+sheet = exam.start(exam.show_rules(None, rules, now), rules, [exam.Item("q1", "junior", open=False)], now)
+sheet, when = exam.answer(sheet, rules, now + timedelta(minutes=2), "B", correct=True)
+sheet = exam.grade(sheet, rules, {}, {}, now + timedelta(minutes=2))
+assert (when, sheet.state, sheet.score) == (exam.ON_TIME, exam.PASSED, 100)
+
+# league.lab: an answer is judged by fixed rules, and the public view of a sheet has no answers
+question = lab.Question("steps", lab.NUMBER)
+assert lab.check_answer(question, "1.200", ["1200"]) == lab.RIGHT
+assert lab.max_attempts(question, lab.AttemptLimits(two_options=2, more_options=4, number=5, word=6)) == 5
+answers = {"perguntas": [{"id": "steps", "tipo": lab.NUMBER, "aceitas": ["1200"]}]}
+lab.validate_answer_sheet(answers)
+assert "1200" not in repr(lab.public_answer_sheet(answers))
+
+# league.lab_summary: a rating out of a short reply, and counts that name nobody
+assert lab_summary.read_rating("4/5, the second step was hard") == (4, True)
+counts = lab_summary.summarize_lab([{"example_course:1": {"nota": 4}}, {"example_course:1": {"nota": 5}}])
+assert counts["cursos"][0]["etapas"][0]["nota_media"] == 4.5
 ```
 
 See [`docs/HOST_INTEGRATION.md` §9](docs/HOST_INTEGRATION.md).

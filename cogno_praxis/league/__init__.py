@@ -30,6 +30,9 @@ re-exported here, because their verbs only say what they do next to the module's
 * :mod:`cogno_praxis.league.rotation` — which parts of a call go out next to a group.
 * :mod:`cogno_praxis.league.play` — a story's calls on a schedule.
 * :mod:`cogno_praxis.league.private_link` — the link from a room to the private chat.
+* :mod:`cogno_praxis.league.exam` — an exam's rules, one person's record of it, the clock and the score.
+* :mod:`cogno_praxis.league.lab` — the judging of a practice lab's answers, package and certificates.
+* :mod:`cogno_praxis.league.lab_summary` — a practice lab in counts that name nobody.
 """
 
 from cogno_praxis.league.coins import (

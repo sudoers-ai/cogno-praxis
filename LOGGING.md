@@ -134,8 +134,11 @@ the narrator and the three commercial personas (SDR, SELLER, AFTERSALES) log not
 - `cogno_praxis.league.economy`
 - `cogno_praxis.league.entry`
 - `cogno_praxis.league.errors`
+- `cogno_praxis.league.exam`
 - `cogno_praxis.league.grade`
 - `cogno_praxis.league.keys`
+- `cogno_praxis.league.lab`
+- `cogno_praxis.league.lab_summary`
 - `cogno_praxis.league.names`
 - `cogno_praxis.league.narration`
 - `cogno_praxis.league.play`
@@ -160,6 +163,7 @@ the narrator and the three commercial personas (SDR, SELLER, AFTERSALES) log not
 - `cogno_praxis.scheduler.stores`
 - `cogno_praxis.sdr`
 - `cogno_praxis.seller`
+- `cogno_praxis.textfold`
 
 ## What a line carries
 

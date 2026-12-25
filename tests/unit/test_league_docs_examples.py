@@ -11,7 +11,8 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 PAGES = ("docs/LEAGUE.md", "README.md")
 #: The modules of the engine, each with an example in the README.
-ENGINE = ("story", "narration", "rotation", "play", "private_link")
+ENGINE = ("story", "narration", "rotation", "play", "private_link",
+          "exam", "lab", "lab_summary")
 
 
 def _examples(page: str) -> "list[str]":
