@@ -20,6 +20,7 @@ from cogno_praxis.league import check
 from cogno_praxis.league import pack as P
 from cogno_praxis.league.keys import LEVELS, make_opening_code
 from cogno_praxis.league.pack import Course, PackRefused, Problem, load_pack
+from cogno_praxis.league.question_bank import BankGrammar, QuestionLines
 from cogno_praxis.league.texts import SHARED_TEXTS, Texts, TextSpec
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -81,7 +82,7 @@ def test_a_package_shows_no_name_and_no_text(tmp_path):
     folder = _write(tmp_path, {
         "league.json": _league(name=SECRET, titles=[SECRET] * 7, badges={"3": SECRET},
                                courses=[{"id": "c_1", "name": SECRET, "steps": 0}],
-                               documents={"questions": f"a {SECRET}", "exams": f"b {SECRET}"}),
+                               documents={"questions": f"a {SECRET}:", "exams": f"b {SECRET}:"}),
         "texts/en.json": {**FILES["texts/en.json"], "example.greeting": SECRET}})
     assert SECRET not in repr(load_pack(folder))
 
@@ -156,6 +157,10 @@ BROKEN = {
                  ({L: _league(badges=[SECRET])}, [(L, "badges", "bad_type")]),
                  ({L: _league(badges={"1": 7})}, [(L, "badges.1", "bad_type")]),
                  ({L: _league(documents=SECRET)}, [(L, "documents", "bad_type")]),
+                 ({L: _league(documents={"questions": "Bank:", "exams": SECRET})},
+                  [(L, "documents.exams", "bad_type")]),
+                 ({L: _league(documents={"questions": f" {SECRET}:", "exams": ":"})},
+                  [(L, "documents.questions", "bad_type"), (L, "documents.exams", "bad_type")]),
                  ({L: _league(parts=SECRET)}, [(L, "parts", "bad_type")]),
                  ({L: _league(own_texts={**OWN, "example.more": SECRET})}, [(L, "example.more", "bad_type")]),
                  ({L: _league(own_texts={**OWN, "example.more": {"audience": SECRET}})},
@@ -176,11 +181,13 @@ BROKEN = {
                   ({L: _league(languages=["en", "en"])}, [(L, "languages", "key_twice")]),
                   ({L: _league(courses=[COURSE, {**COURSE, "name": SECRET}])},
                    [(L, "courses.example_course", "key_twice")]),
-                  ({L: _league(documents={"questions": "Exam", "exams": "EXAM 2"})},
+                  ({L: _league(documents={"questions": "Exam:", "exams": "EXAM: 2:"})},
                    [(L, "documents", "key_twice")]),
-                  ({L: _league(documents={"questions": "EXAM 2", "exams": "Exam"})},
+                  ({L: _league(documents={"questions": "EXAM: 2:", "exams": "Exam:"})},
                    [(L, "documents", "key_twice")]),
-                  ({L: _league(documents={"questions": "Prová", "exams": "prova"})},
+                  ({L: _league(documents={"questions": "Próva:", "exams": "prova:"})},
+                   [(L, "documents", "key_twice")]),
+                  ({L: _league(documents={"questions": "The  exam:", "exams": "the exam :"})},
                    [(L, "documents", "key_twice")])],
     "key_unknown": [({L: _league(answers=SECRET)}, [(L, "answers", "key_unknown")]),
                     ({L: {**_league(), f"{SECRET} a": 1}}, [(L, "?", "key_unknown")]),
@@ -201,7 +208,7 @@ BROKEN = {
                     ({L: _league(titles=KeyError, own_texts=KeyError), T: {}},
                      [(L, "titles", "key_missing"), (L, "own_texts", "key_missing")]),
                     ({L: _league(courses=[{"id": "c1", "name": SECRET}])}, [(L, "courses", "key_missing")]),
-                    ({L: _league(documents={"exams": SECRET})}, [(L, "documents", "key_missing")]),
+                    ({L: _league(documents={"exams": f"{SECRET}:"})}, [(L, "documents", "key_missing")]),
                     ({L: _league(own_texts={**OWN, "example.more": {}})},
                      [(L, "example.more", "key_missing")]),
                     ({T: {k: v for k, v in TEXTS.items() if k != "example.receipt"}},
@@ -216,7 +223,7 @@ BROKEN = {
                    ({L: _league(titles=[*"abcdef", ""])}, [(L, "titles", "text_empty")]),
                    ({L: _league(courses=[{**COURSE, "name": ""}])},
                     [(L, "courses.example_course", "text_empty")]),
-                   ({L: _league(documents={"questions": "", "exams": "x"})},
+                   ({L: _league(documents={"questions": "", "exams": "x:"})},
                     [(L, "documents.questions", "text_empty")]),
                    ({T: {**TEXTS, "example.greeting": "\n"}}, [(T, "example.greeting", "text_empty")]),
                    ({W: {**PHRASES, "unnamed": ""}}, [(W, "unnamed", "text_empty")])],
@@ -258,6 +265,25 @@ def test_a_folder_that_is_refused(tmp_path, capsys, files, found):
     assert check.main([str(folder)]) == check.REFUSED == 1
     out = capsys.readouterr()
     assert out.err == "" and out.out.splitlines() == [f"{f}: {k or '-'}: {r}" for f, k, r in found]
+
+
+@pytest.mark.parametrize("mark", [
+    "Exam:", "Prova  final:", "exam :", "Exam: 2:", "Exam", ":", " Exam:", "Exam: ", "\u00a0:"], ids=ascii)
+def test_a_package_and_a_grammar_take_the_same_marks(tmp_path, mark):
+    lines = QuestionLines(course="Course", question="Question", answer="Answer", why="Why", material="Material",
+                          max_material=90)
+
+    def taken(read) -> bool:
+        try:
+            read()
+        except (PackRefused, ValueError):
+            return False
+        return True
+
+    folder = _write(tmp_path, {L: _league(documents={"questions": "Bank of questions:", "exams": mark})})
+    assert taken(lambda: load_pack(folder)) is taken(lambda: BankGrammar(
+        title=mark, sections={"First": LEVELS[0]}, level_words={LEVELS[0]: "first"}, id_letters={LEVELS[0]: "F"},
+        lines=lines, steps="Steps", extras="Extras"))
 
 
 def test_a_folder_says_everything_at_once(tmp_path):

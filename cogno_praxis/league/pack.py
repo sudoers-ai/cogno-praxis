@@ -11,7 +11,8 @@ is where it writes them::
 :func:`load_pack` reads the folder and answers a :class:`Pack`, or refuses the whole of it with
 :class:`~cogno_praxis.league.texts.PackRefused` and every problem it found. A problem is a file, a key and
 a closed word (:data:`REASONS`), never the value. A file, a key or a field that has no place in a package
-is a problem too, so there is nowhere to leave a question or an answer key by mistake.
+is a problem too, so there is nowhere to leave a question or an answer key by mistake. ``documents`` has the
+words each kind of document begins its title with, and they end in a colon, as in the grammars that read them.
 
 ``parts`` names the modules of the engine the league uses (:data:`PARTS`), and with them the texts the
 package must have, those each module declares in its ``TEXTS``. ``own_texts`` declares the ones only the
@@ -38,6 +39,7 @@ from typing import TYPE_CHECKING, Any, Optional
 from cogno_praxis.league.keys import TITLE_DECISION_BASE
 from cogno_praxis.league.phrasebook import Phrasebook, phrase_defects
 from cogno_praxis.league.promotion import MAX_TITLE
+from cogno_praxis.league.question_bank import _title_words
 from cogno_praxis.league.texts import (
     BAD_TYPE,
     FILE_MISSING,
@@ -61,7 +63,6 @@ from cogno_praxis.league.texts import (
     wording_problems,
 )
 from cogno_praxis.league.tokens import is_course
-from cogno_praxis.textfold import fold
 
 if TYPE_CHECKING:
     from cogno_praxis.league.phrasebook import Words
@@ -126,7 +127,7 @@ class Pack:
     titles: "tuple[str, ...]" = field(repr=False)           # exactly seven
     courses: "tuple[Course, ...]"
     badges: "Mapping[int, str]" = field(repr=False)
-    documents: "Mapping[str, str]" = field(repr=False)      # title prefixes: "questions", "exams"
+    documents: "Mapping[str, str]" = field(repr=False)      # how each title begins, with its «:»
     parts: "tuple[str, ...]"                                # the engine modules this package serves
     specs: "tuple[TextSpec, ...]" = field(repr=False)       # what those ask for, and the application's own
     wording: "Mapping[str, Mapping[str, str]]" = field(repr=False)
@@ -305,13 +306,19 @@ class _League:
             return {}
         given = self._data["documents"]
         self._keys(given, _DOCUMENTS, _DOCUMENTS, "documents")
-        out = {key: self._name(given[key], f"documents.{key}") for key in _DOCUMENTS if key in given}
-        if len(out) == len(_DOCUMENTS) and all(out.values()):
-            # A document is told apart by how its title begins. If one of these begins the other, an exam
-            # would be read as a document of questions, and its answers with it.
-            questions, exams = (fold(out[key]).strip() for key in _DOCUMENTS)
-            if questions.startswith(exams) or exams.startswith(questions):
-                self._bad("documents", KEY_TWICE)
+        out: "dict[str, str]" = {}
+        marks: "list[str]" = []
+        for key in _DOCUMENTS:
+            if key in given and (name := self._name(given[key], f"documents.{key}")):
+                out[key] = name
+                try:                # the rule of the grammars these are given to, so that none refuses one later
+                    marks.append(" ".join(_title_words(name)) + ":")
+                except ValueError:
+                    self._bad(f"documents.{key}", BAD_TYPE)
+        # A document is told apart by how its title begins. If one of these begins the other, an exam would be
+        # read as a document of questions, and its answers with it.
+        if len(marks) == len(_DOCUMENTS) and (marks[0].startswith(marks[1]) or marks[1].startswith(marks[0])):
+            self._bad("documents", KEY_TWICE)
         return out
 
     def _parts(self) -> "tuple[tuple[str, ...], tuple[TextSpec, ...]]":
