@@ -373,6 +373,16 @@ package's own files (`docs/ADMIN.md`).
 The integration tests read two more, never the library: `COGNO_TEST_PG_DSN` and the libpq
 variables (`PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD`) — see the README, «Development».
 
+### Whose appointments a call may read
+
+Send `identity_id` and `role` with every `list_appointments`, `cancel_appointment` and
+`reschedule_appointment`. A `GUEST` reads the bookings whose `guest_id` is their id, an `EMPLOYEE`
+the agenda whose `host_id` is, an oversight role all of them. A role scoped to its own rows with a
+blank id owns none: the list is empty and a change is refused. A booking made for somebody with no
+id has no owner either, so only an oversight role and the professional read it afterwards. With no
+`role` at all the call is not scoped by one, and with no id and no filter either it lists the whole
+scope: that is the standalone demo, not a way to say «a visitor».
+
 ## 9. A pure rule package has no server to connect (`league`)
 
 `cogno_praxis.league` is not a vertical: it is a pure rule package — the token reading, code

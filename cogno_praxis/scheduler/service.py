@@ -18,6 +18,7 @@ import uuid
 from datetime import date, timedelta
 from typing import Callable, Iterable, Optional
 
+from cogno_praxis.authorship import caller_id, recorded_by
 from cogno_praxis.scheduler.catalog import CatalogItem, resolve_item_token, services_for_choice
 from cogno_praxis.scheduler.engine import (
     AvailabilityEngine,
@@ -836,6 +837,10 @@ class SchedulerService:
         scoped to its OWN bookings, never the whole scope: a blank role must not widen
         visibility. Only the standalone/demo path (no identity and no role) sees everything.
 
+        **A role that is scoped to its own rows, with no id, owns none**: a GUEST, an EMPLOYEE or an
+        unknown role whose ``identity_id`` is blank gets an empty list — never the bookings nobody
+        owns, never a professional's blocks (:mod:`cogno_praxis.authorship`).
+
         By default only the LIVE agenda is returned — ``ACTIVE_STATUS`` (PENDING/CONFIRMED).
         Terminal rows (CANCELED/COMPLETED) are hidden so a stale cancellation never leaks into
         the reply (the parent's ``status != 'CANCELED'`` default; here also drops COMPLETED so
@@ -849,15 +854,16 @@ class SchedulerService:
         self._sweep_expired()      # past-dated LIVE rows terminalize before ANY view resolves
         if role is not None:
             r = role.upper()
-            if r == GUEST_ROLE:
-                appts = self.store.list(guest_id=identity_id or "")
-            elif r == EMPLOYEE_ROLE:
-                appts = self.store.list(host_id=identity_id or "")
-            elif r in OVERSIGHT_ROLES:
+            if r in OVERSIGHT_ROLES:
                 appts = self.store.list()         # unscoped oversight — all agendas in scope
+            elif not caller_id(identity_id):
+                appts = []                        # nobody owns nothing, and the store is not asked
+            elif r == EMPLOYEE_ROLE:
+                appts = self.store.list(host_id=identity_id)
             else:
-                # unknown role → fail-safe to the narrowest view (own bookings), never "see all"
-                appts = self.store.list(guest_id=identity_id or "")
+                # a GUEST; and an unknown role → fail-safe to the same narrowest view (own
+                # bookings), never "see all"
+                appts = self.store.list(guest_id=identity_id)
         elif identity_id and host_id is None and guest_id is None and with_name is None:
             # Role OMITTED but the caller is AUTHENTICATED (an identity, no explicit filter).
             # It must not fall through to the whole scope — an authenticated caller whose role
@@ -865,7 +871,7 @@ class SchedulerService:
             # narrowest view, as the unknown-role branch does). The standalone/demo path (no
             # identity AND no role) keeps full visibility below, and an explicit
             # host_id/guest_id/with_name filter is still honoured there (internal/test use).
-            appts = self.store.list(guest_id=identity_id)
+            appts = self.store.list(guest_id=identity_id) if caller_id(identity_id) else []
         else:
             appts = self.store.list(host_id=host_id, guest_id=guest_id, with_name=with_name)
         if status is not None and status.strip():
@@ -886,6 +892,7 @@ class SchedulerService:
         # an unknown id is refused with the services. A service id otherwise passes through — this
         # slice does not yet book by its duration (a later change does).
         self._guard_service_id(service_id)
+        guest_id = caller_id(guest_id)         # recorded without the blanks around it
         # The agenda is decided ONCE, here, against the catalogue — and ``host_name`` is read as
         # the professional the client NAMED, not as a display label to copy down. A call whose id
         # and name are two different people is refused before anything is written.
@@ -999,9 +1006,9 @@ class SchedulerService:
         if r in OVERSIGHT_ROLES:
             return
         if r == GUEST_ROLE:
-            owned = bool(identity_id) and appt.guest_id == identity_id
+            owned = recorded_by(appt.guest_id, identity_id)
         elif r == EMPLOYEE_ROLE:
-            owned = bool(identity_id) and appt.host_id == identity_id
+            owned = bool(caller_id(identity_id)) and appt.host_id == identity_id
         else:
             owned = False    # unknown role → deny (fail-safe, mirrors list's narrowest view)
         if not owned:

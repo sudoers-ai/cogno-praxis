@@ -154,6 +154,14 @@ by which a privileged change waits for the administrator's decision. No tool rea
   door records an author without them, and a row already stored with one is still read, changed and
   removed by the person it names. Nothing else is folded: `EMP-1` and `emp-1` are two people. A
   store of your own compares the same way (`recorded_by(row_author, identity_id)`).
+- **`scheduler`: a GUEST with no id is answered an empty agenda.** `list_appointments` with the role
+  `GUEST`, `EMPLOYEE` or one it does not know, and a blank `identity_id`, lists nothing, whatever the
+  filters: not the bookings taken for somebody with no id, and not a professional's blocks. A host
+  that sends that role with an empty id now reads «No appointments found.» where it could read those
+  rows. To show such a visitor their booking, give them a stable id and pass it as `guest_id` when
+  booking. A call with no role is not scoped by one, so send the role with every call that has it.
+  Nothing changes for an oversight role or for a caller with an id. A guest's id follows the rule
+  above: `book` records it without the blanks around it, and both stores compare without them.
 - **`bookkeeper.server`: importing the module opens nothing.** The server is built only when the
   module is run (`python -m cogno_praxis.bookkeeper.server`), as the scheduler's and the companies
   vertical's already were. The module-level `mcp` is gone: `build_server(service)` is the way to one.

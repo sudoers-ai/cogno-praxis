@@ -188,6 +188,31 @@ def test_two_sided_visibility_survives_postgres():
     store.close()
 
 
+def test_a_guest_with_no_id_reads_no_row_and_a_blank_around_an_id_is_not_part_of_it():
+    store = _drop_and_store("acme")
+    store.add_host(Host("dr_silva", "Dr. Tavorin", "GP"))
+    svc = SchedulerService(store, today=lambda: _TODAY)
+    nobodys = svc.book("dr_silva", "2026-07-01", "09:00", "Zilda")          # a booking with no owner
+    (block,) = svc.block_schedule("dr_silva", "2026-07-01", start_time="10:00")
+    mine = svc.book("dr_silva", "2026-07-01", "11:00", "Ana", guest_id=" g-1 ")
+    other = svc.book("dr_silva", "2026-07-01", "14:00", "Bob", guest_id="g-10")
+    assert store.get(mine.appointment_id).guest_id == "g-1"                 # recorded without them
+    with psycopg.connect(DSN, autocommit=True) as c:                        # a row written before
+        c.execute("UPDATE appointments SET guest_id = 'g-1 ' WHERE appointment_id = %s",
+                  (mine.appointment_id,))
+    for blank in (None, "", "  "):
+        assert svc.list_appointments(identity_id=blank, role="GUEST", include_history=True) == []
+    for blank in ("", "  "):
+        assert store.list(guest_id=blank) == []
+    for caller in ("g-1", " g-1"):
+        assert [a.appointment_id for a in svc.list_appointments(identity_id=caller, role="GUEST")] \
+            == [mine.appointment_id]
+    assert svc.cancel(mine.appointment_id, identity_id="g-1", role="GUEST")[1]
+    assert {a.appointment_id for a in store.list()} \
+        == {nobodys.appointment_id, block.appointment_id, mine.appointment_id, other.appointment_id}
+    store.close()
+
+
 def test_concurrent_booking_of_one_slot_yields_exactly_one_appointment():
     """The check-then-insert race, closed by ``ux_appt_active_slot``.
 

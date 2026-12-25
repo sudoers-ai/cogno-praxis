@@ -15,6 +15,7 @@ from typing import Optional
 
 import psycopg
 
+from cogno_praxis.authorship import caller_id, recorded_by
 from cogno_praxis.logsafe import id_sha
 from cogno_praxis.scheduler.store import ACTIVE_STATUS, Appointment, Host, SlotTakenError
 
@@ -370,19 +371,26 @@ class PgAppointmentStore:
 
     def list(self, *, host_id: Optional[str] = None, guest_id: Optional[str] = None,
              with_name: Optional[str] = None) -> list[Appointment]:
+        if guest_id is not None and not caller_id(guest_id):
+            return []                    # nobody's bookings: a blank id owns no row, and no block
         sql = f"SELECT {_APPT_COLS} FROM appointments WHERE scope = %s"
         params: list = [self._scope]
         if host_id is not None:
             sql += " AND host_id = %s"
             params.append(host_id)
         if guest_id is not None:
-            sql += " AND guest_id = %s"
-            params.append(guest_id)
+            # The table only narrows: a row whose guest CONTAINS the id, so one stored with a blank
+            # around it is among them. `recorded_by` decides, below, as it does in every store.
+            sql += " AND strpos(guest_id, %s) > 0"
+            params.append(caller_id(guest_id))
         if with_name is not None:
             sql += " AND lower(with_name) = lower(%s)"
             params.append(with_name)
         sql += " ORDER BY date, time"
-        return [_appt(r) for r in self._conn.execute(sql, params).fetchall()]
+        found = [_appt(r) for r in self._conn.execute(sql, params).fetchall()]
+        if guest_id is None:
+            return found
+        return [a for a in found if recorded_by(a.guest_id, guest_id)]
 
     def update(self, appointment: Appointment) -> None:
         a = appointment
