@@ -126,7 +126,7 @@ def test_a_part_of_the_only_name_it_fits_lists_the_rows_and_asks_before_a_figure
     # «Valtor» may be a colleague with that family name whom no sheet carries.
     full = "Quirina Osmir Valtor"
     svc = _svc([full, _OTHER], [(full, ""), (_OTHER, "")])
-    assert _refusal(svc, asked) == _asks(asked, full)
+    assert _refusal(svc, asked) == _asks(" ".join(asked.split()), full)
     assert _record(svc, asked) == [full]
     assert _pay(svc, full) == (full, 1)
 

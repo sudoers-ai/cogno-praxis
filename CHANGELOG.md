@@ -296,6 +296,8 @@ closed word. `docs/LEAGUE.md` describes them, and its examples and the README's 
   - «No class found» is not said about a day whose class may be that professor's: a cell with fewer
     words of the name, with another title, or with two professors («Ana Vendrim / Otelo Brisalvo»)
     is asked about, as a class written short is;
+  - a refusal repeats at most 100 characters of the name asked, on one line and with no control
+    character;
   - `record_class_response` from the coordination with no `professor` asks whose class it is.
   `tests/unit/test_a_write_or_a_send_needs_a_whole_name.py`.
 - **`honorifics.py`**: «Prof.ª», «Dr.ª», «Me.», «Ma.», «Mestra», «MSc», «PhD» and «Esp.» before a name

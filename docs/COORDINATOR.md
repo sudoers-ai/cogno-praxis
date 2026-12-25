@@ -387,6 +387,8 @@ it. They now ask `_by_whole_name`:
 - **No question comes back to its own answer** (`_ways_out`). Where the name asked about IS a whole
   name, the refusal ends with the call that settles it: «Ana (Ana)» for the one written exactly so,
   «Ana Vendrim (Prof. Ana Vendrim; Dra. Ana Vendrim)» when the two are one person.
+- **A refusal repeats the name asked on one line and cut** (`_shown`): 100 characters, no control or
+  invisible character, no double quote. A model reads that sentence.
 - **The calendar's other refusals keep their words**: no address on file, an address that is not one,
   no upcoming classes. A part of a name that has no address to go to is still told that.
 - **In the registry of identities** the address used is the one under that professor's whole name. A

@@ -450,6 +450,25 @@ def _drop_leading_title(tokens: "tuple[str, ...]") -> "tuple[str, ...]":
     return tokens[i:] if i < len(tokens) else tokens
 
 
+#: How much of a name somebody typed a refusal repeats. Longer than any name; shorter than a page.
+_SHOWN = 100
+
+
+def _clean(text: str) -> str:
+    """``text`` on one line, with no character a screen does not show (Unicode ``C*``: controls, zero
+    width, direction marks) and no double quote, which is what closes a name in a refusal."""
+    kept = (" " if unicodedata.category(c) == "Cc" else c for c in text
+            if unicodedata.category(c) == "Cc" or unicodedata.category(c)[0] != "C")
+    return " ".join("".join(kept).replace('"', "'").split())
+
+
+def _shown(name: str) -> str:
+    """A name AS ASKED, for a refusal to repeat: :func:`_clean`, and at most :data:`_SHOWN` long. A
+    model reads the sentence, so what was typed does not get to fill it, or to add lines to it."""
+    text = _clean(name)
+    return text if len(text) <= _SHOWN else text[:_SHOWN - 1].rstrip() + "…"
+
+
 def _spelled(name: str) -> str:
     """``name`` folded, with ONE space between its words. A cell typed with two spaces, a tab or a
     non-breaking space is the same name; :func:`_norm` alone strips the ends only."""
@@ -1102,12 +1121,16 @@ class _Asked:
     addresses: "tuple[str, ...]" = ()         # of the professors tab, said to be this person's
 
     @property
+    def shown(self) -> str:
+        return _shown(self.name)
+
+    @property
     def said(self) -> "frozenset[str]":
         return frozenset(map(_spelled, self.spellings))
 
     def with_answer(self, *more: str) -> str:
         """The argument that gives this answer without losing the ones already given."""
-        return f'{self.name} ({"; ".join((*self.addresses, *self.spellings, *more))})'
+        return f'{self.shown} ({"; ".join(map(_clean, (*self.addresses, *self.spellings, *more)))})'
 
 
 def _mailboxes(rows: "Iterable[tuple[str, dict[str, str]]]",
@@ -1255,13 +1278,13 @@ def _ask_if_hers(asked: _Asked, rows: "Iterable[ClassEntry]", *, nothing: str,
     """The refusal of a write, a send or a figure whose only classes — or some of them — stand under
     a spelling that MAY be the person named. It says how each answer is given, so it is asked once:
     ``otherwise`` is what follows from «no» where that person has no class under her whole name."""
-    cells = list(dict.fromkeys(" ".join(e.professor.split()) for e in rows))
+    cells = list(dict.fromkeys(_clean(e.professor) for e in rows))
     written = " and ".join(f'"{cell}"' for cell in cells)
     return CoordinatorError(
-        f"The schedule writes {written}, which may be {asked.name} or somebody else. Nothing was "
+        f"The schedule writes {written}, which may be {asked.shown} or somebody else. Nothing was "
         f"{nothing}. ASK the user whether it is the same person: if it is, call again with "
         f'professor="{asked.with_answer(*cells)}"; if it is not, '
-        + (otherwise or f'with professor="{asked.with_answer(asked.name)}"') + ".")
+        + (otherwise or f'with professor="{asked.with_answer(asked.shown)}"') + ".")
 
 
 def _ask_which_mailbox(asked: _Asked, boxes: "Sequence[tuple[str, ...]]", *,
@@ -1273,36 +1296,36 @@ def _ask_which_mailbox(asked: _Asked, boxes: "Sequence[tuple[str, ...]]", *,
     answer = (f"which address is right: if it is one person, call again with that address, as in "
               f'professor="{asked.with_answer(boxes[0][0])}"' if nothing == "sent" else
               f"whether it is one person: if it is, call again with "
-              f'professor="{asked.with_answer(asked.name)}"')
+              f'professor="{asked.with_answer(asked.shown)}"')
     return CoordinatorError(
-        f"The professors tab has {len(boxes)} e-mail addresses for {asked.name}: {which}. That may "
+        f"The professors tab has {len(boxes)} e-mail addresses for {asked.shown}: {which}. That may "
         f"be one person, or two with the same name. Nothing was {nothing}. ASK the user {answer}; if "
         f"it is not, the sheets have to tell the two names apart first.")
 
 
-def _ask_whose(target: str, near: "Sequence[ProfessorGroup]", *, what: str,
+def _ask_whose(asked: _Asked, near: "Sequence[ProfessorGroup]", *, what: str,
                nothing: str) -> "CoordinatorError":
-    """The refusal of a write or a send whose ``target`` is nobody's whole name: it names who it
+    """The refusal of a write or a send whose name ``asked`` is nobody's whole name: it names who it
     could be, so the question can be asked, and says that nothing was done."""
-    names = ", ".join(g.canonical for g in near)
+    names = ", ".join(_clean(g.canonical) for g in near)
     who = (f"More than one professor matches that name: {names}." if len(near) > 1 else
-           f'"{target}" is not the whole name of a professor here. Did you mean {names}?')
+           f'"{asked.shown}" is not the whole name of a professor here. Did you mean {names}?')
     return CoordinatorError(f"{who} Nothing was {nothing}. ASK the user whose {what} it is, then "
-                            f"call again with the full name.{_ways_out(target, near)}")
+                            f"call again with the full name.{_ways_out(asked, near)}")
 
 
-def _ways_out(target: str, near: "Sequence[ProfessorGroup]") -> str:
+def _ways_out(asked: _Asked, near: "Sequence[ProfessorGroup]") -> str:
     """How to ask for somebody the full name cannot reach, because it is the very name that was asked
     about (:func:`_by_whole_name`): without it the question would come back to its own answer."""
-    name = _untitled(target)
-    bearers = [" ".join(g.canonical.split()) for g in near if name in _whole_names(g)]
+    name, target = _untitled(asked.name), asked.name
+    bearers = [_clean(g.canonical) for g in near if name in _whole_names(g)]
     exact = [c for c in bearers if _spelled(c) == _spelled(target)] or (
         bearers if len(bearers) == 1 and _titles_agree(target, bearers[0]) else [])
-    out = (f' For the one written exactly "{exact[0]}", call with professor="{target} ({exact[0]})".'
+    out = (f' For the one written exactly "{exact[0]}", call with professor="{asked.shown} ({exact[0]})".'
            if exact and len(near) > 1 else "")
     if len(bearers) > 1:
         out += (f' If {" and ".join(bearers)} are one person, call with '
-                f'professor="{target} ({"; ".join(bearers)})".')
+                f'professor="{asked.shown} ({"; ".join(bearers)})".')
     return out
 
 
@@ -2621,7 +2644,7 @@ class CoordinatorService:
                                name for g in same for name in g.maybe_same
                                if _spelled(name) not in map(_spelled, (h.canonical for h in same)))),
                            declared=tuple(key for g in same for key in g.declared))
-        target, words = asked.name, _name_tokens(asked.name)
+        target, words = asked.shown, _name_tokens(asked.name)
         if _title_alone(words):
             # A title alone is nobody. Where the sheet itself writes that word in SEVERAL names
             # («Professor A», «Professor B») the refusal that lists them is the more useful one;
@@ -2634,14 +2657,14 @@ class CoordinatorService:
                 f'No professor matching "{target}" in the schedule or the faculty records — '
                 f"nothing to estimate under that name. Check the spelling or list the faculty.")
         if len(hits) > 1:
-            names = ", ".join(g.canonical for g in hits)
+            names = ", ".join(_clean(g.canonical) for g in hits)
             raise CoordinatorError(
                 f'"{target}" matches {len(hits)} professors — {names}. Name one of '
                 f"them; an estimate that summed them would be one figure about two people."
-                f"{_ways_out(target, hits)}")
+                f"{_ways_out(asked, hits)}")
         raise CoordinatorError(
             f'No professor matching "{target}" in the schedule or the faculty records — '
-            f"nothing to estimate under that name. Did you mean {hits[0].canonical}? ASK the "
+            f"nothing to estimate under that name. Did you mean {_clean(hits[0].canonical)}? ASK the "
             f"user, and call again with that name only if they confirm it.")
 
     def estimate_professor_pay(self, *, professor: str = "", role: str = "",
@@ -3148,7 +3171,7 @@ class CoordinatorService:
                         refused += 1
         if found:
             if oversight and not same:
-                raise _ask_whose(asked.name, near, what="calendar", nothing="sent")
+                raise _ask_whose(asked, near, what="calendar", nothing="sent")
             told = {a.casefold() for a in asked.addresses}
             return next((a for a in found if a.casefold() in told), found[0]), RECIPIENT_FROM_SHEET
         if refused:
@@ -3243,7 +3266,7 @@ class CoordinatorService:
         name = _untitled(target)
         address = next((a for label, a in hits if not same or _untitled(label) == name), "")
         if address and not same:
-            raise _ask_whose(target, near or wanted, what="calendar", nothing="sent")
+            raise _ask_whose(asked, near or wanted, what="calendar", nothing="sent")
         return address
 
     def _prepare_calendar(
@@ -3282,7 +3305,7 @@ class CoordinatorService:
         # caller means whoever they named (empty = the whole master schedule), everyone else is
         # pinned to themselves. Reading it as "the named one, else me" would quietly turn a
         # supervisor's master-schedule request into their own calendar.
-        target = asked.name if oversight else identity_label.strip()
+        target = asked.shown if oversight else identity_label.strip()
         if oversight and not target:
             raise CoordinatorError(
                 "Name the professor whose calendar to send — a calendar is one person's, so "
@@ -3331,7 +3354,7 @@ class CoordinatorService:
                 f"the calendar. This is a missing address, not a failure — ask them to have it "
                 f"recorded. Nothing was sent.")
         if near and not same:
-            raise _ask_whose(target, near, what="calendar", nothing="sent")
+            raise _ask_whose(asked, near, what="calendar", nothing="sent")
         if maybe:
             raise _ask_if_hers(asked, maybe, nothing="sent")
         if sender is None:
@@ -3453,7 +3476,7 @@ class CoordinatorService:
         groups = self._professor_groups(entries, None)
         same, near = _by_whole_name(asked, groups, faculty)
         if near and not same:
-            raise _ask_whose(asked.name, near, what="class", nothing="changed")
+            raise _ask_whose(asked, near, what="class", nothing="changed")
         self._one_mailbox(asked, same, faculty, nothing="changed")
         hers, maybe = _rows_of(same, asked, entries)
         return hers, [*maybe, *(e for e in _faint_rows(same, asked, groups, entries)
@@ -3466,7 +3489,7 @@ class CoordinatorService:
         the class of ``maybe`` is, where one may be theirs, and otherwise ``sentence``."""
         there = [e for e in maybe if _date_matches(e.when, e.date_str, day)]
         return (_ask_if_hers(asked, there, nothing="changed",
-                             otherwise=f"{asked.name} has no class on {day}") if there
+                             otherwise=f"{asked.shown} has no class on {day}") if there
                 else CoordinatorError(sentence))
 
     @staticmethod
