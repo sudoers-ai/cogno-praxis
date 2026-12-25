@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased — the voice prompts carry no emoji clause; `league`: public names, course tokens, the entry block, stories, narrations, plays, exams, the practice lab and the token book; `scheduler`: the reader of the appointment listing; `admin`: administrative changes awaiting a decision
+## Unreleased — the voice prompts carry no emoji clause; `league`: public names, course tokens, the entry block, stories, narrations, plays, exams, the practice lab and the token book; `scheduler`: the reader of the appointment listing; `admin`: administrative changes awaiting a decision; `seller`: orders
 
 ### Added — `admin`: administrative changes awaiting a decision
 
@@ -99,6 +99,13 @@ by which a privileged change waits for the administrator's decision. No tool rea
   flourish, no jargon», and the ⚠️ that marks a line of a list keeps its own rule. No other rule
   moved.
   `tests/unit/test_voice_prompts_leave_emoji_to_the_host.py` pins it.
+
+### Added — `seller`: what a sale leaves behind
+
+- **`cogno_praxis.seller.orders`**: `Order`, `OrderEvent`, `PaidByCustomer`, the `OrderStore` port
+  and `InMemoryOrderStore`, with `transition_reason` and `valid_ref`. The total is a `Decimal` and
+  nothing else enters; the status moves are a closed table with a closed set of refusal reasons;
+  only `staff` re-opens an order marked `paid` by mistake; every move writes one event.
 
 ## 0.1.20 — `league`: the `AFIL-` sponsor code
 

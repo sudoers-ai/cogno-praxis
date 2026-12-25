@@ -501,6 +501,20 @@ asyncio.run(main())
 
 See [`docs/HOST_INTEGRATION.md` §9](docs/HOST_INTEGRATION.md).
 
+## Selling: what a sale leaves behind (no server, imported in process)
+
+The **SELLER** persona is prompts only and never charges. What the sale leaves behind is a set of
+**rules, ports and in-memory stores** under `cogno_praxis.seller`, which a host imports and drives
+itself: no FastMCP server, no tool, no network, no model, no database, and no log line. A
+persistent adapter, the encryption at rest, the routes and every sentence a person reads are the
+host's.
+
+| Module | What it is |
+|---|---|
+| **`seller.orders`** | the order a charge is raised against: an exact `Decimal` total (a float is refused at construction), the closed table of status moves, the staff-only undo of a mistaken `paid`, one event per move, and the `OrderStore` port with its in-memory store |
+
+See [`docs/SELLER.md`](docs/SELLER.md).
+
 ## Quickstart — a complete agent in 15 minutes
 
 The fastest way to *feel* the whole stack: `examples/secretary_demo.py` runs the
@@ -655,6 +669,8 @@ Every `.md` of this repository.
   administrator persona: its
   two tools, why the tool surface is read from the source, the closed rules of a change's size, and
   the three-layer summary. Wiring it into a host is the host's.
+- [`docs/SELLER.md`](docs/SELLER.md) — what a sale leaves behind: the order and its moves; the
+  library's half and the host's.
 - [`docs/BOOKKEEPER_PLAN.md`](docs/BOOKKEEPER_PLAN.md) — **historical.** The approved plan that
   ported the bookkeeper, in three phases across this repository and the host. It names files in
   other repositories and a count of tools that has since grown; `docs/BOOKKEEPER.md` is the
