@@ -298,6 +298,10 @@ closed word. `docs/LEAGUE.md` describes them, and its examples and the README's 
     is asked about, as a class written short is;
   - `record_class_response` from the coordination with no `professor` asks whose class it is.
   `tests/unit/test_a_write_or_a_send_needs_a_whole_name.py`.
+- **`honorifics.py`**: «Prof.ª», «Dr.ª», «Me.», «Ma.», «Mestra», «MSc», «PhD» and «Esp.» before a name
+  are titles for the coordinator (`QUERY_NAME_TITLES`), so a class under «Me. Ana Vendrim» is found by
+  her name. «Me.» and «Ma.» need the dot: «Ma» is a name. A host that reads the same table, or pins its
+  contents in a test, has these words too. New: `title_kind`, what a title says whatever its gender.
 - **`coordinator/service.py`: one's own pay is read by one rule for every role.** A coordinator
   registered as «Ana» who asked what they earn was given the classes of «Mariana»: the oversight role
   read their own name as part of a name. `estimate_professor_pay` now reads a caller's own classes as

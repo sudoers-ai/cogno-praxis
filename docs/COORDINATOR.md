@@ -350,7 +350,9 @@ it. They now ask `_by_whole_name`:
 - **A title that differs is a difference** (`_titles_agree`). «Dra. Ana Vendrim» is not «Prof. Ana
   Vendrim»: with only the second on file the door asks, and with both the title asked decides and
   the bare name asks. A title only one side carries says nothing, and neither does its gender in the
-  name asked: a request translated into English arrives «Professor …» for a «professora».
+  name asked: a request translated into English arrives «Professor …» for a «professora». The titles
+  are `honorifics.QUERY_NAME_TITLES`, with «Prof.ª», «Me.», «Ma.», «MSc», «PhD» and «Esp.»; one written
+  AFTER the name («Ana Vendrim, PhD») is not taken off, and that cell is asked about.
 - **ONE person, named in full** — spacing, case and accents aside — against the fullest
   spelling the sheets have of each. «Professora Ana Vendrim» mails Ana Vendrim's calendar, which used
   to answer «no e-mail address on file». The classes it touches are those written with a whole name of
