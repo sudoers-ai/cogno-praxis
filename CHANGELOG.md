@@ -196,10 +196,12 @@ closed word. `docs/LEAGUE.md` describes them, and its examples and the README's 
     them and asks. `turma` and `discipline`, new and optional on the tool and on the service, say which;
     the discipline by its whole name, so «Orgânica» does not move «Inorgânica»;
   - «No class found» is not said about a day whose class may be that professor's: a cell with fewer
-    words of the name, with another title, or with two professors («Ana Vendrim / Otelo Brisalvo»)
-    is asked about, as a class written short is;
+    words of the name, with another title, with two professors («Ana Vendrim / Otelo Brisalvo») or with
+    a note («Ana Vendrim (substituta)») is asked about, as a class written short is;
+  - the calendar goes to the address the caller confirmed or to none, and an address alone does not say
+    that two rows of the tab are one person: the pay estimate, the swap and the answer ask for the name;
   - a refusal repeats at most 100 characters of the name asked and of each cell of the sheets, on one
-    line and with no control character;
+    line, between quotes and with no control character;
   - `record_class_response` from the coordination with no `professor` asks whose class it is.
   - **What a host has to do**: pass `professor` on as it came, and confirm with the user before an answer
     in parentheses is used. A question writes out the call that answers it, and nothing a door receives

@@ -382,13 +382,20 @@ it. They now ask `_by_whole_name`:
   names»).
 - **An empty day is said only where nothing on it could be hers** (`_faint_rows`). A cell with fewer
   words of the name, with another title, or with several professors («Ana Vendrim / Otelo Brisalvo»)
-  is asked about in the same words, unless the professors tab declares it as somebody else's name. A
-  cell with her whole name beside another is asked about even when she has other classes.
+  is asked about in the same words, unless the professors tab declares it as somebody else's name; of a
+  cell with several, each name is held against the tab. A cell with her whole name beside another, or
+  beside a note, is asked about even when she has other classes: «Ana Vendrim (substituta)», «Ana
+  Vendrim - EAD» and one name per line are read as the names they hold (`_names_in`), and the pay
+  estimate and the calendar never leave such a class out without saying so. In the parentheses of an
+  answer, that cell is typed whole.
 - **Two mailboxes under one name may be two people** (`_mailboxes`, `_ask_which_mailbox`): two rows of
   the professors tab with no address in common. The calendar used to go to the first. The door shows
   both to the coordination, which reads that column anyway, and takes the answer beside the name:
   «Ana Vendrim (ana@example.com)» for a calendar, «Ana Vendrim (Ana Vendrim)» to say that it is one
-  person. An address the tab does not hold under that very name is no answer. Two NAMES with different
+  person. An address the tab does not hold under that very name is no answer, and one it holds in a cell
+  with others («a2; a3») is refused as not one address: the calendar goes to the address confirmed or to
+  none. An address alone does not say that two rows are one person, so the estimate, the swap and the
+  answer to an invitation still ask for the name. Two NAMES with different
   addresses («Prof. Ana Vendrim» and «Dra. Ana Vendrim») are two people whatever the answer: no call
   joins them and no question offers one (`_apart`). A professor sending
   their own calendar is told there are several, and shown none: one may be a namesake's.
@@ -407,7 +414,8 @@ it. They now ask `_by_whole_name`:
   name, the refusal ends with the call that settles it: «Ana (Ana)» for the one written exactly so,
   «Ana Vendrim (Prof. Ana Vendrim; Dra. Ana Vendrim)» when the two are one person.
 - **A refusal repeats the name asked, and every cell of the sheets, on one line and cut** (`_shown`): 100
-  characters, no control or invisible character, no double quote. A model reads that sentence. The call
+  characters, no control or invisible character, no double quote of its own, and between double quotes in
+  every question. A model reads that sentence, and a cell can read as an instruction. The call
   it proposes still finds a cell it had to cut.
 - **The calendar's other refusals keep their words**: no address on file, an address that is not one,
   no upcoming classes. A part of a name that has no address to go to is still told that.
