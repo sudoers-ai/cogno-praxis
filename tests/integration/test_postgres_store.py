@@ -214,7 +214,8 @@ def test_a_guest_with_no_id_reads_no_row_and_a_blank_around_an_id_is_not_part_of
         c.execute("UPDATE appointments SET guest_id = 'g-1 ' WHERE appointment_id = %s",
                   (mine.appointment_id,))
     for blank in (None, "", "  "):
-        assert svc.list_appointments(identity_id=blank, role="GUEST", include_history=True) == []
+        with pytest.raises(SchedulerError, match="no identity"):        # refused, not an empty agenda
+            svc.list_appointments(identity_id=blank, role="GUEST", include_history=True)
     for blank in ("", "  "):
         assert store.list(guest_id=blank) == []
     for caller in ("g-1", " g-1"):
