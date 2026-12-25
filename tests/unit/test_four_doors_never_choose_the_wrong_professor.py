@@ -344,8 +344,8 @@ _NAMED = re.compile(r"Did you mean (.+?)\? |professors — (.+?)\. Name one|that
 
 def _answers(said: str) -> "list[str]":
     """The calls a refusal proposes: the arguments it writes out, and the names it lists."""
-    listed = [name for found in _NAMED.finditer(said) for name in "".join(
-        filter(None, found.groups())).split(", ")]
+    listed = [name for found in _NAMED.finditer(said) for name in re.findall(
+        r'"([^"]+)"', "".join(filter(None, found.groups())))]
     return list(dict.fromkeys([*_PROPOSED.findall(said), *listed]))
 
 

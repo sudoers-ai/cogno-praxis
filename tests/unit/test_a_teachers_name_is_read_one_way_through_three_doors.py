@@ -80,7 +80,7 @@ def _refusal(svc: CoordinatorService, name: str) -> str:
 def _asks(asked: str, candidate: str) -> str:
     """The estimate's question, whole: a model reads this sentence."""
     return (f'No professor matching "{asked}" in the schedule or the faculty records — nothing to '
-            f"estimate under that name. Did you mean {candidate}? ASK the user, and call again "
+            f'estimate under that name. Did you mean "{candidate}"? ASK the user, and call again '
             f"with that name only if they confirm it.")
 
 
@@ -145,7 +145,7 @@ def test_another_middle_name_is_another_person():
     for part in (short, f"Professora {short}"):
         assert _refusal(svc, part) == _asks(part, full)
     for whole in (full, f"Professora {full}"):
-        assert _refusal(svc, whole).startswith(f'The schedule writes "{short}", which may be {whole}')
+        assert _refusal(svc, whole).startswith(f'The schedule writes "{short}", which may be "{whole}"')
         assert _pay(svc, f"{whole} ({short})") == (full, 2)
 
 
@@ -194,7 +194,7 @@ def test_a_cell_spaced_otherwise_is_still_her_and_not_the_longer_name(cell, aske
 def test_a_part_of_a_name_is_read_in_a_cell_spaced_otherwise():
     svc = _svc(["Belmira  Souto\u00a0 Toledano", _OTHER], [])
     assert len(_listing(svc, "Souto Toledano")) == 1
-    assert "Did you mean Belmira" in _refusal(svc, "Souto Toledano")
+    assert 'Did you mean "Belmira Souto Toledano"' in _refusal(svc, "Souto Toledano")
     assert _pay(svc, "Belmira Souto Toledano")[1] == 1
 
 
@@ -317,7 +317,7 @@ def test_the_same_name_under_another_title_is_no_figure():
 def test_two_addresses_under_one_name_are_no_figure_until_the_caller_says_it_is_one_person():
     svc = _svc([_BELMIRA], [(_BELMIRA, "um@example.com"), (_BELMIRA, "dois@example.com")])
     said = _refusal(svc, _BELMIRA)
-    assert said.startswith(f"The professors tab has 2 e-mail addresses for {_BELMIRA}: ")
+    assert said.startswith(f'The professors tab has 2 e-mail addresses for "{_BELMIRA}": ')
     assert f'Nothing was estimated. ASK the user whether it is one person: if it is, call again with ' \
            f'professor="{_BELMIRA} ({_BELMIRA})"' in said
     assert _pay(svc, f"{_BELMIRA} ({_BELMIRA})") == (_BELMIRA, 1)
@@ -327,7 +327,7 @@ def test_two_addresses_under_one_name_are_no_figure_until_the_caller_says_it_is_
 def test_a_figure_of_no_classes_is_asked_about_where_a_cell_may_be_hers(cell):
     asked = f"Prof. {_BELMIRA}"
     svc = _svc([cell], [(asked, ""), ("Belmira Quostral", "")])
-    assert _refusal(svc, asked).startswith(f'The schedule writes "{cell}", which may be {asked}')
+    assert _refusal(svc, asked).startswith(f'The schedule writes "{cell}", which may be "{asked}"')
     assert _pay(svc, f"{asked} ({cell})") == (asked, 1)
 
 
@@ -343,7 +343,7 @@ def test_the_refusal_names_everybody_a_part_of_a_name_could_be():
     # Two that contain it, one it shortens; whoever is called just that is not asked about at all.
     names = [f"{_BELMIRA} Souto", "Belmira Quintar Toledano", f"Otelo {_BELMIRA}"]
     assert _refusal(_svc(names, []), _BELMIRA).startswith(
-        f'"{_BELMIRA}" matches 3 professors — {names[1]}, {names[0]}, {names[2]}.')
+        f'"{_BELMIRA}" matches 3 professors — "{names[1]}", "{names[0]}", "{names[2]}".')
     assert _pay(_svc([_BELMIRA, *names], []), _BELMIRA) == (_BELMIRA, 1)
 
 
@@ -370,7 +370,7 @@ def test_one_word_others_carry_is_asked_about_once():
     # «Belmira» is a whole name here, and a first name of two others.
     svc = _svc(["Belmira", _BELMIRA, "Belmira Quostral"], [])
     said = _refusal(svc, "Belmira")
-    assert said.startswith('"Belmira" matches 3 professors — Belmira, Belmira Quostral, ')
+    assert said.startswith('"Belmira" matches 3 professors — "Belmira", "Belmira Quostral", ')
     assert said.endswith(
         ' For the one written exactly "Belmira", call with professor="Belmira (Belmira)".')
     assert _pay(svc, "Belmira (Belmira)") == ("Belmira", 1)
@@ -380,7 +380,7 @@ def test_a_name_only_the_timetable_writes_shorter_than_two_declared_ones_is_aske
     one, two = "Belmira Souto Toledano", "Belmira Edel Toledano"
     svc = _svc([_BELMIRA, one, two], [(one, ""), (two, "")])
     said = _refusal(svc, _BELMIRA)
-    assert said.startswith(f'"{_BELMIRA}" matches 3 professors — {two}, {one}, {_BELMIRA}.')
+    assert said.startswith(f'"{_BELMIRA}" matches 3 professors — "{two}", "{one}", "{_BELMIRA}".')
     assert f'call with professor="{_BELMIRA} ({_BELMIRA})".' in said
     assert _pay(svc, f"{_BELMIRA} ({_BELMIRA})") == (_BELMIRA, 1)
 
@@ -388,7 +388,8 @@ def test_a_name_only_the_timetable_writes_shorter_than_two_declared_ones_is_aske
 def test_the_declared_name_it_shortens_is_in_the_question_whatever_its_title():
     svc = _svc([_BELMIRA], [("Prof. Belmira Souto Toledano", "")])
     said = _refusal(svc, _BELMIRA)
-    assert said.startswith(f'"{_BELMIRA}" matches 2 professors — {_BELMIRA}, Prof. Belmira Souto Toledano.')
+    assert said.startswith(
+        f'"{_BELMIRA}" matches 2 professors — "{_BELMIRA}", "Prof. Belmira Souto Toledano".')
     assert _pay(svc, f"{_BELMIRA} ({_BELMIRA})") == (_BELMIRA, 1)
 
 
@@ -396,7 +397,7 @@ def test_one_person_under_two_titles_can_be_said_to_be_one():
     names = [f"Prof. {_BELMIRA}", f"Dra. {_BELMIRA}"]
     svc = _svc(names, [])
     said = _refusal(svc, _BELMIRA)
-    assert said.endswith(f' If {names[1]} and {names[0]} are one person, call with '
+    assert said.endswith(f' If "{names[1]}" and "{names[0]}" are one person, call with '
                          f'professor="{_BELMIRA} ({names[1]}; {names[0]})".')
     assert _pay(svc, f"{_BELMIRA} ({names[1]}; {names[0]})")[1] == 2
 
@@ -406,7 +407,7 @@ def test_the_calendars_destination_does_not_read_a_resemblance():
     svc = _one_belmira()
     for whole in (_BELMIRA, f"Professor {_BELMIRA}"):
         assert svc.calendar_recipient(professor=whole, **_SUPERVISOR)[0] == "belmira@example.com"
-    with pytest.raises(CoordinatorError, match=f"Did you mean {_BELMIRA}. Nothing was sent"):
+    with pytest.raises(CoordinatorError, match=f'Did you mean "{_BELMIRA}". Nothing was sent'):
         svc.calendar_recipient(professor="Belmira Souto Toledano", **_SUPERVISOR)
 
 

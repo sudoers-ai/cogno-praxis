@@ -247,12 +247,12 @@ def test_asking_BY_A_PART_OF_THE_NAME_is_asked_back_and_never_answers_half_a_mon
     rows = [_class("02", "Helena Quintar"), _class("09", HELENA)]
     svc = _svc(rows, FACULTY)
     for asked in ("Helena Quintar", "helena quintar", "Quintar", "Helena"):
-        with pytest.raises(CoordinatorError, match=f"Did you mean {HELENA}. ASK the user"):
+        with pytest.raises(CoordinatorError, match=f'Did you mean "{HELENA}". ASK the user'):
             svc.estimate_professor_pay(period="2026-09", professor=asked, **OVERSIGHT)
     with pytest.raises(CoordinatorError) as question:
         svc.estimate_professor_pay(period="2026-09", professor=HELENA, **OVERSIGHT)
     assert str(question.value) == (
-        f'The schedule writes "Helena Quintar", which may be {HELENA} or somebody else. Nothing was '
+        f'The schedule writes "Helena Quintar", which may be "{HELENA}" or somebody else. Nothing was '
         f"estimated. ASK the user whether it is the same person: if it is, call again with "
         f'professor="{HELENA} (Helena Quintar)"; if it is not, with professor="{HELENA} ({HELENA})".')
     whole = svc.estimate_professor_pay(period="2026-09", professor=f"{HELENA} (Helena Quintar)",

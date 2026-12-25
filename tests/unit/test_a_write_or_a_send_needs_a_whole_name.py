@@ -93,7 +93,7 @@ _DOORS = pytest.mark.parametrize("door, what, nothing", [
 def test_letters_two_names_share_do_nothing_and_name_them_both(
         door, what, nothing, day, later, asked):
     assert _refused(door, _svc(day, later=later), asked) == (
-        f"More than one professor matches that name: {_ANA}, {_MARIANA}. Nothing was {nothing}. "
+        f'More than one professor matches that name: "{_ANA}", "{_MARIANA}". Nothing was {nothing}. '
         f"ASK the user whose {what} it is, then call again with the full name.")
 
 
@@ -102,7 +102,7 @@ def test_letters_two_names_share_do_nothing_and_name_them_both(
 def test_a_family_name_two_people_carry_does_nothing(door, what, nothing, day):
     svc = _svc(day, tab=[*_TAB, ("Otelo Vendrim", "otelo@example.com")])
     said = _refused(door, svc, "Vendrim")
-    assert said.startswith(f"More than one professor matches that name: {_ANA}, Otelo Vendrim.")
+    assert said.startswith(f'More than one professor matches that name: "{_ANA}", "Otelo Vendrim".')
 
 
 @_DOORS
@@ -111,7 +111,7 @@ def test_a_family_name_two_people_carry_does_nothing(door, what, nothing, day):
 def test_a_part_of_the_only_name_it_fits_is_asked_about(door, what, nothing, asked):
     svc = _svc([_MARIANA], tab=_TAB[1:])
     assert _refused(door, svc, asked) == (
-        f'"{asked}" is not the whole name of a professor here. Did you mean {_MARIANA}? Nothing '
+        f'"{asked}" is not the whole name of a professor here. Did you mean "{_MARIANA}"? Nothing '
         f"was {nothing}. ASK the user whose {what} it is, then call again with the full name.")
 
 
@@ -119,7 +119,7 @@ def test_a_part_of_the_only_name_it_fits_is_asked_about(door, what, nothing, ask
 def test_one_word_that_others_carry_is_nobodys_whole_name(door, what, nothing):
     svc = _svc(["Ana", _ANA], tab=[("Ana", "so.ana@example.com"), *_TAB])
     assert _refused(door, svc, "Ana").startswith(
-        f"More than one professor matches that name: Ana, {_ANA}, {_MARIANA}.")
+        f'More than one professor matches that name: "Ana", "{_ANA}", "{_MARIANA}".')
 
 
 @_DOORS
@@ -155,7 +155,7 @@ def test_a_cell_that_may_be_hers_is_a_question_and_not_an_empty_day(door, what, 
     asked = "Ana Edel Vendrim"
     svc = _svc([cell, _MARIANA], tab=tab)
     said = _refused(door, svc, asked)
-    whom = ", ".join([asked, *(name for name, _mail in tab)])     # somebody declared it may be too is named
+    whom = ", ".join(f'"{name}"' for name in [asked, *(name for name, _mail in tab)])     # somebody declared it may be too is named
     assert said.startswith(f'The schedule writes "{cell}", which may be {whom} or somebody else. '
                            f"Nothing was {nothing}. ASK the user")
     assert f'professor="{asked} ({cell})"' in said
@@ -171,7 +171,7 @@ def test_her_whole_name_beside_another_or_under_another_title_is_asked_about(
     # With the title on one side only it is her name; «Prof.» on file and «Dra.» on the day are not.
     svc = _svc(day, tab=[(f"Prof. {_ANA}", "ana@example.com"), _TAB[1]])
     asked = f"Prof. {_ANA}"
-    assert f'The schedule writes "{day[0]}", which may be {asked}' in _refused(door, svc, asked)
+    assert f'The schedule writes "{day[0]}", which may be "{asked}"' in _refused(door, svc, asked)
     done = door(svc, f"{asked} ({day[0]})")
     assert done[1] == "ana@example.com" if door is _send else done
 
@@ -240,9 +240,9 @@ def test_a_class_the_timetable_writes_short_is_asked_about(door, what, nothing, 
     # It fits nobody else on file; a colleague nobody declared would be written the same way.
     svc, short = _svc([cell], tab=[(_FULL, "ana@example.com")]), " ".join(cell.split())
     no = ("there is no class of theirs to send" if door is _send
-          else f"{_FULL} has no class on {_DAY}")
+          else f'"{_FULL}" has no class on {_DAY}')
     assert _refused(door, svc, _FULL) == (
-        f'The schedule writes "{short}", which may be {_FULL} or somebody else. Nothing was '
+        f'The schedule writes "{short}", which may be "{_FULL}" or somebody else. Nothing was '
         f"{nothing}. ASK the user whether it is the same person: if it is, call again with "
         f'professor="{_FULL} ({short})"; if it is not, {no}.')
 
@@ -293,7 +293,7 @@ def test_the_short_spelling_of_a_declared_name_is_a_part_of_it(door, what, nothi
     # Another «Ana Vendrim», whom nobody declared, would be written the same way.
     svc = _svc([_MARIANA, "Ana Vendrim"], tab=[("Ana Souto Vendrim", "ana@example.com"), _TAB[1]])
     assert _refused(door, svc, "Ana Vendrim").startswith(
-        '"Ana Vendrim" is not the whole name of a professor here. Did you mean Ana Souto Vendrim?')
+        '"Ana Vendrim" is not the whole name of a professor here. Did you mean "Ana Souto Vendrim"?')
 
 
 def test_the_row_under_the_name_asked_comes_before_a_short_spelling_of_it():
@@ -436,7 +436,7 @@ def test_one_name_under_two_titles_with_two_mailboxes_is_two_people():
 def test_the_same_name_under_another_title_is_asked_about(door, what, nothing, cell, asked):
     svc = _svc([cell], tab=[(cell, "ana@example.com")])
     assert _refused(door, svc, asked) == (
-        f'"{asked}" is not the whole name of a professor here. Did you mean {cell}? Nothing was '
+        f'"{asked}" is not the whole name of a professor here. Did you mean "{cell}"? Nothing was '
         f"{nothing}. ASK the user whose {what} it is, then call again with the full name.")
     done = door(svc, cell)                                   # the way out: the name it proposes
     assert done[1] == "ana@example.com" if door is _send else done
@@ -482,7 +482,7 @@ def test_one_name_with_two_addresses_is_asked_about(door, what, nothing):
                     "ana@example.com") if door is _send else
                    ("whether it is one person: if it is, call again with", _ANA))
     assert _refused(door, svc, _ANA) == (
-        f"The professors tab has 2 e-mail addresses for {_ANA}: ana@example.com and "
+        f'The professors tab has 2 e-mail addresses for "{_ANA}": ana@example.com and '
         f"outra@example.com. That may be one person, or two with the same name. Nothing was "
         f'{nothing}. ASK the user {ask} professor="{_ANA} ({answer})"; if it is not, the sheets '
         f"have to tell the two names apart first.")
@@ -521,7 +521,7 @@ def test_addresses_that_share_a_row_are_one_mailbox():
 def test_a_title_on_one_of_two_mailboxes_is_another_person(door):
     svc = _svc([f"Prof. {_ANA}"], tab=[(f"Prof. {_ANA}", "um@example.com"), (_ANA, "dois@example.com")])
     assert _refused(door, svc, _ANA).startswith(
-        f"More than one professor matches that name: {_ANA}, Prof. {_ANA}.")
+        f'More than one professor matches that name: "{_ANA}", "Prof. {_ANA}".')
     door(svc, f"Prof. {_ANA}")
     # With one mailbox between them, the title is only missing on one row.
     door(_svc([f"Prof. {_ANA}"], tab=[(f"Prof. {_ANA}", "um@example.com"), (_ANA, "")]), _ANA)
@@ -591,9 +591,9 @@ def test_the_timetables_short_spelling_is_not_her_label_in_the_registry():
 def test_a_part_of_a_name_does_not_reach_the_registrys_address_either():
     svc = _svc([_ANA], tab=[(_ANA, "")])
     hers = _registry((_ANA, "ana@example.com"))
-    with pytest.raises(CoordinatorError, match=f"Did you mean {_ANA}"):
+    with pytest.raises(CoordinatorError, match=f'Did you mean "{_ANA}"'):
         _send(svc, "Vendrim", identity_directory=hers)
-    with pytest.raises(CoordinatorError, match=f"Did you mean {_ANA}"):
+    with pytest.raises(CoordinatorError, match=f'Did you mean "{_ANA}"'):
         svc.calendar_recipient(professor="Vendrim", identity_directory=hers, **_SUP)
 
 

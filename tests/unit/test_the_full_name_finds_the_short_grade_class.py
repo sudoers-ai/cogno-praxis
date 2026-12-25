@@ -105,7 +105,7 @@ def test_a_swap_named_by_a_full_name_no_tab_declares_is_asked_about():
     under its own name, and the write asks instead of moving it."""
     svc = _svc([_row("13", GRADE_SHORT), _free("16")])
     assert _names(svc, CADASTRO_FULL) == [GRADE_SHORT]
-    with pytest.raises(CoordinatorError, match=f"Did you mean {GRADE_SHORT}. Nothing was changed"):
+    with pytest.raises(CoordinatorError, match=f'Did you mean "{GRADE_SHORT}". Nothing was changed'):
         svc.confirm_swap(professor=CADASTRO_FULL, original_date="13/11", new_date="16/11",
                          **OVERSIGHT)
     assert svc.confirm_swap(professor=GRADE_SHORT, original_date="13/11", new_date="16/11",

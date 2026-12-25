@@ -377,7 +377,7 @@ def test_the_name_is_resolved_as_the_listing_resolves_it_and_a_cut_word_is_asked
         professor="sor C", month="2026-09", include_past=True, **SUPERVISOR)} == {C}
     with pytest.raises(CoordinatorError) as exc:
         svc.estimate_professor_pay(professor="sor C", period="2026-09", **SUPERVISOR)
-    assert f"Did you mean {C}?" in str(exc.value)
+    assert f'Did you mean "{C}"?' in str(exc.value)
     with pytest.raises(CoordinatorError) as exc:
         svc.estimate_professor_pay(professor="Profesor X", period="2026-09", **SUPERVISOR)
     assert 'No professor matching "Profesor X"' in str(exc.value)
