@@ -131,7 +131,7 @@ CROOKED = {
     "none": None, "list": [], "empty": {}, "no_block": {"path": None}, "block_list": {"path": []},
     "only_on": {"path": {"enabled": True}}, "off": config(enabled=False), "on_text": config(enabled="true"),
     "on_one": config(enabled=1), "no_courses": config(courses=[]), "courses_none": config(courses=None),
-    "courses_text": config(courses=KNOTS), "twice": config(courses=[KNOTS, KNOTS]),
+    "courses_text": config(courses="kites"), "twice": config(courses=[KNOTS, KNOTS]),
     "course_number": config(courses=[KNOTS, 7]), "course_spaces": config(courses=[KNOTS, "First Knots"]),
     "course_hyphen": config(courses=["first-knots"]), "course_empty": config(courses=[KNOTS, ""]),
     "course_line": config(courses=[KNOTS + "\n"]), "leagues_own": config(courses=[KNOTS, "liga"]),
@@ -145,7 +145,7 @@ CROOKED = {
     "hours_bool": config(levels=rates("mid", hours=True)), "hours_zero": config(levels=rates("mid", hours=0)),
     "hours_many": config(levels=rates("mid", hours=1024)), "minutes": config(levels=rates("mid", minutes=-1)),
     "minutes_many": config(levels=rates("mid", minutes=1024)), "hint": config(levels=rates("mid", hint_pct=101)),
-    "hint_none": config(levels=rates("mid", hint_pct=None)),
+    "hint_below": config(levels=rates("mid", hint_pct=-1)), "hint_none": config(levels=rates("mid", hint_pct=None)),
 }
 
 
@@ -203,6 +203,16 @@ def test_every_course_and_level_reads_back(course, name, level, word):
     ("the code of compass and kites", "the code and kites", False, True),
     ("the code of compass of kites", "the code", False, False),
     ("where is my_code", "where is my code", False, False),
+    ("the code of kites from zero of lamps", "the code", True, False),
+    ("the code of kites of lamps from zero", "the code", False, False),
+    ("the code of trail_lamps_from_zero", "the code", True, False),
+    ("the code of zero", "the code of zero", False, False),
+    ("the code of the trail opening of lamps", "the code of the trail opening", True, False),
+    ("the code opening lamps", "the code opening", True, False),
+    ("the code of the junior of the trail opening", "the code opening", False, False),
+    ("the code of trail_deep_wells of compass", "the code", True, True),
+    ("the code of opening again of lamps", "the code of opening again", True, False),
+    ("the code of kites in my_bag", "the code in my bag", False, False),
 ])
 def test_what_is_left_of_the_message(text, rest, only_league, off_path):
     read = read_citation(text, PATH, WORDS)
@@ -226,6 +236,11 @@ def test_a_name_two_courses_share_names_neither():
     assert read_request("the code of kites from zero", path, WORDS) == ALL(KITES)
     assert read_request("the code of trail_kites", path, WORDS) == ALL("trail_kites")
     assert read_request("the code of kites", path, WORDS) is None
+
+
+def test_a_course_is_never_named_by_the_words_of_a_level_alone():
+    words = PathWords(levels={"junior": "junior"}, heads=("code",), joins=("of",), prefix="trail", common=("trail",))
+    assert P.course_names(["trail_junior"], words) == {("trail_junior",): "trail_junior"}
 
 
 def test_a_league_with_no_prefix_and_no_other_words():
@@ -272,6 +287,11 @@ def test_a_title_that_resembles_the_path():
 
 # ── the step ─────────────────────────────────────────────────────────────────────────────────────────
 
+def test_the_words_of_a_step():
+    assert (CODE, NEEDS_DELIVERY, NEEDS_CERTIFICATE, DONE) == (
+        "code", "needs_delivery", "needs_certificate", "done")
+
+
 def test_the_key_of_the_path_keeps_its_bytes():
     assert P.path_key(90_417, "trail_kites", "beginner") == "trilha|90417|trail_kites|beginner"
     assert P.path_key(7, "kites", "senior", 3) == "trilha|7|kites|senior|v3"
@@ -282,6 +302,8 @@ STEPS = {
     "second_level": ([done(KNOTS, "beginner")], [], None, PathStep(CODE, KNOTS, "junior")),
     "third_level": ([done(KNOTS, "beginner"), done(KNOTS, "junior")], [], None, PathStep(CODE, KNOTS, "mid")),
     "course_over": (whole(KNOTS), [], None, PathStep(NEEDS_CERTIFICATE, KNOTS, next=KITES)),
+    "next_shut_and_begun_by_the_class": ([*whole(KNOTS), done(KITES, "beginner")], [], None,
+                                         PathStep(NEEDS_CERTIFICATE, KNOTS, next=KITES)),
     "next_open": ([done(KNOTS, "beginner")], [opened(KITES)], None, PathStep(CODE, KITES, "beginner")),
     "next_open_in_a_round": ([], [opened(KITES, round=2)], None, PathStep(CODE, KITES, "beginner")),
     "end": (whole(KNOTS, KITES, LAMPS, SAILS), [opened(c) for c in (KITES, LAMPS, SAILS)], None, PathStep(DONE)),
@@ -295,6 +317,7 @@ STEPS = {
     "another_key": ([], [opened(KITES, event_key="trilha|90417|trail_kites_from_zero|junior")], None,
                     PathStep(CODE, KNOTS, "beginner")),
     "another_hero": ([], [opened(KITES, hero=5)], None, PathStep(CODE, KNOTS, "beginner")),
+    "another_hero_in_the_row": ([], [replace(opened(KITES), hero=5)], None, PathStep(CODE, KNOTS, "beginner")),
     "level": ([done(KNOTS, "beginner")], [], ALL(None, "junior"), PathStep(CODE, KNOTS, "junior")),
     "level_missing": ([], [], ALL(None, "junior"), PathStep(NEEDS_DELIVERY, KNOTS, "junior", "beginner")),
     "level_before": ([done(KNOTS, "beginner")], [opened(KITES)], ALL(None, "junior"),
@@ -302,6 +325,9 @@ STEPS = {
     "level_done": (whole(KNOTS), [opened(KITES)], ALL(None, "junior"), PathStep(CODE, KNOTS, "junior")),
     "level_new_first": ([*whole(KNOTS), done(KITES, "beginner")], [opened(KITES), opened(LAMPS)],
                         ALL(None, "junior"), PathStep(CODE, KITES, "junior")),
+    "level_not_done_before_a_done_one": (
+        [done(KNOTS, "beginner"), done(KITES, "beginner"), done(KITES, "junior")], [opened(KITES)],
+        ALL(None, "junior"), PathStep(CODE, KNOTS, "junior")),
     "level_last_course": ([done(KNOTS, "beginner")], [opened(KITES)], ALL(None, "mid"),
                           PathStep(NEEDS_DELIVERY, KITES, "mid", "junior")),
     "course": ([done(KNOTS, "beginner")], [opened(KITES)], ALL(KNOTS), PathStep(CODE, KNOTS, "junior")),
@@ -329,8 +355,10 @@ def test_the_openings_of_another_hero_on_the_same_contact_open_nothing():
 
 
 def test_a_course_off_the_path_has_no_step():
-    with pytest.raises(ValueError):
-        next_step(PATH, [], [], ALL("trail_deep_wells"), hero=HERO)
+    credits = [done("trail_deep_wells", "beginner")]
+    for request_ in (ALL("trail_deep_wells"), ALL("trail_deep_wells", "junior")):
+        with pytest.raises(ValueError):
+            next_step(PATH, credits, [], request_, hero=HERO)
 
 
 def test_a_course_is_finished_by_its_delivery_or_by_its_exam():
@@ -349,6 +377,12 @@ def test_a_course_is_finished_by_its_delivery_or_by_its_exam():
 def test_the_step_after_an_exam(request_, exams, course, level):
     step = next_step(PATH, [done(KNOTS, "beginner")], [opened(KITES)], request_, exams, hero=HERO)
     assert step == PathStep(CODE, course, level)
+
+
+def test_a_level_alone_is_read_in_a_course_whose_exam_was_not_passed():
+    openings = [opened(c) for c in (KITES, LAMPS, SAILS)]
+    step = next_step(PATH, [done(KNOTS, "beginner")], openings, ALL(None, "beginner"), {SAILS}, hero=HERO)
+    assert step == PathStep(CODE, LAMPS, "beginner")
 
 
 def test_a_course_skipped_is_not_proposed_again_and_opens_only_the_next():

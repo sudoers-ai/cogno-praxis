@@ -223,7 +223,7 @@ def course_names(courses: "Sequence[str]", words: PathWords) -> "dict[tuple[str,
         whole = tuple(parts[1:] if parts[:1] == [words.prefix] else parts)
         own = tuple(part for part in parts if part not in common)
         for name in dict.fromkeys(((course,), whole, own)):
-            if name and set(name) - common and not set(name) <= set(words.levels):
+            if set(name) - common and not set(name) <= set(words.levels):
                 names[name] = None if name in names else course
     return {name: course for name, course in names.items() if course is not None}
 

@@ -146,6 +146,16 @@ async def test_a_personal_code_is_never_a_class_code(change):
     assert tokens._rows == {}
 
 
+@pytest.mark.parametrize("hero,contact", [(0, ""), (0, CONTACT), (HERO, "")], ids=["nobody", "no_hero", "no_contact"])
+async def test_whose_it_is_does_not_wait_for_the_store_to_ask(hero, contact):
+    class Trusting:
+        async def issue(self, token):
+            raise AssertionError
+
+    with pytest.raises(TokenRefused):
+        await personal(Trusting(), hero=hero, contact=contact)
+
+
 @pytest.mark.parametrize("change", [
     {"days": -1}, {"days": None}, {"days": 1.5}, {"days": True}, {"days": 1 << 15}, {"days": 10 ** 40},
     {"opened_on": date(2025, 12, 31)}, {"opened_on": date(9999, 12, 31)},

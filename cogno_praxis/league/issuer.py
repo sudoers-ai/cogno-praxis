@@ -37,8 +37,6 @@ __all__ = [
 
 #: The group every personal opening is stored under. It is no conversation: a personal code has no room.
 ENTRY_GROUP = "liga:entrada"
-#: No code is good for longer than its day fields can say.
-_DAYS_MAX = (1 << 15) - 1
 
 
 def deadline_days(policy: LeaguePolicy) -> int:
@@ -109,8 +107,8 @@ async def issue_personal(tokens: TokenStore, *, scope: str, event_key: str, hero
     becomes a code (:class:`~cogno_praxis.league.tokens.TokenRefused`). An error of the store is raised."""
     if not hero or not contact:
         raise TokenRefused("a personal opening says whose it is")
-    if type(days) is not int or not 0 <= days <= _DAYS_MAX:
-        raise TokenRefused(f"days must be an int in 0..{_DAYS_MAX}")
+    if type(days) is not int:
+        raise TokenRefused("days must be an int")
     try:
         due_on = opened_on + timedelta(days=days)
     except OverflowError:

@@ -101,7 +101,7 @@ async def test_an_opening_that_was_replaced_is_not_given_out_again(name, now, be
     assert said.value.issued == ()
     assert said.value.outdated == (("junior", (LevelChange(name, now, before),)),)
     assert (await last(tokens, "junior")).number == new[0].number
-    assert "junior" in str(said.value) and "group" not in str(said.value)
+    assert str(said.value) == "outdated: junior"
 
 
 async def test_the_levels_that_are_open_stand_beside_one_that_was_replaced():
@@ -173,6 +173,11 @@ async def test_a_bad_request_is_refused_whole(change):
     assert tokens._rows == {}
 
 
+def test_the_highest_rate_and_the_whole_hint_are_accepted():
+    level, = plan_openings(**asked(**one(hours=1023, minutes=1023, hint_pct=100))).levels
+    assert (level.hours, level.minutes, level.hint_pct) == (1023, 1023, 100)
+
+
 def test_before_the_first_day_of_the_codes_there_is_no_deadline():
     with pytest.raises(OpeningRefused):
         plan_openings(**asked(today=date(2025, 1, 1), **one(due_on="2025-12-31")))
@@ -216,7 +221,7 @@ async def test_a_failure_says_where_it_stopped_and_asking_again_finishes(how, er
         await open_class(tokens, **asked())
     assert (said.value.level, said.value.error) == ("mid", error)
     assert [i.level for i in said.value.issued] == ["beginner", "junior"]
-    assert "secret" not in str(said.value) and said.value.__suppress_context__
+    assert str(said.value) == f"{error}: mid" and said.value.__suppress_context__
     tokens.how = ""
     again = await open_class(tokens, **asked())
     assert tuple(again[:2]) == said.value.issued and [i.level for i in again] == list(LEVELS)

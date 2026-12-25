@@ -54,7 +54,7 @@ def day(n: int) -> date:
 # ── the configuration ────────────────────────────────────────────────────────────────────────────────
 
 def test_the_block_says_the_days_and_what_is_left_out_is_the_default():
-    assert term_config(data(), **ASK) == RULES
+    assert term_config(data(), **ASK) == RULES and RULES.room_message is False
     assert term_config(data(warn_day=5, alert_day=8, return_day=10, hour=7, fee_pct=0, room_message=True),
                        **ASK) == TermConfig(5, 8, 10, 7, True, {"fee_pct": 0})
     assert term_config(data(hour=19), **ASK) == replace(RULES, hour=19)
@@ -267,6 +267,10 @@ async def test_a_time_with_no_zone_starts_nothing():
     with pytest.raises(ValueError):
         await TermPort(SCOPE, members).reopen(HERO, now=NOW.replace(tzinfo=None))
     assert members.writes == []
+
+
+def test_the_port_printed_has_no_store_and_no_listener():
+    assert repr(TermPort(SCOPE, Members(), print)) == "TermPort(scope='scope-kites')"
 
 
 @pytest.mark.parametrize("scope", ["", "  ", None], ids=repr)
