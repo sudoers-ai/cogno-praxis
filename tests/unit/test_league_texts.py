@@ -120,6 +120,7 @@ def test_the_fields_a_wording_asks_for():
 def test_the_limit_of_a_text_counts_its_characters():
     assert T.text_defect(SHORT, "é" * 30) is None
     assert T.text_defect(SHORT, "é" * 31) == "text_too_long"
+    assert T.text_defect(TextSpec("lamp.one", "team", max_chars=1), "é") is None
 
 
 def test_a_text_for_a_model_is_handed_over_as_it_is():
@@ -390,6 +391,7 @@ def test_a_text_that_cannot_be_checked_is_not_a_room_text(text):
 
 
 def test_the_longest_text_is_checked_to_its_end():
+    assert T.MAX_ROOM_TEXT == 65_536
     text = "a" * (T.MAX_ROOM_TEXT - len(ONE_PERSON) - 1) + " "
     assert room_text(text + WHOLE_CLASS)
     with pytest.raises(RoomTextRefused):

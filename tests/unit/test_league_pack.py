@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import ast
 import copy
+import dataclasses
 import json
 import os
 import subprocess
@@ -65,6 +66,7 @@ async def test_the_example_is_a_package():
     assert dict(pack.badges) == {1: "Example Badge"}
     assert dict(pack.documents) == {"questions": "Example questions:", "exams": "Example exam:"}
     assert [spec.key for spec in pack.specs] == ["example.greeting", "example.receipt", "example.team_note"]
+    assert not any(spec.editable for spec in pack.specs)    # nobody offers a text for editing by omission
     texts = Texts(pack.specs, pack.wording, pack.words, languages=pack.languages)
     assert await texts.render("scope-1", "example.greeting", "en", name="Ana") == "Hello, Ana."
     words = texts.words("en")
@@ -122,6 +124,7 @@ BROKEN = {
                  ({T: b'\xef\xbb\xbf{}'}, [(T, "", "bad_json")]),
                  ({L: b'{"pack": NaN}'}, [(L, "", "bad_json")]),
                  ({L: b'{"pack": ' + b"9" * 5_000 + b"}"}, [(L, "", "bad_json")]),
+                 ({L: b'{"pack": ' + b"9" * 19 + b"}"}, [(L, "", "bad_json")]),
                  ({W: b"[" * 100_000}, [(W, "", "bad_json")])],
     "bad_type": [({L: [SECRET]}, [(L, "", "bad_type")]), ({T: SECRET}, [(T, "", "bad_type")]),
                  ({L: _league(pack=2)}, [(L, "pack", "bad_type")]),
@@ -184,6 +187,7 @@ BROKEN = {
                     ({T: {**TEXTS, "example.more": SECRET}}, [(T, "example.more", "key_unknown")]),
                     ({W: {**PHRASES, "month": SECRET}}, [(W, "month", "key_unknown")])],
     "key_missing": [({L: _league(name=KeyError)}, [(L, "name", "key_missing")]),
+                    ({L: _league(languages=KeyError)}, [(L, "languages", "key_missing")]),
                     ({L: _league(titles=KeyError, own_texts=KeyError), T: {}},
                      [(L, "titles", "key_missing"), (L, "own_texts", "key_missing")]),
                     ({L: _league(courses=[{"id": "c1", "name": SECRET}])}, [(L, "courses", "key_missing")]),
@@ -200,6 +204,8 @@ BROKEN = {
                          ({L: _league(titles=[SECRET] * 8)}, [(L, "titles", "titles_not_seven")])],
     "text_empty": [({L: _league(name=" ")}, [(L, "name", "text_empty")]),
                    ({L: _league(titles=[*"abcdef", ""])}, [(L, "titles", "text_empty")]),
+                   ({L: _league(courses=[{**COURSE, "name": ""}])},
+                    [(L, "courses.example_course", "text_empty")]),
                    ({L: _league(documents={"questions": "", "exams": "x"})},
                     [(L, "documents.questions", "text_empty")]),
                    ({T: {**TEXTS, "example.greeting": "\n"}}, [(T, "example.greeting", "text_empty")]),
@@ -236,7 +242,7 @@ def test_every_reason_has_a_folder():
 def test_a_folder_that_is_refused(tmp_path, capsys, files, found):
     folder = _write(tmp_path, files)
     assert _found(folder) == found
-    assert check.main([str(folder)]) == check.REFUSED
+    assert check.main([str(folder)]) == check.REFUSED == 1
     out = capsys.readouterr()
     assert out.err == "" and out.out.splitlines() == [f"{f}: {k or '-'}: {r}" for f, k, r in found]
 
@@ -263,6 +269,22 @@ def test_the_largest_file_and_the_last_badge_are_accepted(tmp_path):
     folder = _write(tmp_path, {T: body + b" " * (P.MAX_FILE_BYTES - len(body)),
                                L: _league(badges={"0": "a", "16375": "b" * P.MAX_NAME_CHARS})})
     assert set(load_pack(folder).badges) == {0, 16_375}
+
+
+def test_the_limits_of_a_package():
+    assert (P.MAX_FILE_BYTES, P.MAX_NAME_CHARS) == (1_048_576, 200)
+
+
+def test_everything_a_text_of_the_application_may_say(tmp_path):
+    folder = _write(tmp_path, {L: _league(own_texts={**OWN, "example.greeting": {
+        "audience": "private", "fields": ["name"], "editable": True, "language": "en", "max_chars": 40}},
+        courses=[{**COURSE, "steps": 10 ** 17}])})
+    pack = load_pack(folder)
+    assert pack.specs[0] == TextSpec("example.greeting", "private", ("name",), True, "en", 40)
+    assert pack.courses[0].steps == 10 ** 17
+    for record in (pack, pack.courses[0], Problem("a", "b", "c")):
+        with pytest.raises(dataclasses.FrozenInstanceError):
+            setattr(record, dataclasses.fields(record)[0].name, "other")
 
 
 def test_a_folder_that_is_not_there_has_no_league(tmp_path):
@@ -328,6 +350,15 @@ def test_a_part_this_version_does_not_have(tmp_path, monkeypatch):
     assert _found(folder) == [(L, name, "part_unknown") for name in ("lamps", "awards", "workers.lamps")]
 
 
+def test_only_a_listed_part_is_ever_imported(tmp_path, monkeypatch):
+    _part(monkeypatch, "lamps", TEXTS=(NOTE,))      # it speaks, and it is not one of the parts
+    imported = []
+    monkeypatch.setattr(P.importlib, "import_module", imported.append)
+    assert _found(_write(tmp_path, {L: _league(parts=["lamps", "keys", "../lamps"])})) == [
+        (L, "lamps", "part_unknown"), (L, "keys", "part_unknown"), (L, "?", "part_unknown")]
+    assert imported == []
+
+
 def test_a_part_that_needs_what_is_not_installed_says_so(tmp_path, monkeypatch):
     def gone(name):
         raise ModuleNotFoundError("no module", name="something_else")
@@ -353,7 +384,8 @@ def test_a_package_that_is_accepted(tmp_path, capsys):
 def test_a_package_that_could_not_be_read(capsys, argv):
     assert check.main(argv) == check.NOT_READ == 2
     out = capsys.readouterr()
-    assert out.out == "" and out.err and "/nowhere" not in out.err
+    assert out.out == "" and "/nowhere" not in out.err
+    assert out.err == ("not_a_folder\n" if len(argv) == 1 else f"{check.__doc__}\n")
 
 
 def test_a_folder_the_system_does_not_open(monkeypatch, capsys):
