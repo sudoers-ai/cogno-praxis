@@ -30,6 +30,7 @@ from cogno_praxis.coordinator import (
     ReadReport,
     RecordingCalendarSender,
 )
+from cogno_praxis.coordinator.server import build_server
 from cogno_praxis.coordinator.service import _fuzzy_match_discipline
 
 _SID = "W" * 24
@@ -253,11 +254,53 @@ def test_the_row_under_the_name_asked_comes_before_a_short_spelling_of_it():
         assert _swap(svc, f"Professora {full}")[0].subject == "Disciplina 1"
 
 
-def test_the_row_spaced_as_asked_comes_before_one_spaced_otherwise():
-    day = [_MARIANA, "Ana  Vendrim", f"Prof. {_ANA}"]
-    assert _swap(_svc(day), f"Professora {_ANA}")[0].subject == "Disciplina 2"
-    # An answer to one of two classes she has that day is asked about, as before.
-    assert "more than one class for that professor" in _refused(_record, _svc(day), _ANA)
+# ── two classes on the date ──────────────────────────────────────────────────────────────────
+def _which(svc, name=_ANA, role=_SUP, **answer):
+    return svc.confirm_swap(professor=name, original_date=_DAY, new_date=_FREE, **role, **answer)
+
+
+@pytest.mark.parametrize("day", [[_MARIANA, _ANA, _ANA], [_MARIANA, "Ana  Vendrim", f"Prof. {_ANA}"]])
+@pytest.mark.parametrize("role, name", [
+    (_SUP, _ANA), (_SUP, f"Professora {_ANA}"), ({"role": "EMPLOYEE", "identity_label": _ANA}, "")])
+def test_which_of_two_classes_moves_is_asked_and_the_answer_moves_it(day, role, name):
+    if role is not _SUP:
+        day = [cell if cell == _MARIANA else _ANA for cell in day]     # one's own name, as one writes it
+    assert _refused(lambda svc, name, _sender: _which(svc, name, role), _svc(day), name) == (
+        f"That professor's classes on {_DAY}: Turma DE_01 — Disciplina 1; Turma DE_01 — Disciplina "
+        f"2. Nothing was swapped. ASK the user which one to move, then call again with its turma and "
+        f"discipline.")
+    for subject in ("Disciplina 1", "Disciplina 2"):
+        moved, _dst = _which(_svc(day), name, role, turma="DE_01", discipline=subject)
+        assert moved.subject == subject
+    # An answer to one of the two is asked about, as before.
+    if role is _SUP:
+        assert "more than one class for that professor" in _refused(_record, _svc(day), _ANA)
+
+
+def test_an_answer_that_fits_no_class_of_the_date_moves_nothing():
+    svc = _svc([_ANA, _MARIANA])
+    for answer in ({"discipline": "Disciplina 1"}, {"turma": "ZZ_9"}, {"discipline": "Botânica"}):
+        said = _refused(lambda s, n, _sender, a=answer: _which(s, n, **a), svc, _ANA)
+        assert said.startswith(f"That professor's classes on {_DAY}: Turma DE_01 — Disciplina 0. ")
+    assert _which(svc, discipline="Disciplina 0")[0].subject == "Disciplina 0"
+
+
+def test_two_classes_nothing_tells_apart_are_moved_on_the_schedule():
+    svc = _svc([_ANA, _ANA])
+    svc.store._sheets[_SID, "Secretaria"][2][3] = "Disciplina 0"
+    said = _refused(lambda s, n, _sender: _which(s, n, discipline="Disciplina 0"), svc, _ANA)
+    assert said.endswith("Two of one class group and one discipline cannot be told apart from here: "
+                         "move that class on the schedule itself.")
+
+
+def test_the_tool_takes_the_answer():
+    tools = {t.name: t for t in asyncio.run(build_server(_svc([_ANA, _ANA])).list_tools())}
+    schema = tools["confirm_swap"].inputSchema
+    assert {"turma", "discipline"} <= set(schema["properties"])
+    assert set(schema["required"]) == {"original_date", "new_date"}
+    fn = build_server(_svc([_ANA, _ANA]))._tool_manager._tools["confirm_swap"].fn
+    assert "Disciplina 1 moved from" in fn(professor=_ANA, original_date=_DAY, new_date=_FREE,
+                                           discipline="Disciplina 1", **_SUP)
 
 
 # ── an answer with no name ───────────────────────────────────────────────────────────────────

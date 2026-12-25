@@ -291,6 +291,8 @@ closed word. `docs/LEAGUE.md` describes them, and its examples and the README's 
     asked «which one?» about the first for ever, because her name was the only answer. Where a whole
     name still has to be asked about (one word others carry too, one name under two titles), the
     question gives the call that settles it;
+  - with two classes of that professor on the date, `confirm_swap` moved the first on the sheet; it lists
+    them and asks. `turma` and `discipline`, new and optional on the tool and on the service, say which;
   - `record_class_response` from the coordination with no `professor` asks whose class it is.
   `tests/unit/test_a_write_or_a_send_needs_a_whole_name.py`.
 - **`coordinator/service.py`: one's own pay is read by one rule for every role.** A coordinator

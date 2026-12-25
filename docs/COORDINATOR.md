@@ -374,6 +374,10 @@ it. They now ask `_by_whole_name`:
   professor here. Did you mean …?»). So does one word that others carry too, a name only the timetable
   writes that is shorter than a declared one, a short spelling of a
   declared longer name, and one name with and without a title where the two have different mailboxes.
+- **Which of two classes is a question** (`_the_class`), for a professor moving their own too. A swap
+  took the first row of the date; it now lists that professor's classes of the day, and `turma` and
+  `discipline` bring the answer. Two rows of one class group and one discipline cannot be told apart
+  here, and the refusal says so. `record_class_response` already asked.
 - **No question comes back to its own answer** (`_ways_out`). Where the name asked about IS a whole
   name, the refusal ends with the call that settles it: «Ana (Ana)» for the one written exactly so,
   «Ana Vendrim (Prof. Ana Vendrim; Dra. Ana Vendrim)» when the two are one person.

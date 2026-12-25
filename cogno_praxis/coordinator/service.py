@@ -534,7 +534,7 @@ def _professor_designates(target: str, cell: str) -> bool:
     if n in c:
         return True
     # A cell with the first name ALONE is an "abbreviation" of every name that starts with it,
-    # and `confirm_swap` moves `src_matches[0]`: by this reading it designates nobody.
+    # so by this reading it designates nobody.
     return _is_abbreviation_of(tn, tc) or (len(tc) >= 2 and _is_abbreviation_of(tc, tn))
 
 
@@ -3399,7 +3399,7 @@ class CoordinatorService:
         asking whose it is (:func:`_ask_if_hers`) instead of taking it.
 
         :meth:`_visible` scopes a READ, where a part of a name lists every row it fits, each with
-        its name. A write takes the first row of the date, so there it raises naming who the part
+        its name. A write takes one row of the date, so there it raises naming who the part
         could be, whatever the order of the sheet and whoever teaches that day. An empty
         ``professor`` from an oversight role is left to the caller, which knows what to ask."""
         rows, err = self._visible(entries, professor=professor, role=role,
@@ -3418,10 +3418,7 @@ class CoordinatorService:
         if maybe and not any(_date_matches(e.when, e.date_str, day) for e in hers):
             raise _ask_if_hers(asked, maybe, nothing="changed",
                                otherwise=f"{asked.name} has no class on {day}")
-        # Where the date has several rows of that person, the one spaced as asked comes before one
-        # spaced otherwise.
-        name = _untitled(asked.name)
-        return sorted(hers, key=lambda e: name not in _norm(e.professor))
+        return hers
 
     @staticmethod
     def _one_mailbox(asked: _Asked, people: "Iterable[ProfessorGroup]",
@@ -3469,11 +3466,37 @@ class CoordinatorService:
                 f"can only be moved onto a slot the sheet marks as open ({allowed}) — pick one "
                 f"of those, or free this date first. Nothing has been changed.")
 
+    def _the_class(self, matches: "list[ClassEntry]", day: str, *, turma: str,
+                   discipline: str) -> ClassEntry:
+        """The ONE class of ``matches`` — a professor's rows on ``day`` — that a swap moves, or a refusal
+        that lists them: which of two classes was meant is a question, and the first on the sheet is
+        no answer to it. ``turma`` and ``discipline`` are how the answer comes back."""
+        classes = [e for e in matches if not e.is_free_slot] or matches
+        left = classes
+        if turma.strip():
+            keys = self.resolve_turmas(turma)
+            left = [e for e in left if e.sheet_key in keys]
+        if discipline.strip():
+            named = [e for e in left if _spelled(e.subject) == _spelled(discipline)]
+            left = named or [e for e in left if _fuzzy_match_discipline(discipline, e.subject)]
+        if len(left) == 1:
+            return left[0]
+        which = "; ".join(" — ".join(filter(None, (e.sheet_key, e.subject, self.entry_time(e))))
+                          for e in classes)
+        alike = len(left) > 1 and len({(e.sheet_key, _spelled(e.subject)) for e in left}) == 1
+        ask = ("Two of one class group and one discipline cannot be told apart from here: move that "
+               "class on the schedule itself." if alike else
+               "ASK the user which one to move, then call again with its turma and discipline.")
+        raise CoordinatorError(f"That professor's classes on {day}: {which}. Nothing was swapped. {ask}")
+
     def confirm_swap(self, *, professor: str, original_date: str, new_date: str,
-                     role: str = "", identity_label: str = "") -> tuple[ClassEntry, ClassEntry]:
+                     role: str = "", identity_label: str = "", turma: str = "",
+                     discipline: str = "") -> tuple[ClassEntry, ClassEntry]:
         """Swap a professor's class (source, by date+professor) into a free slot (dest, by
         date+free-label): exchanges the CONTENT columns, leaving fixed columns (dates) put.
-        Returns (source, dest) as they were located. Raises if either can't be found.
+        Returns (source, dest) as they were located. Raises if either can't be found, and where the
+        professor has several classes on the date and ``turma``/``discipline`` do not say which
+        (:meth:`_the_class`).
 
         **Refuses outright when any spreadsheet failed to read.** The read tools degrade to a
         partial answer and say so; a WRITE must not, because a half-read schedule cannot tell
@@ -3490,8 +3513,8 @@ class CoordinatorService:
                                   identity_label=identity_label, day=original_date)
         # An EMPTY professor is the caller's own class — for a caller pinned to their own name.
         # For the coordination (the same predicate `_visible` reads) it is the whole master
-        # schedule, and `src_matches[0]` below would move whichever class comes first on that
-        # date, whoever teaches it. So the coordination must name the professor.
+        # schedule, and the only class of that date is somebody's, whoever teaches it. So the
+        # coordination must name the professor.
         if role.upper() in _OVERSIGHT_ROLES and not professor.strip():
             raise CoordinatorError(
                 f"Which professor's class? Nothing was swapped: you see every professor's classes, "
@@ -3504,7 +3527,7 @@ class CoordinatorService:
             raise CoordinatorError(
                 f"'{original_date}' matches classes in more than one year — please include the "
                 f"year (e.g. {original_date}/{src_matches[0].when.year if src_matches[0].when else ''}).")
-        src = src_matches[0]
+        src = self._the_class(src_matches, original_date, turma=turma, discipline=discipline)
         dst_matches = [e for e in entries if e.is_free_slot and e.sheet_id == src.sheet_id
                        and _date_matches(e.when, e.date_str, new_date)]
         if not dst_matches:
