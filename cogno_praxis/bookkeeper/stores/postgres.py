@@ -18,7 +18,15 @@ import psycopg
 
 from cogno_praxis.authorship import caller_id
 from cogno_praxis.bookkeeper.engine import LEG, resolve_date
-from cogno_praxis.bookkeeper.ledger import Leg, LedgerError, Posting, _same_posting, check_legs
+from cogno_praxis.bookkeeper.ledger import (
+    Leg,
+    LedgerError,
+    Posting,
+    _cents,
+    _same_posting,
+    _stored_amount,
+    check_legs,
+)
 from cogno_praxis.bookkeeper.store import Client, Transaction
 
 # ── schema, as a list of idempotent statements run in order ─────────────────────────────────
@@ -231,9 +239,8 @@ class AsyncPgLedger:
                     await conn.execute("SELECT pg_advisory_xact_lock(hashtext(%s))",
                                        (f"{self._scope}/{self._unit}/{account}",))
                 for account in debited_floored:
-                    delta = sum(leg.amount for leg in legs if leg.account == account)
-                    bal = await self._balance(conn, account)
-                    if bal + delta < 0:
+                    delta = sum(_cents(leg.amount) for leg in legs if leg.account == account)
+                    if _cents(await self._balance(conn, account)) + delta < 0:
                         raise LedgerError(
                             f"account {account!r} would go below its floor of 0; nothing was posted")
                 for i, leg in enumerate(legs):
@@ -249,8 +256,7 @@ class AsyncPgLedger:
     async def balance(self, account: str) -> int:
         """The account's balance in this ledger's unit (0 if it has no legs)."""
         async with self._acquire() as conn:
-            bal = await self._balance(conn, account)
-        return int(bal)
+            return await self._balance(conn, account)
 
     async def legs(self, account: str) -> "list[Leg]":
         """Every leg of an account in this ledger's unit and scope, as :class:`Leg` values — the
@@ -260,7 +266,7 @@ class AsyncPgLedger:
                 "SELECT account, amount FROM bookkeeper_transactions "
                 "WHERE scope = %s AND kind = %s AND unit = %s AND account = %s",
                 (self._scope, LEG, self._unit, account))).fetchall()
-        return [Leg(account=r[0], amount=int(r[1])) for r in rows]
+        return [self._leg(r[0], r[1]) for r in rows]
 
     async def posting(self, key: str) -> "Optional[Posting]":
         """The posting written under ``key`` in this ledger's unit and scope, or ``None`` — the
@@ -275,7 +281,7 @@ class AsyncPgLedger:
         if not rows:
             return None
         rows = sorted(rows, key=lambda r: int(r[0].rsplit("#", 1)[1]))
-        legs = tuple(Leg(account=r[1], amount=int(r[2])) for r in rows)
+        legs = tuple(self._leg(r[1], r[2]) for r in rows)
         when = rows[0][3]
         on = when.isoformat() if hasattr(when, "isoformat") else str(when)
         return Posting(key=key, unit=self._unit, memo="", on=on, legs=legs)
@@ -285,11 +291,14 @@ class AsyncPgLedger:
             "SELECT COALESCE(SUM(amount), 0) FROM bookkeeper_transactions "
             "WHERE scope = %s AND kind = %s AND unit = %s AND account = %s",
             (self._scope, LEG, self._unit, account))).fetchone()
-        return int(row[0])
+        return _stored_amount(row[0], countable=self._countable)
+
+    def _leg(self, account: str, amount: Any) -> Leg:
+        return Leg(account=account, amount=_stored_amount(amount, countable=self._countable))
 
     async def _legs_of_key(self, conn: Any, key: str) -> "list[Leg]":
         rows = await (await conn.execute(
             r"SELECT account, amount FROM bookkeeper_transactions "
             r"WHERE scope = %s AND kind = %s AND unit = %s AND tx_id LIKE %s ESCAPE '\'",
             (self._scope, LEG, self._unit, _escape_like(key) + "#%"))).fetchall()
-        return [Leg(account=r[0], amount=int(r[1])) for r in rows]
+        return [self._leg(r[0], r[1]) for r in rows]

@@ -29,6 +29,14 @@ def test_parse_amount_rejects_non_positive_or_garbage(bad):
         parse_amount(bad)
 
 
+@pytest.mark.parametrize("bad", [
+    float("nan"), float("inf"), float("-inf"), True, False, 10 ** 5000, "9" * 400],
+    ids=["nan", "inf", "-inf", "true", "false", "int-past-a-float", "digits-past-a-float"])
+def test_parse_amount_rejects_what_is_not_a_finite_quantity(bad):
+    with pytest.raises(BookkeeperError, match="Nothing was recorded"):
+        parse_amount(bad)
+
+
 def test_resolve_date_defaults_to_today_and_validates_iso():
     today = date(2026, 7, 10)
     assert resolve_date("", today) == "2026-07-10"

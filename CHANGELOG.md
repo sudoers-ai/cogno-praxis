@@ -152,6 +152,17 @@ by which a privileged change waits for the administrator's decision. No tool rea
   recorded, without the blanks around it. The rule is `cogno_praxis.authorship`
   (`caller_id`, `recorded_by`), which `companies` now reads too, with the answers it already gave.
 
+### Fixed
+
+- **`bookkeeper.ledger`: a non-countable unit keeps its fraction.** An amount of up to two decimals
+  is read back as it was written, by `posting`, `legs` and `balance`, on `Ledger` and
+  `AsyncPgLedger`, and posting it again under the same key is the same posting. Sums, comparisons
+  and floors are taken in whole hundredths. NaN, an infinity, a `bool`, more than two decimals and
+  an amount of 10**12 or more are a `LedgerError`. A countable unit is unchanged, except for that
+  ceiling.
+- **`parse_amount`** refuses NaN, an infinity, a `bool` and a number too large to be finite, with
+  the refusal it already gives an invalid amount.
+
 ## 0.1.20 — `league`: the `AFIL-` sponsor code
 
 ### Added

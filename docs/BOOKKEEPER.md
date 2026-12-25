@@ -222,7 +222,12 @@ Three rules are the whole contract:
   posting is refused if it would breach the floor, so two concurrent debits cannot both pass.
 
 A **countable** unit (the default) moves in whole units — a leg amount must be an `int`; a `float`
-(or a `bool`) is refused. `balance(account)`, `legs(account)` and `posting(key)` are the reads —
+(or a `bool`) is refused. A non-countable unit (`countable=False`) keeps the cash-book's precision,
+two decimals: an `int`, a `float` or a `Decimal` goes in, a `float` comes back, and 5.5 is 5.5 in
+`posting`, `legs` and `balance` and when the same key is posted again. Sums, comparisons and floors
+are taken in whole hundredths. In either kind of unit an amount the `numeric(14,2)` column cannot
+hold as it was given is refused with `LedgerError` and nothing is written: NaN, an infinity, more
+than two decimals, 10**12 or more. `balance(account)`, `legs(account)` and `posting(key)` are the reads —
 all three on `Ledger` and on `AsyncPgLedger` alike.
 
 `posting(key)` returns the `Posting` under a key (its legs, in write order, and the `on` date it

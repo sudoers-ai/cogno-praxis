@@ -59,8 +59,8 @@ async def _drop() -> None:
         await conn.execute("DROP TABLE IF EXISTS bookkeeper_clients CASCADE")
 
 
-def _ledger(scope: str) -> AsyncPgLedger:
-    return AsyncPgLedger(_acquire, scope, unit=_UNIT)
+def _ledger(scope: str, *, unit: str = _UNIT, countable: bool = True) -> AsyncPgLedger:
+    return AsyncPgLedger(_acquire, scope, unit=unit, countable=countable)
 
 
 async def test_a_posting_round_trips_and_a_repeated_key_is_idempotent():
@@ -80,6 +80,23 @@ async def test_a_posting_round_trips_and_a_repeated_key_is_idempotent():
     with pytest.raises(LedgerError, match="different legs"):
         await led.post("credit:evt-1", [Leg("mint", -9), Leg("alice", 9)], "credit", _ON)
     assert await led.balance("alice") == 1000
+
+
+async def test_a_fraction_round_trips_through_the_real_column():
+    # The unit file runs these cases over a connection that answers as the column does; this is the
+    # column itself: `numeric(14,2)`, sent a float and read back as a Decimal.
+    await _drop()
+    led = _ledger("acme", unit="HOUR", countable=False)
+    await led.ensure_schema(partitions=4)
+    for i, amount in enumerate((5.5, 5.1, 0.07, 1234.56, 999_999_999_999.99)):
+        legs = [Leg("bank", -amount), Leg(f"alice-{i}", amount)]
+        await led.post(f"k{i}", legs, "", _ON)
+        await led.post(f"k{i}", list(reversed(legs)), "", _ON)      # the same posting, not another
+        posted = await led.posting(f"k{i}")
+        assert posted is not None and list(posted.legs) == legs
+        assert await led.balance(f"alice-{i}") == amount
+    with pytest.raises(LedgerError, match="different legs"):
+        await led.post("k0", [Leg("bank", -5.51), Leg("alice-0", 5.51)], "", _ON)
 
 
 async def test_two_concurrent_debits_cannot_both_pass_the_floor():
