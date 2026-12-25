@@ -3265,8 +3265,8 @@ class CoordinatorService:
         An address says which mailbox is hers (:func:`_ask_which_mailbox`).
 
         **The parentheses only narrow.** Each spelling has to be one the question could have offered
-        for that very name (:func:`_spellings_of`), and each address one the professors tab holds under
-        it: «Ana Souto Vendrim (Otelo)» RAISES (:func:`_ask_again`) and never reaches Otelo's class,
+        for that very name (:func:`_spellings_of`), and each address one the professors tab holds for
+        her: «Ana Souto Vendrim (Otelo)» RAISES (:func:`_ask_again`) and never reaches Otelo's class,
         whoever wrote it. What this cannot see is whether the user was asked: no argument of a door
         carries the user's own words, so that is the application's to hold."""
         parts = _WITH_ANSWERS.fullmatch(professor)
@@ -3280,9 +3280,10 @@ class CoordinatorService:
         for cell in _spellings_of(name, same, near, groups, entries):
             for written in (cell, _clean(cell), _shown(cell), _in_answer(cell)):
                 known.setdefault(_spelled(written), set()).add(_spelled(cell))
+        rows_of_hers = {_spelled(d) for g in same for d in g.declared}      # under every name of hers
         hers = {address.casefold(): address for box in _mailboxes(
-            row for row in faculty if _untitled(row[0]) == _untitled(name)
-            and _titles_agree(row[0], name)) for address in box}
+            row for row in faculty if _spelled(row[0]) in rows_of_hers
+            or (_untitled(row[0]) == _untitled(name) and _titles_agree(row[0], name))) for address in box}
         # A cell is read WHOLE first: one that names two people is no answer about each of them.
         answers = [inside.strip()] if _spelled(inside) in known else [
             part.strip() for part in inside.split(";")]

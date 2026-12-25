@@ -3,22 +3,29 @@
 The coordination names a professor, and four doors act on that name: the pay estimate, the swap, the
 answer to an invitation and the calendar. Each world here is a small faculty made to collide — one
 full name inside another, the same ends with another middle, the same name under two titles, the
-same name with two mailboxes, a colleague no sheet carries — with a timetable that writes some names
-short, some with a title and some two to a cell. Every row knows whose it is, so every answer is one
-of five:
+same name with two mailboxes, two names on one mailbox, a colleague no sheet carries — with a
+timetable that writes some names short, some with a title and some two to a cell. Every row knows
+whose it is, so every answer is one of these:
 
 * ``right``: acted, and on nobody else;
 * ``question``: did nothing and asked;
 * ``nobody``: did nothing and found nobody, or no class, or no address;
-* ``wrong``: acted on somebody else;
-* ``blind``: acted on somebody else whose full name and title ARE the ones asked, with no second
-  e-mail address on the professors tab. Nothing in the sheets tells the two apart.
+* ``wrong``: acted on somebody else.
+
+and three ways of acting on somebody else that nothing in the sheets shows:
+
+* ``homonym``: two people with one full name, no title that tells them apart and no second address;
+* ``spelt so``: the cell, or the row of the tab, is written exactly as asked, for somebody whose full
+  name is another;
+* ``mailbox``: the tab gives two people one e-mail address, and one name is inside the other, which is
+  how it says that they are one.
 
 A question costs a turn. ``wrong`` has to be zero, and ``right`` may not melt into questions; nor may
 a question come back to its own answer, so every call a refusal proposes is made, until one answers.
-``blind`` ends where the tab holds an address for each of the two: that is asked about too.
+A ``homonym`` ends where the tab holds an address for each of the two: that is asked about too.
 
-Run as a script, the module prints the table of whatever tree is on the path:
+Run as a script, the module prints the table of whatever tree is on the path, and how often a request
+that is right gets a question where the timetable writes no name short, 30% of them and 90%:
 ``python tests/unit/test_four_doors_never_choose_the_wrong_professor.py <worlds>``.
 
 Every name and address here is invented.
@@ -54,7 +61,8 @@ _MIDDLE = ["Souto", "Edel", "Quintar", "Osmir"]
 _LAST = ["Vendrim", "Quostral", "Toledano", "Brisalvo"]
 _TITLES = ["Prof.", "Dra.", "Profa.", "Dr."]
 _DOORS = ("pay", "swap", "record", "calendar")
-_OUTCOMES = ("right", "question", "nobody", "wrong", "blind")
+_NOT_SHOWN = ("homonym", "spelt so", "mailbox")
+_OUTCOMES = ("right", "question", "nobody", "wrong", *_NOT_SHOWN)
 _SEED = 2026
 
 
@@ -72,13 +80,22 @@ def _bare(text: str) -> "tuple[str, ...]":
     return tuple(words)
 
 
+def _inside(a: str, b: str) -> bool:
+    """Has one of two names every word of the other?"""
+    one, other = set(_bare(a)), set(_bare(b))
+    return one <= other or other <= one
+
+
 def _title(text: str) -> str:
     first = text.casefold().split()[0]
     return "p" if first.startswith("prof") else "d" if first in ("dr.", "dra.") else ""
 
 
 class _World:
-    def __init__(self, r) -> None:
+    def __init__(self, r, short: "float | None" = None) -> None:
+        """``short``: how many of the cells write a name short, all others being in full, in a faculty
+        that is not made to collide."""
+        self.short = short
         self.people: "list[dict]" = []
         for i in range(3 + int(r.random() * 3)):
             self.people.append(self._person(r, i))
@@ -94,11 +111,11 @@ class _World:
         name = [_one(r, _FIRST), *[_one(r, _MIDDLE) for _ in range(int(r.random() * 3))],
                 _one(r, _LAST)]
         kind, title, mail = "", _one(r, _TITLES) if r.random() < .3 else "", f"p{i}@example.com"
-        if self.people and r.random() < .6:
+        if self.people and r.random() < .6 and self.short is None:
             other = _one(r, self.people)
-            kind = _one(r, ["inside", "middle", "title", "mail", "blind", "first"])
+            kind = _one(r, ["inside", "middle", "title", "mail", "blind", "first", "box"])
             words = other["name"].split()
-            if kind == "inside":
+            if kind in ("inside", "box"):
                 name = [*words, _one(r, [w for w in _LAST if w != words[-1]])]
             elif kind == "middle":
                 name = [words[0], _one(r, _MIDDLE), words[-1]]
@@ -116,6 +133,11 @@ class _World:
         if kind == "mail":
             person.update(on=True, declared=True, mail=mail)
             other.update(on=True, declared=True, mail=other["mail"] or f"q{i}@example.com")
+        if kind == "box":
+            other.update(on=True, declared=True, title="", mail=other["mail"] or f"q{i}@example.com")
+            person.update(on=True, declared=True, title="", mail=other["mail"])
+            title = ""
+        if kind in ("mail", "box"):
             other["written"] = f"{other['title']} {other['name']}".strip()
         person["written"] = f"{title} {person['name']}".strip()
         return person
@@ -123,6 +145,9 @@ class _World:
     def _cell(self, r, i: int) -> "tuple[str, frozenset[int]]":
         p, roll = self.people[i], r.random()
         words = p["name"].split()
+        if self.short is not None:
+            cut = words[0] if r.random() < .5 else f"{words[0]} {words[-1]}"
+            return (cut if roll < self.short else p["written"]), frozenset({i})
         if roll < .10:
             return words[0], frozenset({i})
         if roll < .28 and len(words) > 2:
@@ -198,18 +223,29 @@ def _outcome(world: _World, door: str, i: int, asked: str, day: str) -> "tuple[s
         return ("question" if _ASKS.search(said) else "nobody"), said
     if not rows:
         return "nobody", ""
-    owner = next((j for j, p in enumerate(world.people) if p["mail"] == address), None)
-    if all(i in whose for _day, _cell, whose in rows) and (not address or owner == i):
+    owners = {j for j, p in enumerate(world.people) if p["mail"] and p["mail"] == address}
+    if all(i in whose for _day, _cell, whose in rows) and (not address or i in owners):
         return "right", ""
-    # Is it a namesake nothing tells apart? Every cell acted on writes the name asked, no title
-    # differs, and the tab has one address for that name and title.
-    names = [cell for _day, cell, _whose in rows] + [n for n, m in world.tab if m and m == address]
+    # Does anything in the sheets show that it is somebody else? What was acted on for them, as it is
+    # written: a title that differs, or a second address under that name and title, shows it.
+    theirs = [(cell, whose) for _day, cell, whose in rows if i not in whose] + [
+        (name, owners) for name, mail in world.tab if mail and mail == address and i not in owners]
     boxes = {mail for name, mail in world.tab if mail and _bare(name) == _bare(asked)
              and _title(asked) in ("", _title(name))}
-    titles = {_title(name) for name in [asked, *names]} - {""}
-    same = all(_bare(name) == _bare(asked) for name in names)
-    return ("blind" if same and len(titles) < 2 and len(boxes) < 2 else "wrong"), (
-        f"{door} asked {asked!r} meaning {i}: {rows} {address}")
+    titles = {_title(cell) for cell in [asked, *(cell for cell, _whose in theirs)]} - {""}
+    me, why = world.people[i], set()
+    for cell, whose in theirs:
+        names = {_bare(world.people[j]["name"]) for j in whose}
+        if _bare(cell) != _bare(asked) and _inside(cell, asked) and {
+                mail for name, mail in world.tab if mail and _bare(name) == _bare(cell)} & {
+                mail for name, mail in world.tab if _bare(name) == _bare(asked)}:
+            why.add("mailbox")
+        elif _bare(cell) != _bare(asked) or len(titles) > 1 or len(boxes) > 1:
+            why.add("wrong")
+        else:
+            why.add("homonym" if _bare(me["name"]) in names else "spelt so")
+    worst = next(k for k in ("wrong", *_NOT_SHOWN) if k in why)
+    return worst, f"{door} asked {asked!r} meaning {i}: {rows} {address}"
 
 
 def _table(worlds: int, seed: int = _SEED) -> "tuple[dict[str, Counter], list[str]]":
@@ -226,6 +262,20 @@ def _table(worlds: int, seed: int = _SEED) -> "tuple[dict[str, Counter], list[st
     return table, wrong
 
 
+def _asked_of_a_right_request(worlds: int, short: float) -> "dict[str, float]":
+    """How often each door asks about a request that is right: the name as the professors tab writes it,
+    of somebody who teaches that day."""
+    r, asks, n = random.Random(_SEED + 3), Counter(), 0
+    for _ in range(worlds):
+        world = _World(r, short)
+        for i, p in enumerate(world.people):
+            if p["on"] and p["declared"]:
+                day, n = world.day_for(i, r), n + 1
+                asks.update(door for door in _DOORS
+                            if _outcome(world, door, i, p["written"], day)[0] == "question")
+    return {door: asks[door] / n for door in _DOORS}
+
+
 def test_no_door_acts_on_somebody_the_sheets_tell_apart():
     table, wrong = _table(24)
     assert wrong == []
@@ -233,6 +283,11 @@ def test_no_door_acts_on_somebody_the_sheets_tell_apart():
     assert len(set(asked.values())) == 1 and asked["pay"] > 700         # every door, every request
     for door, row in table.items():
         assert row["right"] > asked[door] * .06, (door, dict(row))      # a door that only asks
+
+
+def test_a_right_request_is_seldom_asked_about_where_the_timetable_writes_names_in_full():
+    asks = _asked_of_a_right_request(24, short=0)
+    assert max(asks["pay"], asks["calendar"]) < .2 and max(asks.values()) < .45, asks
 
 
 _PROPOSED = re.compile(r'professor="([^"]+)"')
@@ -310,7 +365,7 @@ def test_two_namesakes_nothing_tells_apart_are_asked_about_once_each_has_an_addr
     for mails, asks in [(("", ""), False), (("um@example.com", ""), False),
                         (("um@example.com", "dois@example.com"), True)]:
         world = _World(random.Random(_SEED))
-        world.people = [{"mail": mail} for mail in mails]
+        world.people = [{"name": name, "mail": mail} for mail in mails]
         world.tab = [(name, mail) for mail in mails]
         world.rows = [(day, name, frozenset({0}))]
         for door in _DOORS:
@@ -322,8 +377,11 @@ if __name__ == "__main__":
     import sys
     logging.disable(logging.CRITICAL)
     done, _wrong = _table(int(sys.argv[1]))
-    print("door", *_OUTCOMES)
+    print("door", *(k.replace(" ", "-") for k in _OUTCOMES))
     for door, row in done.items():
         print(door, *(row[k] for k in _OUTCOMES))
+    for short in (0, .3, .9):
+        asks = _asked_of_a_right_request(int(sys.argv[1]), short)
+        print(f"asked about, {short:.0%} short:", *(f"{door} {asks[door]:.0%}" for door in _DOORS))
     for line in _wrong[:int((sys.argv + ["0"])[2])]:
         print(line)

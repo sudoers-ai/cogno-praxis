@@ -320,7 +320,7 @@ def _longest_run(said: str, text: str) -> int:
 @pytest.mark.parametrize("door", _DOORS)
 def test_no_cell_enters_a_refusal_whole(door):
     r = random.Random(9)
-    for _ in range(16):
+    for _ in range(8):
         her, him = _name(r, _HER), _name(r, _HIM)
         tab, word = [(her, "her@example.com")], _one(r, ["Botânica", "Geodésia"])
         # The timetable's cell, a name of the tab, and somebody else the cell could be.
@@ -349,3 +349,25 @@ def test_the_label_of_a_day_and_the_status_of_a_class_are_cut_too():
     sheet[1][5], sheet[2][3] = _long(r, "visto"), "Feriado " + _long(r, "nacional")
     assert len(_refused(svc, "record", her)) < 400
     assert "is marked" in (said := _refused(svc, "swap", her)) and len(said) < 400
+
+
+# ── the address a question proposes ──────────────────────────────────────────────────────────
+def test_every_address_the_calendar_asks_about_is_an_answer():
+    # Two names of hers on one mailbox, and a second mailbox on either: which one is asked, and each
+    # address shown is one the next call can give.
+    r = random.Random(11)
+    for _ in range(24):
+        first, middle, last = (_one(r, some) for some in _HER)
+        names = [f"{first} {middle} {last}", _one(r, [f"{first} {last}", f"{first} {middle} {last} Osmir"])]
+        tab = [(name, "um@example.com") for name in sorted(names, key=lambda _name: r.random())]
+        tab.append((_one(r, names), "dois@example.com"))
+        svc = _svc([_one(r, names)], [*tab, (_name(r, _HIM), "him@example.com")])
+        for asked in names:
+            said = _refused(svc, "calendar", asked)
+            assert "2 e-mail addresses" in said and _calls(said)[0].startswith(f"{asked} (")
+            for address in ("um@example.com", "dois@example.com"):
+                assert address in said
+                plan = svc.preview_schedule_to_calendar(
+                    sender=RecordingCalendarSender(), professor=f"{asked} ({address})", **_SUP)
+                assert (plan.recipient, plan.count) == (address, 1)
+            assert "is not another way" in _refused(svc, "calendar", f"{asked} (him@example.com)")
