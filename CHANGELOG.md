@@ -113,6 +113,9 @@ closed word. `docs/LEAGUE.md` describes them, and its examples and the README's 
   `BankGrammar`, into one `QuestionBank` per course. `pick` and `shuffle` always answer the same for the same
   member and attempt. The answers are read by `right_letter` and `explain` alone. A document that one of
   `refused_profiles` may open is refused, and a read that fails is `BankUnavailable`, never an empty bank.
+  The letter of an answer is alone on its line, here and in an exam: «B or C» is no answer, and it was read as
+  B. `QuestionLines(text_after_answer=True)` keeps that reading, which is unsafe; count such lines before you
+  leave it out (`docs/HOST_INTEGRATION.md`, 9.12).
 - **`league.exam_document`**: `parse_exam` reads an exam in the words of an `ExamGrammar`, or refuses it whole
   with a closed word and the number of a line. `ExamDocument` draws an attempt by an `ExamConfig` and says
   whether a whole round fits. `is_exam_title` is the one reading of the mark in a title.

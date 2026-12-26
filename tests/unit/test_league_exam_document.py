@@ -8,6 +8,7 @@ from __future__ import annotations
 import ast
 import inspect
 import re
+import time
 from collections import Counter
 from dataclasses import FrozenInstanceError, fields, replace
 from datetime import timedelta
@@ -190,6 +191,58 @@ def test_the_other_ways_to_be_malformed(text, reason, line):
     with pytest.raises(X.ExamDocumentRefused) as refused:
         parsed(text)
     assert (refused.value.reason, refused.value.line) == (reason, line)
+
+
+def text_after() -> X.ExamGrammar:
+    """The same words, for documents that have something after the letter."""
+    return replace(EXAM, lines=replace(EXAM.lines, text_after_answer=True))
+
+
+def answered(line: str, grammar: X.ExamGrammar = EXAM) -> "tuple[str, int]":
+    """The letter of the question whose line of the answer is ``line``, the 11th, and no line; or the reason the
+    document is refused for, and its line."""
+    try:
+        exam = X.parse_exam(only("Attic", *BASE, *OPTIONS, line), grammar)
+    except X.ExamDocumentRefused as refused:
+        return refused.reason, refused.line
+    shown = exam.options_for(exam.questions[0].id, SEED)
+    return shown.options["ABCD".index(shown.right_letter)][-1], 0
+
+
+@pytest.mark.parametrize("line", ["Answer: B", "Answer: B.", "Answer: B)", "Answer:B", "Answer: B   ", "Answer: B. \t",
+                                  "Answer: B)\u00a0"], ids=repr)
+def test_an_answer_is_its_letter_alone(line):
+    """As in a bank: a question may be copied from one to the other."""
+    assert answered(line) == ("B", 0)
+    assert answered(line, text_after()) == ("B", 0)
+
+
+@pytest.mark.parametrize("line", ["Answer: B or C", "Answer: B/C", "Answer: B, C", "Answer: B because of the leaf",
+                                  "Answer: B.)", "Answer: B) the dry one"], ids=repr)
+def test_what_follows_the_letter_refuses_the_document_unless_the_grammar_drops_it(line):
+    assert answered(line) == ("bad_answer", 11)
+    assert answered(line, text_after()) == ("B", 0)
+
+
+@pytest.mark.parametrize("line", ["Answer: Between", "Answer: E", "Answer: b", "Answer: (B)"], ids=repr)
+def test_what_is_no_letter_is_no_answer_in_either_reading(line):
+    assert answered(line) == ("bad_answer", 11)
+    assert answered(line, text_after()) == ("bad_answer", 11)
+
+
+@pytest.mark.parametrize("after", [" " + "x" * 100_000, " " * 100_000 + "x", "." * 100_000, " ." * 50_000], ids=[
+    "text", "spaces", "marks", "spaces_and_marks"])
+def test_a_long_line_after_the_letter_costs_what_a_long_line_costs(after):
+    """A ratio to another field of the same length. A pattern that goes back over the line would be thousands."""
+    def cost(line: str) -> float:
+        def once() -> float:
+            started = time.process_time()
+            answered(line)
+            return time.process_time() - started
+        return min(once() for _ in range(5))
+
+    assert answered(f"Answer: B{after}") == ("bad_answer", 11)
+    assert cost(f"Answer: B{after}") < 50 * cost("Why: " + "x" * 100_000)
 
 
 def test_every_reason_has_a_document_and_every_word_is_in_the_list():

@@ -336,7 +336,7 @@ class _Reader:
         self.fields = {
             "statement": _line(lines.question), "difficulty": _line(grammar.difficulty),
             "subject": _line(grammar.subject), "material": _line(lines.material),
-            "answer": _answer_line(lines.answer), "why": _line(lines.why), "course": _line(lines.course)}
+            "answer": _answer_line(lines), "why": _line(lines.why), "course": _line(lines.course)}
         #: The lines that say which exam it is.
         self.head = {"course": self.fields["course"], "kind": _line(grammar.kind)}
 

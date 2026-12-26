@@ -8,6 +8,7 @@ from __future__ import annotations
 import ast
 import asyncio
 import inspect
+import time
 from dataclasses import FrozenInstanceError, fields, replace
 from itertools import permutations
 from types import SimpleNamespace
@@ -55,7 +56,7 @@ def test_a_document_is_read():
 
 def test_the_answer_is_what_two_methods_give():
     bank = read(question("G-1"), question("G-2", right="A"), question("G-3", lines=(
-        "Question: Which one?", *(f"- {x}) {x}" for x in "ABCD"), "Answer: D and nothing else")))
+        "Question: Which one?", *(f"- {x}) {x}" for x in "ABCD"), "Answer: D")))
     assert [bank.right_letter(q) for q in ("G-1", "G-2", "G-3", "G-4")] == ["C", "A", "D", None]
     told = bank.explain("G-1")
     assert (told.statement, told.right_option) == ("What is G-1?", "@@RIGHT@@ option C of G-1")
@@ -107,6 +108,11 @@ BROKEN = {
     "no_answer": question("G-2", lines=GOOD[:5]),
     "two_answers": question("G-2", lines=(*GOOD, "Answer: B")),
     "an_answer_that_is_no_letter": question("G-2", lines=(*GOOD[:5], "Answer: Between")),
+    "an_answer_of_two_letters": question("G-2", lines=(*GOOD[:5], "Answer: B or C")),
+    "an_answer_with_a_slash": question("G-2", lines=(*GOOD[:5], "Answer: B/C")),
+    "an_answer_that_is_a_list": question("G-2", lines=(*GOOD[:5], "Answer: B, C")),
+    "an_answer_with_its_reason": question("G-2", lines=(*GOOD[:5], "Answer: B because of the leaf")),
+    "an_answer_with_two_marks": question("G-2", lines=(*GOOD[:5], "Answer: B.)")),
     "the_id_of_another_level": question("U-2"),
     "the_id_of_another_question": question("G-1", right="A"),
     "no_dot_in_its_header": question("G-2").replace("·", "-"),
@@ -121,6 +127,53 @@ def test_a_bad_question_is_skipped_and_counted_and_the_others_stay(name, last):
     bank = read(question("G-1"), BROKEN[name], *after)
     assert [q.id for q in bank.questions] == ["G-1", *(["G-3"] if after else [])]
     assert (bank.skipped, bank.right_letter("G-1")) == (1, "C")
+
+
+def text_after() -> Q.BankGrammar:
+    """The same words, for documents that have something after the letter."""
+    return replace(BANK, lines=replace(LINES, text_after_answer=True))
+
+
+def answered(line: str, grammar: Q.BankGrammar = BANK) -> "tuple[str | None, int]":
+    """The letter of a question whose line of the answer is ``line``, and how many were skipped."""
+    bank = Q.parse_bank(bank_text(question("G-2", lines=(*GOOD[:5], line))), grammar)
+    return bank.right_letter("G-2"), bank.skipped
+
+
+@pytest.mark.parametrize("line", ["Answer: B", "Answer: B.", "Answer: B)", "Answer:B", "Answer: B   ", "Answer: B. \t",
+                                  "Answer: B)\u00a0"], ids=repr)
+def test_an_answer_is_its_letter_alone(line):
+    """One mark after it and the spaces nobody sees do not count."""
+    assert answered(line) == ("B", 0)
+    assert answered(line, text_after()) == ("B", 0)
+
+
+@pytest.mark.parametrize("line", ["Answer: B or C", "Answer: B/C", "Answer: B, C", "Answer: B because of the leaf",
+                                  "Answer: B.)", "Answer: B) the dry one"], ids=repr)
+def test_what_follows_the_letter_is_dropped_only_when_the_grammar_says_so(line):
+    assert answered(line) == (None, 1)
+    assert answered(line, text_after()) == ("B", 0)
+
+
+@pytest.mark.parametrize("line", ["Answer: Between", "Answer: E", "Answer: b", "Answer: (B)"], ids=repr)
+def test_what_is_no_letter_is_no_answer_in_either_reading(line):
+    assert answered(line) == (None, 1)
+    assert answered(line, text_after()) == (None, 1)
+
+
+@pytest.mark.parametrize("after", [" " + "x" * 100_000, " " * 100_000 + "x", "." * 100_000, " ." * 50_000], ids=[
+    "text", "spaces", "marks", "spaces_and_marks"])
+def test_a_long_line_after_the_letter_costs_what_a_long_line_costs(after):
+    """A ratio to another field of the same length. A pattern that goes back over the line would be thousands."""
+    def cost(line: str) -> float:
+        def once() -> float:
+            started = time.process_time()
+            answered(line)
+            return time.process_time() - started
+        return min(once() for _ in range(5))
+
+    assert answered(f"Answer: B{after}") == (None, 1)
+    assert cost(f"Answer: B{after}") < 50 * cost("Why: " + "x" * 100_000)
 
 
 def test_a_bad_question_before_another_heading_is_counted_too():
@@ -333,7 +386,8 @@ def test_a_grammar_that_reads_two_ways_is_refused(field, value):
 @pytest.mark.parametrize("field, value", [
     ("course", ""), ("course", 7), ("course", ("Course", 7)), ("question", "Course"), ("answer", "Course"),
     ("answer", "An\nswer"), ("material", "Course"), ("why", ("Why", "Why")), ("max_material", 0), ("max_material", True),
-    ("max_material", None), ("max_material", 40.0)], ids=repr)
+    ("max_material", None), ("max_material", 40.0), ("text_after_answer", "yes"), ("text_after_answer", 1),
+    ("text_after_answer", 0), ("text_after_answer", None)], ids=repr)
 def test_the_lines_of_a_question_are_refused_the_same_way(field, value):
     with pytest.raises(ValueError, match=f"^{field}$"):
         replace(LINES, **{field: value})
