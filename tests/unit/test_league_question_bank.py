@@ -109,6 +109,8 @@ BROKEN = {
     "two_answers": question("G-2", lines=(*GOOD, "Answer: B")),
     "an_answer_that_is_no_letter": question("G-2", lines=(*GOOD[:5], "Answer: Between")),
     "an_answer_of_two_letters": question("G-2", lines=(*GOOD[:5], "Answer: B or C")),
+    "an_answer_of_two_letters_and_a_good_one": question("G-2", lines=(*GOOD[:5], "Answer: B or C", "Answer: C")),
+    "a_good_answer_and_one_of_two_letters": question("G-2", lines=(*GOOD[:5], "Answer: C", "Answer: B or C")),
     "an_answer_with_a_slash": question("G-2", lines=(*GOOD[:5], "Answer: B/C")),
     "an_answer_that_is_a_list": question("G-2", lines=(*GOOD[:5], "Answer: B, C")),
     "an_answer_with_its_reason": question("G-2", lines=(*GOOD[:5], "Answer: B because of the leaf")),
@@ -159,6 +161,27 @@ def test_what_follows_the_letter_is_dropped_only_when_the_grammar_says_so(line):
 def test_what_is_no_letter_is_no_answer_in_either_reading(line):
     assert answered(line) == (None, 1)
     assert answered(line, text_after()) == (None, 1)
+
+
+#: «answer», in the words of a document: the English one, the Portuguese one, and one of each.
+WORDS = {"english": ("Answer", "Answer"), "portuguese": ("Resposta", "Resposta"), "one_of_each": ("Answer", "Resposta")}
+
+
+@pytest.mark.parametrize("first, second", [
+    ("B or C", "C"), ("C", "B or C"), ("B/C", "C"), ("B or C", "B or C"), ("C", "C"), ("Between", "C")], ids=repr)
+@pytest.mark.parametrize("words", sorted(WORDS))
+def test_two_lines_of_an_answer_are_two_whatever_follows_their_letters(words, first, second, caplog):
+    """A question with one of them is skipped, as with two good ones, and nothing it says is told. A line with
+    no letter never was an answer, and is none beside a good one."""
+    one, other = WORDS[words]
+    grammar = replace(BANK, lines=replace(LINES, answer=tuple(dict.fromkeys((one, other)))))
+    lines = (*GOOD[:5], f"{one}: {first}", f"{other}: {second}")
+    with caplog.at_level(0):
+        bank = Q.parse_bank(bank_text(question("G-2", lines=lines), question("G-3")
+                                      .replace("Answer:", f"{one}:")), grammar)
+    wanted = ("C", 0) if first == "Between" else (None, 1)
+    assert (bank.right_letter("G-2"), bank.skipped, bank.right_letter("G-3")) == (*wanted, "C")
+    assert (caplog.records, repr(bank)) == ([], f"QuestionBank('{COURSE}', {len(bank.questions)}, skipped={wanted[1]})")
 
 
 @pytest.mark.parametrize("after", [" " + "x" * 100_000, " " * 100_000 + "x", "." * 100_000, " ." * 50_000], ids=[
@@ -562,3 +585,14 @@ async def test_what_another_reader_kept_is_not_a_bank():
     cache = Q.BankCache()
     cache.put("scope-1", "tutor", "d1", 3, "an exam")
     assert (await load(Shelf((document(TITLE), bank_text(question("G-1")))), cache=cache)).courses == (COURSE,)
+
+
+async def test_what_is_told_of_a_question_with_two_answers_is_a_count(caplog):
+    events, text = Heard(), bank_text(question("G-1"), question("G-2").replace(
+        "Answer: C", "Answer: B or @@RIGHT@@\nAnswer: C"))
+    with caplog.at_level(0):
+        banks = await load(Shelf((document(TITLE), text)), events=events)
+    assert banks.for_course(COURSE).right_letter("G-2") is None
+    assert events == [(Q.BANK_READ, {"scope": "scope-1", "persona": "tutor", "course": COURSE, "questions": 1,
+                                     "skipped": 1})]
+    assert caplog.records == []

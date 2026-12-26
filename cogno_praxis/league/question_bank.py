@@ -39,7 +39,7 @@ import hashlib
 import random
 import re
 from collections.abc import Awaitable, Callable, Collection, Iterable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, Optional, Union
 
 from cogno_praxis.league.keys import LEVELS
@@ -449,6 +449,8 @@ def parse_bank(text: str, grammar: BankGrammar, *, name: "Optional[str]" = None)
     course_line, steps_line, extras_line, question_line, why_line, material_line = map(_line, (
         lines.course, grammar.steps, grammar.extras, lines.question, lines.why, lines.material))
     answer_line = _answer_line(lines)
+    # A letter with something after it is no answer, and beside a good one it is a second.
+    letter_and_more = _answer_line(replace(lines, text_after_answer=True))
     sections = _written(grammar.sections, LEVELS, "sections")
 
     course: "Optional[str]" = None
@@ -507,6 +509,8 @@ def parse_bank(text: str, grammar: BankGrammar, *, name: "Optional[str]" = None)
             block.why = found.group(1).strip()
         elif found := material_line.match(line):
             block.material = found.group(1).strip()[:lines.max_material]
+        elif letter_and_more.match(line):
+            block.repeated = True
     skipped += close(block)
     if course is None:
         return None

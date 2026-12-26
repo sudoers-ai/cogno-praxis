@@ -230,6 +230,16 @@ def test_what_is_no_letter_is_no_answer_in_either_reading(line):
     assert answered(line, text_after()) == ("bad_answer", 11)
 
 
+@pytest.mark.parametrize("lines, line", [
+    (("Answer: B or @@RIGHT@@", "Answer: C"), 11), (("Answer: C", "Answer: B or @@RIGHT@@"), 12)],
+    ids=["before_a_good_one", "after_a_good_one"])
+def test_an_exam_with_two_answers_is_refused_with_a_word_and_a_line_alone(lines, line, caplog):
+    with caplog.at_level(0), pytest.raises(X.ExamDocumentRefused) as refused:
+        X.parse_exam(only("Attic", *BASE, *OPTIONS, *lines), EXAM)
+    assert (refused.value.reason, refused.value.line) == ("bad_answer", line)
+    assert "@@RIGHT@@" not in f"{refused.value!r} {refused.value}" and caplog.records == []
+
+
 @pytest.mark.parametrize("after", [" " + "x" * 100_000, " " * 100_000 + "x", "." * 100_000, " ." * 50_000], ids=[
     "text", "spaces", "marks", "spaces_and_marks"])
 def test_a_long_line_after_the_letter_costs_what_a_long_line_costs(after):
