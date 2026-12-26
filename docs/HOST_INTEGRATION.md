@@ -763,8 +763,10 @@ company's rows and documents first, and decide what to do with each one that is 
    was told under another reference is told again.
 2. **Questions and exams**: the documents whose title is almost a mark (a typing error, no colon, or another case
    or accent in a bank's), which are not read and which an `AnswerKeySeal` does not hide either; the answer lines
-   with something after the letter, because only the letter is read and «B or C» is B; and the courses with a
-   reserved word, whose document is refused.
+   with something after the letter, because only a letter alone is an answer («B», «B.» or «B)»); and the courses
+   with a reserved word, whose document is refused. Count those answer lines, in banks and in exams, before you
+   leave `QuestionLines.text_after_answer` out: a bank skips such a question, and an exam with one of them is
+   refused whole. `True` reads the letter and drops the rest, and «B or C» is then B.
 3. **The path, the entry and the deadline**: in `path.courses` and in `entry.discipline`, a reserved word or an id
    that `is_course` refuses for its shape (a hyphen, a capital). The first switches the path off and the second
    gives no entry code. And the stored days that cannot be read, which raise.

@@ -19,7 +19,8 @@ The document is plain text. Its marks are fixed; its words are the application's
     Reading: ...
 
 A question that is not in this form is skipped and counted, because one bad question must not take the bank
-down. (An exam is the opposite: see :mod:`cogno_praxis.league.exam_document`.)
+down. (An exam is the opposite: see :mod:`cogno_praxis.league.exam_document`.) The letter of an answer is
+alone on its line, but for one «.» or «)»: a line that says «B or C» is no answer, and never B.
 
 **The answer never leaves by accident.** A :class:`BankQuestion` has no field for it. The letter and the
 reason are in a private map that two methods read: :meth:`QuestionBank.right_letter`, and
@@ -38,7 +39,7 @@ import hashlib
 import random
 import re
 from collections.abc import Awaitable, Callable, Collection, Iterable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, Optional, Union
 
 from cogno_praxis.league.keys import LEVELS
@@ -128,8 +129,11 @@ def _line(label: Label) -> "re.Pattern[str]":
     return re.compile(rf"^(?:{'|'.join(map(re.escape, _spellings(label, 'label')))}):\s*(.+)$")
 
 
-def _answer_line(label: Label) -> "re.Pattern[str]":
-    return re.compile(rf"^(?:{'|'.join(map(re.escape, _spellings(label, 'label')))}):\s*([A-D])\b")
+def _answer_line(lines: QuestionLines) -> "re.Pattern[str]":
+    """«answer: letter», on a line, for a bank and an exam alike. Nothing follows the letter but one «.» or «)»
+    and spaces, unless ``text_after_answer`` drops what does."""
+    after = r"\b" if lines.text_after_answer else r"[.)]?\s*$"
+    return re.compile(rf"^(?:{'|'.join(map(re.escape, _spellings(lines.answer, 'answer')))}):\s*([A-D]){after}")
 
 
 def _title_words(title: object) -> "tuple[str, ...]":
@@ -159,7 +163,11 @@ def _written(words: object, allowed: "Collection[str]", name: str) -> "dict[str,
 @dataclass(frozen=True, kw_only=True)
 class QuestionLines:
     """The lines a question has in a bank and in an exam alike, so a question may be copied from one to the
-    other. ``max_material`` is how many characters of the material are kept."""
+    other. ``max_material`` is how many characters of the material are kept.
+
+    ``text_after_answer`` reads the first letter of an answer and drops what follows it. It is unsafe: «B or C»
+    is then B, and whoever answers C is told they are wrong. It is for documents that already have a reason on
+    that line, once somebody has looked at each of them."""
 
     course: Label
     question: Label
@@ -167,10 +175,13 @@ class QuestionLines:
     why: Label
     material: Label
     max_material: int
+    text_after_answer: bool = False
 
     def __post_init__(self) -> None:
         _distinct(**self._labels())
         _whole(self.max_material, 1, "max_material")
+        if type(self.text_after_answer) is not bool:
+            raise ValueError("text_after_answer")
 
     def _labels(self) -> "dict[str, Label]":
         return {"course": self.course, "question": self.question, "answer": self.answer, "why": self.why,
@@ -437,7 +448,9 @@ def parse_bank(text: str, grammar: BankGrammar, *, name: "Optional[str]" = None)
     lines = grammar.lines
     course_line, steps_line, extras_line, question_line, why_line, material_line = map(_line, (
         lines.course, grammar.steps, grammar.extras, lines.question, lines.why, lines.material))
-    answer_line = _answer_line(lines.answer)
+    answer_line = _answer_line(lines)
+    # A letter with something after it is no answer, and beside a good one it is a second.
+    letter_and_more = _answer_line(replace(lines, text_after_answer=True))
     sections = _written(grammar.sections, LEVELS, "sections")
 
     course: "Optional[str]" = None
@@ -496,6 +509,8 @@ def parse_bank(text: str, grammar: BankGrammar, *, name: "Optional[str]" = None)
             block.why = found.group(1).strip()
         elif found := material_line.match(line):
             block.material = found.group(1).strip()[:lines.max_material]
+        elif letter_and_more.match(line):
+            block.repeated = True
     skipped += close(block)
     if course is None:
         return None
