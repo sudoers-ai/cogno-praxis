@@ -189,20 +189,48 @@ class WaitingListStore(Protocol):
     """Who waits for a room. A person has one wait on each channel."""
 
     async def enroll(self, rec: Waiting) -> Waiting:
-        """Put a member on the list, and answer the wait they have on that channel: this one, or the one
-        that was already there, which keeps its place."""
+        """Put a member on the list of ``rec.title``, and answer the wait they have on that channel now.
+
+        **Whoever calls this is on that list when it returns.** What it answers is open
+        (:data:`~cogno_praxis.league.records.WAIT_OPEN`) and of ``rec.title``, and :meth:`waiting` answers it:
+
+        * a wait of theirs that is open and of that title stays as it is, with its place and its date;
+        * any other one of theirs on the channel ends, and ``rec`` is in its place: one that is over, because
+          they were told, went in or left, and one of another title. Nothing of the old one stays, so in
+          :meth:`occupancy` the place it had is free;
+        * without any, ``rec`` is the wait.
+
+        It is decided and written in ONE statement. Two messages of one person that arrive together leave
+        one wait, and both answer it."""
 
     async def waiting(self, scope: str, title: int, channel: str) -> "list[Waiting]":
         """Who still waits, the first to arrive first."""
 
     async def mark_told(self, scope: str, hero: int, title: int, channel: str, *, room: str,
-                        at: str) -> "Optional[Waiting]": ...
+                        at: str) -> "Optional[Waiting]":
+        """Write on ONE wait that its person was told about ``room``, and answer that wait as it is now:
+        :data:`~cogno_praxis.league.records.WAIT_TOLD`, with the ``room`` and ``at`` in ``told_at``.
+
+        **``title`` says which wait it is, and is never left out.** It is the one ``hero`` has on ``channel``
+        for a room of ``title``. This is called after a message arrived, and a message takes a while: somebody
+        who went up in between and asked again is on the list of another title by now (:meth:`enroll`). Then
+        nothing is written, that wait stays open with its place and its date, and the answer is ``None``. A
+        store that looks for the person and the channel alone closes it, and loses them: they read that they
+        are on a list, and no room of it is told to them until they ask once more.
+
+        It is ONE statement, with the title in what it looks for. One that reads the wait and writes it back
+        has the same hole in between."""
 
     async def mark_joined(self, scope: str, hero: int, title: int, channel: str, *,
-                          at: str) -> "Optional[Waiting]": ...
+                          at: str) -> "Optional[Waiting]":
+        """Write on ONE wait that its person is in the room, and answer that wait as it is now:
+        :data:`~cogno_praxis.league.records.WAIT_JOINED`, with ``at`` in ``joined_at`` and the ``room`` they
+        were told about. ``title`` says which wait, as in :meth:`mark_told`: somebody who goes into the room
+        of the title they had stays on the list of the one they have, and the answer is ``None``."""
 
     async def occupancy(self, scope: str, title: int, channel: str, room: str) -> int:
-        """How many places of ``room`` are taken: whoever was told about it, joined or not."""
+        """How many places of ``room`` are taken: whoever was told about it, joined or not, and did not get on
+        the list again since."""
 
 
 @runtime_checkable
@@ -216,7 +244,14 @@ class QueueStore(Protocol):
 
     async def claim_batch(self, scope: str, channel: str, group: str, subject: str, *, batch: str,
                           at: str) -> "list[QueueItem]":
-        """Give every free item of the group to ``batch``, and answer the ones THIS call took."""
+        """Give every free item of the group to ``batch``, and answer the ones THIS call took.
+
+        **A claim that takes somebody opens the batch, in the same transaction.** When it returns, and when
+        the process stops right after it, :meth:`BatchesStore.sending` answers a batch of that ``scope`` and
+        id: in :data:`~cogno_praxis.league.records.BATCH_SENDING`, with no try made and no
+        ``next_attempt_at``. That is how a worker finds, after a restart, the people nobody else takes from
+        the queue any more. :meth:`BatchesStore.save` writes over it. A batch that is already there stays as
+        it is, and a claim that takes nobody opens none."""
 
     async def items_of(self, scope: str, batch: str) -> "list[QueueItem]":
         """The items of a batch, the oldest first: what a restart needs to send it again."""
@@ -230,7 +265,8 @@ class QueueStore(Protocol):
 class BatchesStore(Protocol):
     """The replies to a whole room, stored before they are sent."""
 
-    async def save(self, rec: Batch) -> Batch: ...
+    async def save(self, rec: Batch) -> Batch:
+        """Write a batch down, in the place of the one that its claim opened."""
 
     async def sending(self) -> "list[Batch]":
         """The batches that were neither sent nor given up, of every company."""
@@ -254,7 +290,8 @@ class SendLedger(Protocol):
       ``ref``, and then :meth:`release` the reservation. A reservation that stays would make the first
       refusal the last try, and one released without the line would be tried for ever;
     * unsure: nothing. A line that stays reserved is a send nobody knows the end of, and it is not
-      repeated."""
+      repeated. The waiting list does repeat it, a few times: it writes ``|unsure`` after the ``ref``, and
+      then releases, as for a refusal."""
 
     async def count_day(self, scope: str, day: str) -> int:
         """How many sends of ``day`` were delivered and count towards its limit: not those of

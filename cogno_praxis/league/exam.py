@@ -257,7 +257,9 @@ class ExamSheet:
     ``used`` the attempts spent in it. ``seen`` has every question the person was ever shown, the oldest
     first, and ``round_seen`` those of this round. ``asked_at`` is when the open question was asked.
     ``paused`` says the person asked to go on later, ``closed_at`` when the last attempt was graded (the
-    wait counts from it) and ``score`` is the last score, as shown."""
+    wait counts from it) and ``score`` is the last score, as shown. ``unread`` is how many times whoever keeps
+    the record had this attempt read and got no grade. No function here changes it, and the stored form has it
+    only when it is above 0."""
 
     state: str
     round: int = 0
@@ -271,6 +273,7 @@ class ExamSheet:
     closed_at: "Optional[datetime]" = None
     passed_at: "Optional[datetime]" = None
     score: "Optional[int]" = None
+    unread: int = 0
 
     @property
     def attempt(self) -> int:
@@ -536,7 +539,7 @@ def to_json(sheet: ExamSheet) -> "dict[str, Any]":
                     for r in sheet.answers],
         "asked_at": _iso(sheet.asked_at), "paused": sheet.paused,
         "closed_at": _iso(sheet.closed_at), PASSED_AT_KEY: _iso(sheet.passed_at),
-        "score": sheet.score,
+        "score": sheet.score, **({"unread": sheet.unread} if sheet.unread else {}),
     }
 
 
@@ -566,7 +569,7 @@ def _read(raw: Any) -> "Optional[ExamSheet]":
         answers=tuple(Answer(r["met"], r["of"], r.get("text"), r.get("spoken", False))
                       for r in raw["answers"]),
         asked_at=moment("asked_at"), paused=raw["paused"], closed_at=moment("closed_at"),
-        passed_at=moment(PASSED_AT_KEY), score=raw["score"])
+        passed_at=moment(PASSED_AT_KEY), score=raw["score"], unread=raw.get("unread", 0))
     n_items, n_answers = len(sheet.items), len(sheet.answers)
     # How many answers each state may hold.
     fits = {ASKING: n_answers < n_items, BETWEEN: 0 < n_answers < n_items,
@@ -574,7 +577,7 @@ def _read(raw: Any) -> "Optional[ExamSheet]":
         sheet.state, sheet.state in (OFFERED, RULES) or n_answers == n_items > 0)
     valid = (
         sheet.state in STATES and fits
-        and _whole(sheet.round, 0, 10**6) and _whole(sheet.used, 0, 10**6)
+        and all(_whole(n, 0, 10**6) for n in (sheet.round, sheet.used, sheet.unread))
         and all(isinstance(v, str) for v in (*sheet.seen, *sheet.round_seen))
         and all(isinstance(i.id, str) and i.level in EXAM_LEVELS and isinstance(i.open, bool)
                 for i in sheet.items)

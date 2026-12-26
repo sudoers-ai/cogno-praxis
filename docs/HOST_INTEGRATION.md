@@ -451,7 +451,8 @@ host holds the records (which e-mails a contact owns, which codes it has already
 balance), reads every clock and passes the time in as `now`, and decides which of these functions a
 persona may reach and whether to surface any of them as its own tool. The engine modules write only
 through what the host hands them (the ledger of `league.book`, a token store, a store of members, a ledger
-of sends, a channel), over the host's own connections; the package keeps no state and opens no connection.
+of sends, a channel) and ask only the model it hands them, over the host's own connections; the package
+keeps no record and opens no connection.
 Each function treats its input as text from a stranger. Some answer a bad one with a verdict and others
 refuse by raising (`LeagueKeyError` for a code, `TokenRefused` for a token, `LeagueDataError`,
 `LabDataError` or `UnreadableSheet` for stored data), so the host catches those and branches on the
@@ -530,7 +531,229 @@ is down is tried at every call, with no limit.
 `pip install "cogno-praxis[images]"`. Keep the files in a folder of the company, by the names `shas()` gives, and ask
 `is_sha256` before a name reaches a path. The library opens no address of an item: if you do, look at where it leads.
 
-### 9.5 Before you adopt it over what you already have
+### 9.5 The stores in memory
+
+`league.memory` has a store for each protocol of `league.stores`. Run your tests over them, and run the same checks
+over your own stores: what one refuses, the other should. Build the members and the waits over ONE `InMemoryPeople`,
+and `register` a person before a claim, as your sign-up does. `people.register` is awaited, and it is what an entry
+takes as `EntryPorts.register`. The queue takes the batches it goes with.
+
+`validate_member`, `validate_loan`, `validate_room` and the others are the rules of a row. Call the one of the
+record before you write it, and `plain_sheet` for the document of an exam: what it answers is what the next read has
+to give.
+
+They are for one process and one event loop. Nothing is kept when it ends, so do not serve people from them.
+
+### 9.6 An entry
+
+Find the certificate with `league.private_chat.entry_certificate`, in a room and in private. `None` with two heroes
+in one message is on purpose: a number keeps the hero it enters with.
+
+In a room call `league.enrollment.receive_certificate` and react; the reply goes out later, from the queue. It never
+has the code. In private call `league.private_chat.entry_package` and send `package.text` to that contact. `None` is
+an ordinary message. For a touch or a request, give it no certificate.
+
+`EntryPorts.register(scope, contact, name)` makes the person known to you and leaves alone one you already know. It
+is called before `MembersStore.claim`, which has to write only when neither the hero nor the contact is taken, in
+one step: that is what keeps one hero to one number. The name on the record of a member is the one YOU know them by.
+Build `TermPort` and the exams with the `scope` of the call, because another one is refused.
+
+Every word and number is yours: `SiteLabels`, the defaults and the limits of `sponsor_code_config`, and the phrase
+of `is_touch`, which has to be the one `private_link` writes. `sponsor_on` and `SponsorCodeConfig.enabled` count
+only when they are `True`.
+
+`PrivatePorts.exams` takes anything with `scope`, `exams` and `invitation`: a `league.path_chat.PathChat` is one.
+
+**Whoever reads that they are on the list is on it.** `WaitingListStore.enroll` keeps a wait that is open and of the
+title that is asked for, with its place, and writes the new one over any other: somebody who was told, went in or left,
+and somebody who went up a title since. It is one statement. What was in the replaced wait goes, so
+`occupancy` counts that place as free. `league.rooms.room_line` raises `not_on_the_list` over a store that answers any
+other wait.
+
+`mark_told` and `mark_joined` write on the wait of the title they are given and on no other. A message takes a while,
+and whoever went up meanwhile and asked again is on another list by then: a store that ignores `title` takes them off
+it, and no room is told to them.
+
+### 9.7 A delivery
+
+Call `league.delivery.handle` with each message of a room, or of a private chat (`PRIVATE_ROOM`), one message of a
+person at a time, and send `reply.text` back; `None` is «not the league's». You give it the store of the tokens, the
+questions, the members, the channel, and one `QuestionState` for each person of each company. `take` must read AND
+delete in one step (a `GETDEL`): it is what makes one answer of two. Honour the `ttl_s` of `save` as it comes: a second
+question is kept past its own time, so that it comes back as a second one, and the `ate` of the document says when it
+ended. That something is stored does not say that a question is open.
+
+A pasted answer credits the question first and the work after it. Whatever fails in between is asked again, with the
+question and the work still to credit. With an economy, a member who has something to repay and whose loan terms cannot
+be read has no credit booked: `booking_failed` says so, and `EconomyTick` books them once it has written the terms
+again.
+
+Every number is yours: the shares of a question, its times and the quota (`DeliveryDefaults`), the badges
+(`BadgeNumbers`), and the two words of `ItemWords`, which are stored with a question and never change.
+
+`reply.private` is what became of the private message of this turn: the explanation, or the price of a course that
+was not bought. `UNSURE` is «it may have arrived». The library never sends it again, and neither should you without
+asking.
+
+Two options accept what is refused, and only the literal `True` arms them. `unknown_owner`: in a room, the code of a
+hero when nobody can tell who pastes it. `openings_of_others`: the personal opening of another member.
+
+A store that is down answers `delivery.try_again`; make it raise, never answer «nothing». In a private chat a letter
+may be ordinary talk, so there a `QuestionState` that is down gives the message back to you.
+
+Answer a certificate pasted in private with `league.awards.check_certificate` and `title_line`, the line of the
+holder's title: it is what allows their debt to be read, so give it in private only.
+
+### 9.8 An exam
+
+For each message of a private chat, build `league.exam_chat.ExamPorts`, pass it through `bind_exams` and call
+`handle`. `None` is «not the exam's»: go on with the turn. Call it before your other readers, because while a
+question is open what the member writes is its answer. When a delivery also waits for a letter, ask `leaves_letter`
+first. Give the delivery of the same turn the path that `bind_exams` answers (`ports.chat`), and a certificate that
+opens a course offers its exam under the code.
+
+You say what a message means. `command(text)` is an `ExamCommand` only when the WHOLE message is one, and
+`letter(text, spoken)` the option it chooses. `code_prefixes` are the codes only you know.
+
+`arrival` is when your gateway received the message, with its zone. Pass `None` when you do not know: the answer
+then has no tolerance.
+
+`MembersStore.save_exam` writes over the revision it is given or answers `None`. That is what makes one answer of
+two and spends an attempt once. A message that finds another one written first is decided again,
+`ExamPorts.write_attempts` times in all, and after the last one the member is asked to send it once more. The library
+keeps the instants of a record in UTC: convert them where you show a day.
+
+`league.grader.Grader` reads the open answers. `compose_for(scope)` gives the function that writes the prompt: it is
+handed the criteria, so it is yours to keep them out of a log. Put the `fenced` block in the prompt once and as it
+is. `fence` puts a text between two different lines and takes out of it whatever looks like one of them. `on_usage`
+hears of every call, and a count nobody gave is `None`. Decide whether the company may spend before you call
+`handle`; `Who.bill_to` reaches `backend_for` and `on_usage` as you gave it.
+
+A reading is the WHOLE reply of the model: one JSON object, alone or alone in one code block. A model that says
+anything around it has read nothing, because the JSON in its sentence may be one the member wrote. Do not cut the reply
+down to the JSON in `strip_reasoning`: take out what the model thought, and leave what it said.
+
+An attempt nobody could read is read again when the member asks, `ExamPorts.max_readings` times in all. After the last
+one your `events` hears `exam_given_up`, once, and it is for a person: the answers are in the record, and writing its
+`unread` back to 0 has it read again.
+
+A book that is down does not say «they owe nothing»: a pass is kept, and opens the next course when the member asks
+again.
+
+### 9.9 A sponsor and a title
+
+You read the commands: `command` takes the message and answers a `SponsorCommand` or a `PromotionCommand`, or
+`None`. Call `league.sponsorship.reply` first and, when it answers `None`, `league.promotion_chat.reply`. `None`
+from both is an ordinary message. Send the answer to that contact and to nobody else.
+
+The team opens a request with `league.promotion_chat.request_promotion(origin=ORIGIN_TEAM, hero=…)`, and has to give
+it `door=debt_door(ports.sponsor, config, now=now)`. A member's own comes by `contact`, never by a hero that was
+typed.
+
+What `debt_door` calls a debt is something still to repay after the day it was due, so a loan that is in time keeps
+nobody from a title. `reply` always asks with that door; only `request_promotion` takes one of your own.
+
+A company whose `economy.enabled` is `True` needs `SponsorPorts.economy`. Without it no debt can be read, and nobody
+in that company goes up. `PromotionPorts(unreadable_debt_blocks=False)` lets them pass, and never a debt that is
+known.
+
+`SendLedger.reserve` has to refuse a second line of the same `kind` and `ref`: it is what keeps the code of a hero
+and the notice of a request to one message. `MembersStore.decide_request` has to say `True` to one call only: that
+one gives the code of the title. The two rewards are asked of `TokenStore.issue` again each time a sponsor repeats the
+answer, under the same event key, so `issue` has to answer the token it already has for a key. A message whose answer
+was lost is not sent again, unless `SponsorPorts.repeat_unsure` is `True`.
+
+Codes that a pause or a limit held go out with `resend_hero_codes`, from whatever you run periodically over a
+company: `functools.partial` of it is what `after_release` of the waiting list takes. The key that
+`SponsorPorts.seal_key` gives is the one the registry file is built with; with another, no seal is right.
+
+### 9.10 The economy in conversation, and the two periodic runs
+
+Read the commands yourself and give `league.economy_chat.reply` a `command` that turns a message into an
+`EconomyCommand`. `None` is an ordinary turn, and also what comes back when the book, a loan or a protégé cannot be
+read: the `economy_failed` event tells the two apart. `EconomyPort.hero_lock` must be one lock per company and hero
+across every process, because the conversation and the periodic run both book the credits of the same member. No
+function of the library takes a second hero's lock with one in hand.
+
+Build one `EconomyTick` and one `DeadlineTick`, and call `run(scope)` for each company, as often as you like.
+Never run two of the same one for a company at once. `EconomyTick.run` raises when a store is down: catch it for each
+company. `DeadlineTick.run` never raises, and answers how it ended: `TickEnd.BUSY` is a run that found another one at
+work on that company and stopped. It has no claim on the company to look at, only the messages the other one booked, so
+it is a net and not a permission.
+
+**The limit of the day holds when the runs of a company go one after another.** `EconomyTick`, `DeadlineTick` and
+`waiting_list` (9.11) each count the sends of the day, and only then send. Nothing stops them from running together,
+and then each may count the same: with `limits.spacing_s` at 0, three at once may send three times `limits.per_day`.
+With a `spacing_s` longer than the pauses of `waiting_list` each of them sends one and stops, so the day may end one
+message over for each of the others. To have none over, call the three one after another, from one job. The code of a
+hero that a conversation sends meanwhile is counted in the same way, and may be one more.
+
+- `EconomyTick` sends nothing until `send=True`; until then `TickSummary.notices` says how many it would tell.
+  `held` is how many members the book could not speak for, and they stay out until a person puts their loan right.
+- `economy.due` is filled with what THIS run took, `"0"` when an earlier run of the day took it: word it so that
+  both are true.
+- `DeadlineTick` wants three numbers of yours: `last_hour`, `retry_days` and `grace_s`, the longest a send may take.
+- `repeat_unsure=True` takes a lost answer for a refusal, so the member may read the message twice.
+- `SendLedger.reserve` is what makes one message of two runs. Make it one statement.
+
+### 9.11 The queue, the waiting list, the welcome and the reception
+
+`cogno_praxis.league.workers` has four that you call on a timer: `room_batch` every few seconds, `day_welcome` and
+`reception` every minute, `waiting_list` every few minutes (`release_due`) and a few times an hour (`tell_owners`).
+Each takes the ports, its texts, a clock with the zone of the company, and its rules. No rule has a default.
+
+Run ONE of each for a company. Two of `room_batch` or `day_welcome` send each message once; `waiting_list` and
+`reception` count before they send, so two may each count the same.
+
+**A claim opens the batch.** `QueueStore.claim_batch` has to leave a batch that `BatchesStore.sending` answers, in the
+same transaction, with no try made and no next one. The worker saves it next, and a process that stops between the two
+leaves people nobody else takes from the queue: `sending` is how the workers find them again. `league.memory` does it,
+and the docstring of the port is the rule.
+
+`day_welcome` does not greet the people of such a batch: it closes it and asks the team to look at the room, with the
+text `team.welcome_unsure`. They do NOT go back on the queue, because a process that is only slow looks the same as one
+that stopped, and the room would read two greetings.
+
+**Writing first.** `pace.PaceRules` is the limit on people who did not write to you: `per_day` for the company,
+`pause_s` between two, `gap_parts` for the wait between two rounds. `reception` and `packages` count the same lines
+of the ledger, so give both the same rules, and keep one `SendPace` for each process. A line that cannot be read, or
+a storage that raises, sends nothing: never answer an empty list for «I could not read». Somebody who never wrote in
+private gets one message, ever, whatever the group and the day. If you erase a person's lines from the ledger they
+are new again.
+
+- `directory.find(scope, channel, address)` is your list of contacts. `Known.team` is True unless you say it is not.
+- `forms(channel, address)` is every way your storage may have written one address; the first one is the address
+  itself.
+- `wrote_before(scope, channel, address)` is True only when that person has written to you in private.
+- `compose(scope, channel, contact, data, now)` writes a package: the text of `league.private_chat.entry_package`
+  with no certificate is one. `None` is nobody's, and nothing is sent.
+- `register` and `muted` of the welcome, `after_release` of the waiting list and `gallery` of the replies are yours.
+
+**A message whose answer was lost** is not sent again to a room, nor to who joined it. The team reads
+`team.batch_unsure`, or `team.welcome_unsure`, and looks at the room. Answer `REFUSED` only when the channel said no: a
+refusal is tried again.
+
+**Nobody on a waiting list is lost to a channel that was down.** `waiting_list` tries a person `max_refusals` times
+about one room, refused or without an answer. After a lost answer they may have the link, so the send is one of the
+day's, their place counts as taken, whoever was not tried yet goes first, and somebody may read the message twice.
+`grace_s` is longer than any send takes: after it, a booking with nothing else is a send that was cut short. When the
+tries are over, `tell_owners` tells the team how many people may not know that the room is open, with the text
+`team.waiting_unsure` (`n`, `title`), in `hours` and no closer than `team_gap`. That notice, and the one about a room
+that has enough people, are made again after the same time until one surely arrives.
+
+A refusal spends the tries too, and `team.waiting_unsure` does not count who was only refused: the channel said that
+they do not know, and nobody tells the team. So a channel that answers `REFUSED` while it is down loses people in
+silence. When it is down, raise or answer `UNSURE`.
+
+**A welcome that could not be put together** was read by nobody: when `muted` raises it is tried again in the same
+hour, and with no try left its people go back on the queue.
+
+Two options are weaker, and only the literal `True` arms them. `repeat_unsure` (`waiting_list`, `room_batch`) takes a
+lost answer for a refusal: in `room_batch` it sends again what may have arrived, and in `waiting_list` such a send
+costs nothing of the day, holds no place, and the team is not told of it. `repeat_first` (`reception`, `packages`) writes again to somebody who never answered,
+for another group and on another day.
+
+### 9.12 Before you adopt it over what you already have
 
 The engine refuses what a looser implementation lets through, and somebody may count on it. Count these in each
 company's rows and documents first, and decide what to do with each one that is there:
@@ -549,6 +772,23 @@ company's rows and documents first, and decide what to do with each one that is 
    a time and no zone, or with a `Z` on Python 3.10, which have expired.
 5. **The gallery**: the items `read_gallery` leaves out, which stop being sent, and a block stored under another
    key, which is a gallery that is off.
+6. **The ledger of sends**: a refused send that keeps the `ref` of the message it tried (`ok` false, of the kinds
+   `SENT_HERO_CODE`, `SENT_TITLE_NOTICE` and `SENT_TEAM_NOTICE`), because that `ref` is a booking here and the
+   message is never tried again. Rename it to `<ref>|refused` in one pass, with everything that sends stopped. An
+   older version that reads the new lines does not know them, so going back may tell some people again.
+7. **Exams**: a record stored as `null`, or closed without a score, which cannot be read; and every page that shows
+   an instant of a record, because they are written in UTC now.
+8. **Members and loans**: a contact with two heroes, a sponsor code that two people have and a loan with no
+   `due_on`. The checks of `league.memory` refuse them, and no credit repays a loan without its day.
+9. **Who delivers in a room** with no e-mail and no registration: their code is refused unless `unknown_owner` is
+   `True`.
+10. **The switches**: `enabled` of a welcome, `promotion.member_opens` and `sponsor_on` count only when they are the
+    boolean, and an hour that is not a whole number from 0 to 23 is a welcome that is off.
+11. **The waiting list**: this one is an order, and not a count. Change the adapter of `WaitingListStore` BEFORE the
+    engine goes in: `enroll` as 9.6 says, and `mark_told` and `mark_joined` by the title of the wait. Over an `enroll`
+    that keeps the first wait of a person for ever, the private answer raises `not_on_the_list` for whoever was told,
+    went in or went up a title. Nothing is sent and nobody is lost, but that person reads no answer, and no code, until
+    the adapter changes.
 
 ## 10. Rules a host imports beside a vertical
 

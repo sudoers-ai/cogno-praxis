@@ -403,6 +403,15 @@ def test_what_the_ledger_tells_of_a_reference_and_of_a_refusal(told, words):
     assert [word for word in words if word not in text] == []
 
 
+@pytest.mark.parametrize("name, words", [
+    ("mark_told", ("``title`` says which wait it is, and is never left out", "ONE statement", "``None``")),
+    ("mark_joined", ("``title`` says which wait", ":meth:`mark_told`", "``None``")),
+])
+def test_what_the_waiting_list_tells_of_the_title_of_a_wait(name, words):
+    text = " ".join((inspect.getdoc(getattr(stores.WaitingListStore, name)) or "").split())
+    assert [word for word in words if word not in text] == []
+
+
 def test_a_title_that_did_not_go_up_is_not_a_member():
     assert [rise.value for rise in stores.Rise] == ["refused"]
 

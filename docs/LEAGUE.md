@@ -28,6 +28,7 @@ them is invented. The README has more.
 | `league.records` | one frozen record for each thing the application stores, and the words of its columns |
 | `league.stores` | the protocols of that storage, with what each method promises in its docstring |
 | `league.ports` | the channels, the token book, the clock and the hook for what happened |
+| `league.memory` | the stores of those protocols in memory, for tests, and the rules of each row |
 | `league.texts`, `league.phrasebook` | which texts there are, how one is filled, and how a value is said inside one |
 | `league.pack`, `league.check` | a package of all that the engine does not know, read whole or refused, from code or from the command line |
 
@@ -35,6 +36,11 @@ A record says what it holds and gives nothing away by omission: a member nobody 
 send nobody confirmed was not delivered. A `repr` has no address, no room and no name. A method that answers
 `bool` is True for the ONE call that wrote. An outage is an exception, and a damaged record comes back as it
 is stored, so that neither is read as «there is none».
+
+`league.memory` keeps the stores in the memory of one process, over one table of people, for tests and for trying
+things out. Its `validate_*` functions and `plain_sheet` are the rules of a row, and a store over a database can call
+them too. Two forms are its own: every instant it gives back is in UTC, and a member has the name the person was
+registered with.
 
 Stored forms, which do not change: the words of `league.records`, the names of the blocks of the configuration
 (`CONFIG_BLOCKS`), and the `|refused` after the reference of a reserved send that did not arrive.
@@ -327,3 +333,141 @@ where it calls: a configuration without `gallery_media` is a gallery that is off
 
 Stored forms, which do not change: the `gallery_media` block, the reference `<digest>:<group>`, the words a
 collection is refused with, and the names of the files.
+
+## An entry
+
+| Module | What it does |
+|---|---|
+| `league.site_lines` | the two lines a sign-up page writes under a certificate: read by their form, recorded once |
+| `league.rooms` | what a member reads about the room of their title: the invitation, the waiting list, or neither |
+| `league.enrollment` | what an entry certificate does for whoever sent it, in a room and in private |
+| `league.private_chat` | the private answer to a certificate, to a touch of the link and to a request for a code |
+
+The first number to arrive keeps the hero, and a number keeps the hero it has. A certificate somebody else sent writes
+nothing and says nothing about its owner. Asking again gives the same code, with the deadline that is in it. The
+certificates of two heroes in one message are none, because nobody can tell which of them is the sender.
+`rooms.room_line` is the one place that hands out the invitation of a title's room, and an age band without a room
+never gets one. Whoever reads there that they are on the waiting list is on that of the title they have now, also when
+they were told about another room before.
+
+What the application supplies: `register`, which makes a person known to it before the claim; the policy, the opening
+of the entry and the deadline of the company; the labels of the two lines (`SiteLabels`); and the numbers of the
+invitation codes (`sponsor_code_config`).
+
+Stored forms, which do not change: the two lines as the page writes them, the `/start liga_<subject>` of the link, the
+arrival on the queue under the subject `cert` with the hero as its key, and the switches `sponsor.enabled` and `afil`.
+
+## A delivery and its question
+
+| Module | What it does |
+|---|---|
+| `league.delivery` | a pasted delivery: whose it is, what it is worth and the question it opens |
+| `league.answer` | the letter that closes a question: the codes in the reply, the explanation in private |
+| `league.awards` | a pasted certificate, whether it waits for a debt, and the badges a conversation gives |
+| `league.path_chat` | what a reply gains when a level or a course opens, and who its code is sent to |
+
+A member has one open question. It is taken in one step, so of two answers one is graded. The work and the question
+are credited once each, whatever is pasted again. Whose code it is, is decided in one place, and what cannot be read
+credits nothing. A second question that ran out of time comes back as a second one. A release asks a number of members,
+and who still has to buy the course is not one of them. Everything a room reads passes `room_text`: a room learns how
+to ask for a code, and the code goes to one person.
+
+What the application supplies: a `QuestionState` for each person of each company, whose `take` reads and deletes in
+one step; the banks of questions; and the numbers (`DeliveryDefaults`, `BadgeNumbers`), none with a default.
+
+Stored forms, which do not change: the open question and the mark that a missed one leaves; the two words of
+`ItemWords`; the event keys `t:<hero>:<course>:<level>:<total>`, `p:<hero>:<course>:<level>` and `i:<hero>:<badge>`;
+and `liga:privado`, the group of what is credited in private.
+
+## An exam in conversation
+
+| Module | What it does |
+|---|---|
+| `league.exam_chat` | an exam as a private conversation: the offer, the rules, the questions, the result and the next course |
+| `league.grader` | the open answers of an exam, read by a model against their criteria: booleans, or no grade |
+
+Each step is stored before it is said, over the revision that was read, so two messages that arrive together move the
+exam once. No text, event or record says what the right answer was. A reading is one JSON boolean for each criterion,
+in order, and it is the whole reply of the model, alone or in one code block. Anything else leaves the attempt without a
+grade and does not spend it, and it is read again so many times and no more (`max_readings`). What a person wrote goes
+to the model inside a fence.
+
+What the application supplies: the model and the prompt (`Grader`), the reader of the commands and of the letters, and
+the documents of the exams. `bind_exams` puts the exams on the course path, so that whoever gives the code of a course
+through that path offers its exam under it.
+
+Stored forms, which do not change: the exam record of `league.exam`, with its instants in UTC, and with `unread` only
+while an attempt has readings that gave no grade; the seed of the draw
+and of the order of the options; and the reply of the model, `{"criteria": [{"n": 1, "met": true}]}`.
+
+## A sponsor and a title in conversation
+
+| Module | What it does |
+|---|---|
+| `league.sponsorship` | what a sponsor and a member settle in private: the word of a sponsor, the code of a hero, the registry, the invitation codes |
+| `league.promotion_chat` | going up a title: who asks, who answers, what is asked again and what is given once |
+
+A sponsor confirms their own protégés and nobody else's, and may lend to them. The code of a hero goes out once,
+however many processes try. Everything a title asks for is asked again when somebody approves, the debt with it. What
+keeps a member from going up is an overdue debt, something still to repay after the day it was due, or a debt that
+cannot be read. A loan that is still in time keeps nobody. A title, its code and its two rewards are given once.
+
+What the application supplies: the readers of the commands, the numbers of a promotion (`PromotionDefaults`), the key
+of the seal, and what it runs from time to time over a company to send the codes a limit held (`resend_hero_codes`).
+
+Stored forms, which do not change: the event key `subida:<hero>:<title>:<afilhado or padrinho>`; and, in the ledger of
+sends, `heroi` under `<hero>`, `aviso_titulo` under `<hero>:<title>:<opened at>` and `aviso_dono` under
+`herois_sair|<hero>`, each with `|refused` after it for a try that was refused.
+
+## The economy in conversation, and the two runs of the day
+
+| Module | What it does |
+|---|---|
+| `league.economy_chat` | a member's balance, their protégés and the purchase of a course, in private |
+| `league.workers.economy_tick` | what a conversation left undone in the token book, and who still owes |
+| `league.workers.deadline_tick` | the steps of a member's deadline, each told once |
+
+A statement is read off the book. A balance, a debt or a protégé that cannot be known gives no statement and sells
+nothing. A purchase is one posting of the member and the course. Either run may be started again, or twice at once:
+the book moves nothing more, and a message is booked before it is sent, so one of the two sends it. The limits of the
+day are counted before a send, so run one of each for a company; a `DeadlineTick` that finds another one at work there
+stops, and answers `TickEnd.BUSY`. A member the book
+cannot speak for is counted in `held` and does not stop the others. `EconomyTick` sends nothing unless `send` is
+`True`.
+
+What the application supplies: `EconomyPort`, with one lock for each member of each company across every process; the
+account of the root member; the numbers (`EconomyDefaults`, `TermConfig`) and the hours a message may go out at.
+
+Stored forms, which do not change, in the ledger of sends: `aviso_vencimento` under `<hero>:<day>`, `prazo` under
+`<step>|<hero>|<round>`, `prazo_sala` under `<group>:<day>`, `aviso_dono` under `prazo:<day>`, and the channel `-` of
+a line that has none.
+
+## The workers of the rooms
+
+| Module | What it does |
+|---|---|
+| `league.workers.room_batch` | the one reply to a room for everybody who pasted a certificate |
+| `league.workers.packages` | the package of a new member, in private |
+| `league.workers.pace` | how many people may be written to first, and when the next one may be |
+| `league.workers.reception` | who joined an entry group with no certificate, and what they and the team are told |
+| `league.workers.day_welcome` | one greeting a day for each group |
+| `league.workers.waiting_list` | who waits for a room, who is told when it opens, and when the team is told to open one |
+
+Each has a method to call on a timer and keeps nothing between two calls that a restart would miss: the ledger of sends
+says what was sent. A refusal is tried again. A message to a room, or to who joined one, that may have arrived is not,
+and the team is asked to look at the room. A process that stops between booking a notice of the reception and sending
+it leaves that person with none, and the team is not told. Who waits for a room is the exception: they are told again,
+a few times, after everybody else, and then the team is told how many people may not know. The limits on writing first
+to somebody (`PaceRules`) have no default, and a count that cannot be read sends nothing. A doubt about who somebody is
+writes to nobody, and somebody of an age band without a name is not named to the team either.
+
+What the application supplies: the numbers of each rule; `directory`, `forms`, `wrote_before` and `compose`; and a
+storage that keeps a batch WITH its items: a claim opens the batch, so that there is something to find when the process
+stops before the batch is saved.
+
+Stored forms, which do not change: the subjects `cert`, `boas_vindas` and `recepcao`; the states of a batch; the
+blocks `boas_vindas`, `reception` and `owner_alert`; and, in the ledger of sends, `aviso_sala` under
+`<room>:<digest>`, with `|unsure` after it for a try whose answer was lost, `aviso_dono` under `<batch>`, `<room>` and
+`<room>|unanswered`, `boas_vindas` under `<group>:<day>`,
+`pacote` under `<batch>:<key>`, `recepcao_aviso` under `<group>:<digest>:<day>`, and `recepcao_equipe` under
+`recepcao:<batch>` and `band:<...>`. A digest is 12 hexadecimal digits.

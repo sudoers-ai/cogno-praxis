@@ -16,7 +16,13 @@ ENGINE = ("story", "narration", "rotation", "play", "private_link",
           "records", "stores", "ports", "texts", "phrasebook", "pack",
           "question_bank", "exam_document", "answer_keys",
           "tokens", "issuer", "path", "opening", "deadline",
-          "sponsor_codes", "registry_file", "titles", "animation", "gallery")
+          "sponsor_codes", "registry_file", "titles", "animation", "gallery",
+          "memory", "site_lines", "rooms", "enrollment", "private_chat",
+          "delivery", "answer", "awards", "path_chat", "exam_chat", "grader",
+          "sponsorship", "promotion_chat",
+          "economy_chat", "workers.economy_tick", "workers.deadline_tick",
+          "workers.room_batch", "workers.packages", "workers.pace", "workers.reception",
+          "workers.day_welcome", "workers.waiting_list")
 
 
 def _examples(page: str) -> "list[str]":
@@ -34,7 +40,8 @@ def test_every_page_has_examples_that_assert():
 
 @pytest.mark.parametrize("module", ENGINE)
 def test_the_readme_uses_every_module_of_the_engine(module):
-    assert any(f"# league.{module}:" in code and f"{module}." in code for code in _examples("README.md"))
+    name = module.rpartition(".")[2]
+    assert any(f"# league.{module}:" in code and f"{name}." in code for code in _examples("README.md"))
 
 
 @pytest.mark.parametrize("name, code", EXAMPLES, ids=[name for name, _ in EXAMPLES])

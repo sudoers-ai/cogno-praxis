@@ -394,11 +394,11 @@ or applying the change are the host's. See
 ## Pure rule packages (no server, imported in process)
 
 Not every capability is an MCP server. `cogno_praxis.league` is a **pure rule package** a host
-imports directly — no FastMCP server, no store, no network, no model, no registered tool, and no
-state of its own. It is the arithmetic and parsing of a learning league where a companion app does
-the work and the Cogno reads and mints short codes over the chat. What an engine module writes or
-sends goes through a ledger, a store or a channel the host hands it, and no sentence a person reads is
-in the package. The host holds every record and decides which functions a persona may reach. Every
+imports directly — no FastMCP server, no database, no network, no model of its own and no registered
+tool. It is the arithmetic and parsing of a learning league where a companion app does
+the work and the Cogno reads and mints short codes over the chat. What an engine module writes, sends or
+asks a model goes through a ledger, a store, a channel or a model the host hands it, and no sentence a
+person reads is in the package. The host holds every record and decides which functions a persona may reach. Every
 function treats its input as text from a stranger. Some answer a bad one with a verdict and others refuse
 by raising: a reader of a code raises `LeagueKeyError`, whose `Reason` comes from a closed list, a token
 that cannot be stored raises `TokenRefused`, and a check of stored data raises `LeagueDataError`,
@@ -422,6 +422,13 @@ and never a crash.
 | **`league.tokens`**, **`league.issuer`**, **`league.path`**, **`league.opening`**, **`league.deadline`** | the codes of a league and when each one is given: the token record and its store, a member's own opening, the path of courses, the opening for a class, and the days a member has. They return codes to the caller and never send one. Imported by module path. See [`docs/LEAGUE.md`](docs/LEAGUE.md) |
 | **`league.sponsor_codes`**, **`league.registry_file`**, **`league.titles`** | the codes a sponsor invites people with, drawn within a limit, listed, and spent once; the public file of the registry, the same bytes for the same rows; and going up a title, from the rules of a company to the code. Imported by module path. See [`docs/LEAGUE.md`](docs/LEAGUE.md) |
 | **`league.gallery`**, **`league.animation`** | the pictures and links a team chose for a room, sent one at a time within the limits of the day, and never twice when the first send may have arrived; and an uploaded GIF checked at every frame and made into an animated WebP. The conversion needs Pillow: `pip install "cogno-praxis[images]"`. Imported by module path. See [`docs/LEAGUE.md`](docs/LEAGUE.md) |
+| **`league.memory`** | the stores of a league in the memory of one process, for tests and for trying things out, and the rules of each row they keep, which a store over a database can use too. Imported by module path. See [`docs/LEAGUE.md`](docs/LEAGUE.md) |
+| **`league.enrollment`**, **`league.private_chat`**, **`league.site_lines`**, **`league.rooms`** | the entry of a member: what a certificate does for whoever sent it, in a room and in private; the private answer with the code, which is the same every time; the two lines a sign-up page writes; and the line about the room of a title. Imported by module path. See [`docs/LEAGUE.md`](docs/LEAGUE.md) |
+| **`league.delivery`**, **`league.answer`**, **`league.awards`**, **`league.path_chat`** | the work a member delivers: whose code it is and the question it opens, the letter that credits it once, the badges and the course certificates, and what a reply gains when a level or a course opens. A room reads how to ask for a code and never the code. Imported by module path. See [`docs/LEAGUE.md`](docs/LEAGUE.md) |
+| **`league.exam_chat`**, **`league.grader`** | an exam as a private conversation, each step stored before it is said; and its open answers read by a model of the application, one yes or no for each criterion, or no grade at all. Imported by module path. See [`docs/LEAGUE.md`](docs/LEAGUE.md) |
+| **`league.sponsorship`**, **`league.promotion_chat`** | a sponsor and a title: the word of a sponsor for their own protégés, with the loan that comes with it; the code of a hero, once; the rooms of the courses, the public registry and the invitation codes; and going up a title, granted once and never to a member whose loan is overdue. Imported by module path. See [`docs/LEAGUE.md`](docs/LEAGUE.md) |
+| **`league.economy_chat`**, **`league.workers.economy_tick`**, **`league.workers.deadline_tick`** | the token book in private, where a course is paid for once and what cannot be read is not said; and the two periodic runs over a company, the one that books what a conversation left out and the one that tells each step of a deadline once. Imported by module path. See [`docs/LEAGUE.md`](docs/LEAGUE.md) |
+| **`league.workers.room_batch`**, **`league.workers.packages`**, **`league.workers.pace`**, **`league.workers.reception`**, **`league.workers.day_welcome`**, **`league.workers.waiting_list`** | what runs on a timer next to the rooms: one reply for everybody who pasted a certificate, the package of each in private, how many people may be written to first, who joined with no certificate, one greeting a day, and who is told that a room opened. Imported by module path. See [`docs/LEAGUE.md`](docs/LEAGUE.md) |
 
 The engine modules in use, each with invented data (these examples run as tests):
 
@@ -678,6 +685,405 @@ assert gallery.least_sent(block["items"][:1], [], "room-a") == block["items"][0]
 from cogno_praxis.league import animation
 
 assert animation.is_sha256("0f" * 32) and not animation.is_sha256("../lamp")
+```
+
+```python
+import asyncio
+
+from cogno_praxis.league import memory
+from cogno_praxis.league.records import Member
+
+
+# league.memory: the stores of the protocols, in one process
+async def one_person_one_hero():
+    people = memory.InMemoryPeople()
+    await people.register("scope-1", "contact-1", "Ana")
+    members = memory.InMemoryMembersStore(people)
+    ana = Member("scope-1", 7, contact="contact-1", channel="whatsapp", created_at="2031-03-09T12:00:00+00:00")
+    assert (await members.claim(ana))[0]
+    created, winner = await members.claim(Member("scope-1", 8, contact="contact-1", channel="whatsapp"))
+    assert not created and winner.hero == 7
+    assert await members.by_hero("scope-2", 7) is None
+
+
+asyncio.run(one_person_one_hero())
+```
+
+```python
+import asyncio
+import datetime as dt
+
+from cogno_praxis.league import enrollment, private_chat, rooms, site_lines
+from cogno_praxis.league.entry import EntryDecision, policy_from_mapping
+from cogno_praxis.league.keys import read_certificate
+from cogno_praxis.league.records import Member
+
+# league.site_lines: the labels are the application's
+labels = site_lines.SiteLabels(sponsor="Mentor", github="Code page", nobody="no one")
+lines = site_lines.read_site_lines("Mentor: LIGA-002R9H\nCode page: ana-example", labels)
+assert (lines.sponsor, lines.github) == (90417, "ana-example")
+assert site_lines.read_site_lines("Mentor: ?", labels).sponsor is site_lines.SponsorLine.INVALID
+
+# league.private_chat: what a message brings, before anything is read or written
+certificate = private_chat.entry_certificate("I am in!\nCERT-002R9H-82G0-0ES9-B1R")
+assert certificate == read_certificate("CERT-002R9H-82G0-0ES9-B1R") and certificate.title == 0
+assert private_chat.is_cut_certificate("CERT-002R9H-82G0-0E")
+assert private_chat.is_touch_alone("/start liga_cert", phrase="I want to join")
+assert not private_chat.is_touch_alone("Hi! I want to join", phrase="I want to join")
+
+# league.rooms: an age band without a room gets no invitation
+member = Member(scope="scope-1", hero=90417, contact="contact-1", age_band=1, state="active")
+assert rooms.band_without_room(member, {1})
+
+
+# league.enrollment: the certificate of somebody else gives nothing
+class Members:
+    async def by_hero(self, scope, hero):
+        return member
+
+    async def by_contact(self, scope, contact):
+        return None
+
+
+ports = enrollment.EntryPorts(members=Members(), queue=None, tokens=None, register=None, entry=None,
+                              policy=policy_from_mapping({}))
+entered = asyncio.run(enrollment.register_entry(
+    certificate, scope="scope-1", channel="telegram", contact="contact-2", name="Bia", ports=ports,
+    now=dt.datetime(2031, 3, 9, 15, tzinfo=dt.timezone.utc)))
+assert entered.outcome.decision is EntryDecision.OTHER_NUMBER      # the first number keeps the hero
+assert entered.member is None and entered.code is None
+```
+
+```python
+# league.delivery: what a question is worth, with the numbers of your own league
+import asyncio
+from types import SimpleNamespace
+
+from cogno_praxis.league import answer, delivery
+
+defaults = delivery.DeliveryDefaults(question_share=0.4, second_share=0.25, private_share=0.75, open_seconds=5400,
+                                     seen_seconds=864000, quota=6, max_quota=400)
+config = delivery.delivery_config({"question": {"hours": 0.8}}, defaults=defaults)
+assert [delivery.question_coins(50, attempt, config) for attempt in (1, 2)] == [40, 10]
+assert delivery.question_coins(50, 1, config, private=True) == 30
+assert config.quota == 0                                       # no block, no quota
+assert delivery.delivery_config({"quota": {}}, defaults=defaults).quota == 6
+
+# league.answer: half of a stored question is not graded. These ports only repeat what they are asked for
+ports = SimpleNamespace(tell=lambda event, **fields: None, say=lambda key: key,
+                        reply=lambda room, text: delivery.Reply(text))
+closed = asyncio.run(answer.answer_question(
+    '{"letra": "B"}', "B", student=delivery.Student("contact-1", "Ana"), room="room-1", state=None, ports=ports))
+assert closed.text == "delivery.try_again" and closed.private is None
+```
+
+```python
+# league.awards: a badge is given once
+import asyncio
+from datetime import datetime, timezone
+
+from cogno_praxis.league import awards
+from cogno_praxis.league.tokens import InMemoryTokenStore
+
+store = InMemoryTokenStore(max_extras=1, now=lambda: datetime(2031, 3, 9, 12, tzinfo=timezone.utc))
+
+
+async def give():
+    return await awards.award_badge(3, tokens=store, scope="scope-1", group="room-1", contact="contact-1", hero=7,
+                                    course="kites", level="beginner")
+
+assert asyncio.run(give()).startswith("BRASAO-")
+assert asyncio.run(give()) is None
+```
+
+```python
+# league.path_chat: a member who finished a level reads the code of the next one, in private
+import asyncio
+from datetime import date, datetime, timezone
+
+from cogno_praxis.league import path_chat
+from cogno_praxis.league.keys import LEVELS
+from cogno_praxis.league.path import PathWords, course_path
+from cogno_praxis.league.texts import Texts
+from cogno_praxis.league.tokens import CREDIT, REASON_WORK, InMemoryTokenStore, LeagueToken
+
+data = {"entry": {"enabled": True, "discipline": "knots", "deadline_days": 13},
+        "path": {"enabled": True, "done_at": "beginner", "courses": ["kites", "lamps"],
+                 "levels": {level: {"hours": 12, "minutes": 30, "hint_pct": 0} for level in LEVELS}}}
+wording = {spec.key: " ".join([spec.key, *("{" + name + "}" for name in spec.fields)]) for spec in path_chat.TEXTS}
+
+
+class Words:
+    def word(self, group, name):
+        return name
+
+    def day(self, day):
+        return day.isoformat()
+
+
+async def course_name(course):
+    return course.title()
+
+
+async def after_the_first_level(private):
+    store = InMemoryTokenStore(max_extras=1, now=lambda: datetime(2031, 3, 9, 12, tzinfo=timezone.utc))
+    chat = path_chat.PathChat(
+        scope="scope-1", path=course_path(data), config=data, channel="whatsapp", course_name=course_name,
+        texts=Texts(path_chat.TEXTS, {"en": wording}, {"en": Words()}, languages=("en",)), language="en",
+        words=PathWords(levels={level: level for level in LEVELS}, heads=("open",), joins=()),
+        asks_code=lambda phrase: True)
+    await store.issue(LeagueToken("scope-1", CREDIT, "7:kites:work", group="room-1", contact="contact-1", hero=7,
+                                  course="kites", level="beginner", value=45, reason=REASON_WORK, complete=True))
+    return await path_chat.level_opened(chat, course="kites", finished="beginner", private=private, tokens=store,
+                                        hero=7, contact="contact-1", today=date(2031, 3, 9))
+
+assert "OS-" in asyncio.run(after_the_first_level(True))
+assert "OS-" not in asyncio.run(after_the_first_level(False))   # a room reads only that the level is open
+```
+
+```python
+# league.grader: one yes or no for each criterion, or no reading at all
+import asyncio
+
+from cogno_praxis.league import exam_chat, grader
+
+
+class Backend:
+    model = "example-model"
+
+    async def generate(self, system, prompt):
+        return '{"criteria": [{"n": 1, "met": true}, {"n": 2, "met": false}]}', 40, 12
+
+
+def compose(answer, fenced):
+    return "Judge each criterion.", "\n".join([answer.question, *answer.criteria, fenced])
+
+
+answer = grader.OpenAnswer("q1", "Why has a kite a tail?", ("It keeps it steady.", "It adds drag."), "To fly straight.")
+reading = asyncio.run(grader.read_one(
+    Backend(), answer, compose_prompt=compose, strip_reasoning=str, timeout_s=45.0,
+    fence=lambda text: "<answer>\n" + text.replace("<", "") + "\n</answer>"))
+assert reading.verdicts == (True, False)
+assert grader.read_reply('{"criteria": [{"n": 1, "met": "true"}]}', 1, strip_reasoning=str) is None
+
+# league.exam_chat: what a message is, while a question waits for its answer
+command = exam_chat.ExamCommand(exam_chat.ExamAction.SKIP, course="kites")
+assert command.action.value == "skip"
+assert exam_chat.has_code("here it is: BRASAO-ABCD-1234") and not exam_chat.has_code("a kite has a tail")
+assert exam_chat.has_code("GIFT-7Q2M", prefixes=("GIFT",))
+```
+
+```python
+import asyncio
+import datetime as dt
+
+from cogno_praxis.league import promotion_chat, rooms, sponsorship
+from cogno_praxis.league.keys import make_hero_code
+from cogno_praxis.league.promotion import ORIGIN_TEAM
+from cogno_praxis.league.records import Member
+from cogno_praxis.league.texts import Texts
+from cogno_praxis.league.titles import PromotionDefaults
+
+# league.sponsorship: what a company configured, and what a message brings
+config = {"sponsor": {"enabled": True, "root": 5001}, "promotion": {"enabled": True}}
+assert sponsorship.root_hero(config) == 5001 and sponsorship.capped_by_title(config)
+code = make_hero_code(hero=90417, number=0)
+assert sponsorship.pasted_hero(f"look: {code}") == 90417
+assert promotion_chat.pasted_title(code) is None                    # a hero is not a title
+
+# every word is the application's: here each text is its own key
+specs = list(dict.fromkeys([*sponsorship.TEXTS, *promotion_chat.TEXTS, *rooms.TEXTS]))
+words = {spec.key: spec.key + "".join(" {" + name + "}" for name in spec.fields) for spec in specs}
+
+
+class Words:
+    def word(self, group, name):
+        return name
+
+    def day(self, date):
+        return date.isoformat()
+
+
+member = Member(scope="scope-1", hero=90417, contact="contact-1", title=1, state="active")
+
+
+class Members:
+    async def by_hero(self, scope, hero):
+        return member
+
+
+ports = promotion_chat.PromotionPorts(
+    sponsor=sponsorship.SponsorPorts(members=Members(),
+                                     texts=Texts(specs, {"en": words}, {"en": Words()}, languages=("en",))),
+    defaults=PromotionDefaults(member_opens=True, wait_days=6, retry_days=12, days_range=(2, 90),
+                               team_opens_from=6, root_ok_from=5, rules={}))
+
+
+async def nobody_can_tell(scope, hero):
+    return None
+
+
+# league.promotion_chat: a debt that cannot be read is not «owes nothing»
+result = asyncio.run(promotion_chat.request_promotion(
+    ports, scope="scope-1", config=config, origin=ORIGIN_TEAM, hero=90417, door=nobody_can_tell,
+    now=dt.datetime(2031, 3, 9, 15, tzinfo=dt.timezone.utc), language="en"))
+assert (result.result, result.title) == ("blocked", 2)
+```
+
+```python
+# league.economy_chat: a balance is read off the book, for the member who asks
+import asyncio
+from contextlib import nullcontext
+from datetime import datetime, timezone
+from types import SimpleNamespace
+
+from cogno_praxis.league import economy_chat
+from cogno_praxis.league.book import EconomyDefaults, InMemoryTokenLedger
+from cogno_praxis.league.texts import Texts
+from cogno_praxis.league.workers import deadline_tick, economy_tick
+
+texts = Texts(economy_chat.TEXTS, {"en": {s.key: " ".join([s.key, *("{" + name + "}" for name in s.fields)])
+                                          for s in economy_chat.TEXTS}}, {"en": None}, languages=["en"])
+members = SimpleNamespace()                                      # your MembersStore
+
+
+async def ask(text, economy):
+    return await economy_chat.reply(
+        text, scope="scope-1", contact="contact-1", config={"economy": {"enabled": True}}, economy=economy,
+        members=members, tokens=None, texts=texts, language="en",
+        command=lambda t: economy_chat.EconomyCommand(economy_chat.EconomyAction.BALANCE) if t == "funds" else None,
+        root_account=lambda config: None, protege_hops=2, now=lambda: datetime(2031, 3, 9, tzinfo=timezone.utc),
+        defaults=EconomyDefaults(loan=70, return_pct=10, repay_pct=40, due_days=20, price_pct=50, min_title=2))
+
+port = SimpleNamespace(ledger=lambda scope: InMemoryTokenLedger(), hero_lock=lambda scope, hero: nullcontext())
+assert asyncio.run(ask("hello", port)) is None                   # no command: an ordinary turn
+assert asyncio.run(ask("funds", None)) is None                   # no economy
+
+# league.workers.economy_tick: every field of a summary is a count
+assert economy_tick.TickSummary(charges=2)._asdict() == {
+    "courses": 0, "heroes": 0, "charges": 2, "contracts": 0, "notices": 0, "sent": 0, "unbooked": 0, "held": 0}
+
+# league.workers.deadline_tick: the texts a package must have to use it
+assert {s.key: s.audience for s in deadline_tick.TEXTS} == {
+    "term.notice": "private", "term.alert": "private", "term.over": "private", "term.room_over": "room",
+    "team.term": "team"}
+```
+
+```python
+# league.workers.pace: writing first to people, a few at a time
+from datetime import datetime, timedelta, timezone
+
+from cogno_praxis.league.records import SENT_PACKAGE, Sent
+from cogno_praxis.league.workers import day_welcome, pace, reception
+
+rules = pace.PaceRules(per_day=12, pause_s=(8, 15), gap_parts=(0.5, 1.5))
+at = datetime(2031, 3, 9, 12, tzinfo=timezone.utc)
+sent = Sent(scope="scope-1", channel="telegram", kind=SENT_PACKAGE, day="2031-03-09", contact="contact-1",
+            ref="batch-1:7", ok=True, sent_at=at.isoformat())
+assert pace.left_today([sent], at, rules) == 11
+end, last = pace.gap_end([sent], "telegram", 40, rules)
+assert last == "batch-1:7" and timedelta(minutes=20) <= end - at <= timedelta(minutes=60)
+person = pace.person_digest("telegram", "contact-1", lambda channel, address: (address,))
+assert pace.had_a_first_message([sent], person, lambda channel, address: (address,))
+
+# league.workers.day_welcome: the greeting of a group is off until somebody switches it on
+config = {"boas_vindas": {"grupos": {"room-1": {"enabled": True, "hora": 9}, "room-2": {"enabled": "yes"}}}}
+assert day_welcome.welcome_option(config, "room-1") == day_welcome.WelcomeOption(enabled=True, hour=9)
+assert not day_welcome.welcome_option(config, "room-2").enabled
+
+# league.workers.reception: the check counts from an instant, so nobody who was already there is written to
+numbers = reception.ReceptionNumbers(write_batch=(4, 2, 6), write_gap_minutes=(20, 10, 50), grace_hours=(30, 5, 60),
+                                     max_removals_day=(2, 0, 7))
+assert not reception.reception_config({"reception": {"check": True}}, numbers=numbers).check
+change = reception.reception_change({"check": True}, {}, numbers=numbers, at=at.isoformat())
+assert reception.reception_config({"reception": change}, numbers=numbers).since == at.isoformat()
+```
+
+```python
+import asyncio
+from datetime import datetime, timedelta, timezone
+
+from cogno_praxis.league import memory
+from cogno_praxis.league.ports import Delivery
+from cogno_praxis.league.records import SUBJECT_CERTIFICATE, Member, QueueItem, StoredConfig
+from cogno_praxis.league.texts import Texts
+from cogno_praxis.league.workers import packages, pace, room_batch, waiting_list
+from cogno_praxis.league.workers.reception import ReceptionNumbers
+
+DATA = {"batch": {"quiet_s": 10, "max_s": 60, "max_names": 4}, "entry": {"enabled": True},
+        "reception": {"private": True, "write_first": True}}
+clock = [datetime(2031, 3, 9, 14, tzinfo=timezone.utc)]
+
+
+class Channel:
+    def __init__(self):
+        self.sent = []
+
+    async def to_contact(self, scope, contact, text):
+        self.sent.append((contact, text))
+        return Delivery.DELIVERED
+
+    async def to_room(self, scope, channel, group, text):
+        self.sent.append((group, text))
+        return Delivery.DELIVERED
+
+
+class Words:
+    def word(self, group, name):
+        return name
+
+    def people(self, shown, rest):
+        return " and ".join(shown)
+
+
+async def compose(scope, channel, contact, data, now):
+    return f"your code, {contact}"
+
+
+async def a_minute_in_a_room():
+    batches, ledger, config, channel = (memory.InMemoryBatchesStore(), memory.InMemorySendLedger(),
+                                        memory.InMemoryLeagueConfigStore(), Channel())
+    queue = memory.InMemoryQueueStore(batches)
+    config.put(StoredConfig("scope-1", DATA))
+    wording = {spec.key: " ".join([spec.key, *("{" + name + "}" for name in spec.fields)]) for spec in room_batch.TEXTS}
+
+    # league.workers.packages: each one in private, once, when it is their turn
+    private = packages.PackageSender(
+        ledger=ledger, sender=channel, compose=compose, forms=lambda channel, address: (address,),
+        pace=pace.SendPace(ledger, pace.PaceRules(per_day=12, pause_s=(8, 15), gap_parts=(0.5, 1.5))),
+        numbers=ReceptionNumbers(write_batch=(4, 2, 6), write_gap_minutes=(20, 10, 50), grace_hours=(30, 5, 60),
+                                 max_removals_day=(2, 0, 7)))
+
+    # league.workers.room_batch: one reply for everybody, after their packages
+    worker = room_batch.RoomBatchWorker(
+        queue=queue, batches=batches, config=config, ledger=ledger, sender=channel, language="en",
+        texts=Texts(room_batch.TEXTS, {"en": wording}, {"en": Words()}, languages=("en",)), now=lambda: clock[0],
+        rules=room_batch.BatchRules(attempts=4, retry_after=timedelta(minutes=1), cut_after=timedelta(minutes=2)),
+        packages=private)
+    for n, name in enumerate(("Ana", "Bia"), start=1):
+        await queue.add(QueueItem(scope="scope-1", channel="telegram", group="room-1", subject=SUBJECT_CERTIFICATE,
+                                  key=str(n), contact=f"contact-{n}", shown_name=name, outcome="new"),
+                        at=clock[0].isoformat())
+    for _ in range(20):
+        clock[0] += timedelta(seconds=5)
+        await worker.tick()
+    assert [to for to, _text in channel.sent] == ["contact-1", "contact-2", "room-1"]
+    assert "Ana and Bia" in channel.sent[-1][1]
+
+
+async def a_wait():
+    # league.workers.waiting_list: a person keeps the place, and the date, they first got
+    people = memory.InMemoryPeople()
+    await people.register("scope-1", "contact-1", "Ana")
+    waits = memory.InMemoryWaitingListStore(people)
+    await memory.InMemoryMembersStore(people).claim(Member("scope-1", 7, contact="contact-1", channel="telegram"))
+    asks = {"scope": "scope-1", "hero": 7, "contact": "contact-1", "title": 2, "channel": "telegram"}
+    first = await waiting_list.enroll(waits, **asks, at="2031-03-09T12:00:00+00:00")
+    assert await waiting_list.enroll(waits, **asks, at="2031-03-10T12:00:00+00:00") == first
+
+
+asyncio.run(a_minute_in_a_room())
+asyncio.run(a_wait())
 ```
 
 See [`docs/HOST_INTEGRATION.md` §9](docs/HOST_INTEGRATION.md).
