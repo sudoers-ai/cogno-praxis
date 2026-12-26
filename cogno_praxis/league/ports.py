@@ -39,7 +39,7 @@ class Delivery(enum.Enum):
 
     DELIVERED = "delivered"
     REFUSED = "refused"    # it did not arrive: sending it again repeats nothing
-    UNSURE = "unsure"      # the answer was lost: nothing sends it again on its own
+    UNSURE = "unsure"      # the answer was lost: only the waiting list sends it again on its own
 
 
 class Sender(Protocol):

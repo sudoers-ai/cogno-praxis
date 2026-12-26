@@ -9,7 +9,9 @@ The numbers of a league are the application's, all of them, and none has a value
 
 * **A member who owes does not go up, and is asked twice:** when they request a title and when somebody
   grants it. Whoever got into debt in between would go up all the same. :func:`debt_blocks_title` is the
-  question of both.
+  question of both, and the door it is given says what owing is. That of
+  :func:`~cogno_praxis.league.promotion_chat.debt_door` is a loan with something to repay after the day it was
+  due.
 * **One title of one hero is one code.** A grant that arrives twice gives the same code again.
 * No clock is read. A time that cannot be read lapses no request, and lets nobody ask again.
 """

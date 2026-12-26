@@ -3,8 +3,9 @@
 A student does the work in the companion learning app, which mints a delivery token; the Cogno
 reads it, confirms whose it is, mints the codes that open the next level (per student or per
 class) and credit coins, and computes the grade. This package is only that arithmetic and
-parsing — no database, no network, no model, no registered tool, no stored state or balance. What
-an engine module writes or sends goes through a ledger, a store or a channel the caller hands it.
+parsing — no database, no network, no model of its own, no registered tool, no balance. What an
+engine module writes, sends or asks a model goes through a ledger, a store, a channel or a model the
+caller hands it.
 
 * :mod:`cogno_praxis.league.keys` — reading a delivery token (treated as text from a stranger),
   the ownership check against a contact's e-mails, and minting/reading the opening and credit
@@ -55,6 +56,28 @@ re-exported here, because their verbs only say what they do next to the module's
 * :mod:`cogno_praxis.league.titles` — a request for a title, and its code.
 * :mod:`cogno_praxis.league.animation` — an uploaded animation, checked and made small.
 * :mod:`cogno_praxis.league.gallery` — the gallery of a room, one item at a time.
+* :mod:`cogno_praxis.league.memory` — the stores of those protocols in memory, and the rules of a row.
+* :mod:`cogno_praxis.league.site_lines` — the two lines a sign-up page writes under a certificate.
+* :mod:`cogno_praxis.league.rooms` — what a member reads about the room of their title.
+* :mod:`cogno_praxis.league.enrollment` — what an entry certificate does for whoever sent it.
+* :mod:`cogno_praxis.league.private_chat` — the private answer to a certificate, a link or a request.
+* :mod:`cogno_praxis.league.delivery` — a pasted delivery and the question it opens.
+* :mod:`cogno_praxis.league.answer` — the letter that closes a question, and what it is worth.
+* :mod:`cogno_praxis.league.awards` — a pasted certificate, and the badges of a conversation.
+* :mod:`cogno_praxis.league.path_chat` — what a reply gains when a level or a course opens.
+* :mod:`cogno_praxis.league.exam_chat` — an exam as a private conversation.
+* :mod:`cogno_praxis.league.grader` — the open answers of an exam, read by a model.
+* :mod:`cogno_praxis.league.sponsorship` — what a sponsor and a member settle in private.
+* :mod:`cogno_praxis.league.promotion_chat` — going up a title, in conversation.
+* :mod:`cogno_praxis.league.economy_chat` — a balance, the protégés and a purchase, in private.
+* :mod:`cogno_praxis.league.workers.economy_tick` — what a conversation left undone in the token book.
+* :mod:`cogno_praxis.league.workers.deadline_tick` — each step of a deadline, told once.
+* :mod:`cogno_praxis.league.workers.room_batch` — the one reply to a room for many certificates.
+* :mod:`cogno_praxis.league.workers.packages` — the package of a new member, in private.
+* :mod:`cogno_praxis.league.workers.pace` — how many people may be written to first, and when.
+* :mod:`cogno_praxis.league.workers.reception` — who joined an entry group with no certificate.
+* :mod:`cogno_praxis.league.workers.day_welcome` — one greeting a day for each group.
+* :mod:`cogno_praxis.league.workers.waiting_list` — who is told that a room opened.
 """
 
 from cogno_praxis.league.coins import (

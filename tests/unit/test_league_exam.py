@@ -100,6 +100,12 @@ def every_state() -> "dict[str, E.ExamSheet]":
 def test_every_state_survives_the_store(state):
     sheet = every_state()[state]
     assert E.from_json(json.loads(json.dumps(E.to_json(sheet)))) == sheet
+    assert "unread" not in E.to_json(sheet)              # the key is there only when there is something in it
+    tried = replace(sheet, unread=3)
+    assert E.to_json(tried) == {**E.to_json(sheet), "unread": 3} and E.from_json(E.to_json(tried)) == tried
+    for wrong in (-1, True, "3", None, 1.0):
+        with pytest.raises(E.UnreadableSheet):
+            E.from_json({**E.to_json(sheet), "unread": wrong})
 
 
 def test_no_record_is_none_and_a_broken_one_is_an_error():

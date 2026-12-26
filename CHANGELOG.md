@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased — the voice prompts carry no emoji clause; `league`: public names, course tokens, the entry block, stories, narrations, plays, exams, the practice lab, the token book and the contract, questions, codes, sponsors, titles and gallery of the engine; `scheduler`: the reader of the appointment listing and the service the contact named; `admin`: administrative changes awaiting a decision; `seller`: orders, payment receipts and the images of a catalogue item; stored e-mail templates and their preview
+## Unreleased — the voice prompts carry no emoji clause; `league`: public names, course tokens, the entry block, stories, narrations, plays, exams, the practice lab, the token book and the contract, questions, codes, sponsors, titles and gallery of the engine, and the engine in conversation and on a timer; `scheduler`: the reader of the appointment listing and the service the contact named; `admin`: administrative changes awaiting a decision; `seller`: orders, payment receipts and the images of a catalogue item; stored e-mail templates and their preview
 
 ### Added — `admin`: administrative changes awaiting a decision
 
@@ -142,6 +142,80 @@ closed word. `docs/LEAGUE.md` describes them, and its examples and the README's 
   `failed_counts` off, and then nothing limits the tries; and an uploaded GIF checked at every frame against
   limits the caller writes down, with the animated WebP made from it. The conversion needs Pillow, from the
   `images` extra, and raises `AnimationUnavailable` without it.
+
+### Added — `league`: the engine in conversation and on a timer
+
+The modules that answer a member and those that run on a timer, over the contract above. They are imported by path.
+Every number, word, store and channel is the caller's, no sentence a person reads is in the package, and none of
+them logs: what happened goes to `events` as a closed word. What is sent once is booked before it is sent, and a
+send whose answer was lost is not repeated unless the caller says so; only a waiting list repeats it by itself, a few
+times. `docs/LEAGUE.md` describes them, and
+`docs/HOST_INTEGRATION.md` section 9 says what an application gives each one and what to look at in the rows it
+already has.
+
+- **`league.memory`**: the stores of a league in the memory of one process, one for each protocol of `league.stores`
+  and one for the texts a company wrote, over one table of people. For tests and for trying things out. The rules of
+  a row are the `validate_*` functions and `plain_sheet`, which a store over a database can use too. Every refusal
+  is a closed word. Three rules every store has to keep are in the docstrings of the ports: `claim_batch` opens the
+  batch in the same transaction, `enroll` leaves the caller on the list of the title they asked for, and `mark_told`
+  and `mark_joined` write on the wait of the title they are given and on no other.
+- **`league.site_lines`** and **`league.rooms`**: the two lines a sign-up page writes under a certificate, read by
+  their form and recorded once for the member they came from, and the line about the room of a member's title, which
+  is the one place that hands out an invitation.
+- **`league.enrollment`**: what an entry certificate does. The first number to arrive keeps the hero and a number
+  keeps the one it has. A certificate somebody else sent writes nothing, and one pasted in a room never gives the
+  code back.
+- **`league.private_chat`**: the answer in private to a certificate, to a touch of the link and to a request for a
+  code. Asking again gives the same code, with the deadline that is in it. The certificates of two heroes in one
+  message are none.
+- **`league.awards`**: a pasted certificate looked up in the league's own records, whether it waits for a debt, and
+  the badges a conversation gives, each of them once. A book that cannot answer is «unknown», never «they owe
+  nothing».
+- **`league.path_chat`**: what a reply gains when a level or a course opens. A room reads how to ask for the code
+  and never the code; a company may have it sent in private to the person who spoke.
+- **`league.delivery`** and **`league.answer`**: a pasted delivery opens a question, and the letter that answers it
+  credits the question and the work, once. Whose code it is, is decided in one place, and what cannot be read
+  credits nothing: a member with a debt whose terms are lost has no credit booked until they are there. A second
+  question whose time ran out comes back as a second one, and who did not buy the course takes no place of a release. The explanation goes to that person alone, once: `Reply.private` says whether it is known to have
+  arrived.
+- **`league.grader`**: a model reads the open answers of an exam and says yes or no to each criterion. Only JSON
+  booleans, one for each criterion and in order, are a reading, and only as the whole reply: a sentence that quotes
+  a JSON is none. Anything else leaves the attempt without a grade.
+  What a person wrote goes in a fence, and no call is made when the rest of the prompt depends on it.
+- **`league.exam_chat`**: an exam as a private conversation, from the offer to the result and the next course. Each
+  step is stored before it is said, two messages that arrive together move it once, and no text says what an answer
+  was. An attempt nobody could read is read `max_readings` times, and then it waits for a person; and a message is
+  decided `write_attempts` times when others keep writing first.
+- **`league.sponsorship`**: what a sponsor and a member settle in private. A sponsor confirms their own protégés and
+  nobody else's, and may lend to them; the code of a hero goes out once, however many processes try; the rooms of
+  the courses, the public registry with its seal, and the invitation codes. `resend_hero_codes` sends another day
+  what a pause or a limit held.
+- **`league.promotion_chat`**: going up a title. A member asks, or the team for them, and the sponsor answers, with
+  the root from a title the company says. Everything is asked again when somebody approves, and that includes the
+  debt: an overdue one keeps a member from going up, and so does one that cannot be read, while a loan that is still
+  in time keeps nobody. A title, its code and its rewards are given once.
+- **`league.economy_chat`**: a member's balance with its statement code, the state of their protégés' loans, and a
+  course bought once. What the book cannot say is not said, and nothing is sold on it.
+- **`league.workers.economy_tick`**: the periodic run that books what a conversation left out, writes lost loan
+  terms again, charges the overdue loans and counts who is to be told. Two runs at once do the work of one, and a
+  member the book cannot speak for does not stop the others. It sends nothing unless `send` is `True`.
+- **`league.workers.deadline_tick`**: the warning, the alert and the end of a member's deadline, each told once, in
+  private. A message whose answer was lost is not sent again. `run` answers how it ended, and `TickEnd.BUSY` is a run
+  that found another one at work on the company.
+- **`league.workers.waiting_list`**: who waits for a room is told when it opens, in the order they got on the list,
+  a few at a time and within the limits of the day; and the team is told when enough people wait for a room to be
+  worth opening. A person whose message had no answer is told again after the others, `max_refusals` times in all, and
+  then the team is told how many people may not know that their room is open (`team.waiting_unsure`).
+- **`league.workers.day_welcome`**: one greeting a day for each group, at its hour, to everybody who joined since
+  the last one. What fails before the group is reached loses nobody: it is tried again, or they are greeted another day.
+- **`league.workers.pace`**: the pace of writing first to people in private: so many a day, so many in a round, a
+  wait between two rounds that no restart shortens, a pause between two messages, and one first message to a person,
+  ever. It has no default, and a count that cannot be read sends nothing.
+- **`league.workers.reception`**: who joins an entry group with no certificate is told so in private, and the team
+  reads about it. A doubt writes to nobody, a minor is never named, and a restart repeats no notice, whatever the day.
+- **`league.workers.packages`**: the package of a new member, sent in private when it is their turn.
+- **`league.workers.room_batch`**: one reply to a room for everybody who pasted a certificate in the last moments. A
+  reply that may have arrived is not sent again: the team is asked to look.
 
 ### Changed (breaking) — `scheduler`: a call says who is asking
 
