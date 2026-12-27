@@ -101,10 +101,11 @@ texts lost cases both times.
 What the short text does not repeat is said elsewhere:
 
 - the arguments of each tool, and what they accept: the tool's own schema and text. That is where a
-  month in English («September») is, and that an answer nobody can read as a yes or a no is asked
-  about and not recorded;
-- that a read runs at once, and that a swap or a send is held until the contact says yes: the
-  `readOnlyHint` and `destructiveHint` of the tool, which the host's gate reads.
+  month in English («September») is.
+
+An annotation of a tool (`readOnlyHint`, `destructiveHint`) says nothing to a model: the host's gate
+reads it, and the model is offered a name, a text and a schema. So what a rule needs is in the text,
+and the word that decides it is in both (`DECIDES`, in the test below).
 
 One sentence breaks its line in the middle («não encontrei aulas / em nome de …»), and has to:
 `contact_wording.WORDINGS` finds its sentences by their exact text, the line break included, and a

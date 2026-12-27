@@ -15,6 +15,9 @@ Nothing here judges the words. What is checked is the contract between the two f
 * a line names its tool wherever its rule is about one, so a host that leaves out the lines of the
   tools a role does not have leaves out whole rules. The lines that name none are written down
   (:data:`NO_TOOL`): every role keeps them;
+* the word that decides a rule is in both (:data:`DECIDES`): a shorter sentence keeps the rule and
+  loses the word that makes it one («WAIT for the user to pick», «when you know the year»), and every
+  check above still passes;
 * the meta file names a file that is there, and each call of the loader answers its own text.
 
 Whether a model follows the shorter text as well as the longer one is measured with a model, by the
@@ -76,10 +79,48 @@ NO_TOOL: "dict[str, tuple[str, ...]]" = {
         '"Qual turma é essa?"',
         '"E as outras turmas?"',
         '- Without a "SENT:" line this turn',
+        "- A contact who DECLARES a figure",
         "Academic scheduling, and teaching pay as above.",
     ),
 }
 VERTICALS = sorted(NO_TOOL)
+
+#: vertical → (the words of the long text, the words of the short one that say the same). Not a list of
+#: the rules: the yes before a write, a day or a department that may not be named, and the ones a
+#: shorter sentence has already lost once.
+DECIDES: "dict[str, tuple[tuple[str, str], ...]]" = {
+    "scheduler": (
+        ('NEVER redirect to "SECRETARY" (that is you)', 'NEVER redirect to "SECRETARY": that is you'),
+        ("do NOT book it — the tool tells you the next working day",
+         "a closed day do NOT book; the tool names the next working day"),
+        ("never invent services", "never invent a service"),
+        ("be honest about limits", "say the limit"),
+        ("and WAIT for the user to pick", "WAIT for the user to pick"),
+        ("cancel, modify, or create anything just because a name was confirmed",
+         "book, change or cancel nothing because of it"),
+        ("confirm_appointment CONFIRMS (accept a request)",
+         "confirm_appointment only confirms: a PENDING request, or one that was canceled"),
+        ("those and ask the user to pick one", "offer those and ask which one"),
+    ),
+    "coordinator": (
+        ("Only call confirm_swap after an explicit affirmative", "and call it only after an explicit yes"),
+        ("call it only after an explicit yes. The system holds the call and asks too",
+         "only after an explicit yes: an e-mail cannot be unsent"),
+        ("all the read tools run immediately (no confirmation)", "A read needs no confirmation"),
+        ("the two words, never the contact's own", "never the contact's own word"),
+        ("if you cannot tell whether it was a yes or a no, ASK", "if you cannot tell which it was, ASK"),
+        ("Never describe it as a failure, an error", "never an error"),
+        ("Prefer YYYY-MM when you know the year", "YYYY-MM when you know the year"),
+        ("rather than telling the contact their group does not exist",
+         "do not say their group does not exist"),
+        ("missing configuration, not a system failure and not a refusal",
+         "missing configuration and not as a failure or a refusal"),
+        ("do not fill the gap from memory or from anything written earlier in this conversation",
+         "fill nothing from memory or from this conversation"),
+        ("Do not fold it into the estimate either", "will not use it, and neither will you"),
+        ('or report "NOT CONFIGURED" when nothing is', "or say NOT CONFIGURED when nothing is"),
+    ),
+}
 
 
 def _read(vertical: str, name: str) -> str:
@@ -124,6 +165,14 @@ def test_the_hosts_blocks_sit_in_the_same_order():
         return [p for p in _placeholders(_read("scheduler", name)) if p.startswith("{{")]
     assert blocks(COMPACT) == blocks(FULL) == [
         "{{ROLE_CAPABILITIES}}", "{{TENANT_PERSONAS}}", "{{SERVICES_CATALOG}}"]
+
+
+@pytest.mark.parametrize("vertical, words, short", [
+    (vertical, *row) for vertical in VERTICALS for row in DECIDES[vertical]])
+def test_the_word_that_decides_a_rule_is_in_both_texts(vertical, words, short):
+    full, compact = (" ".join(_read(vertical, name).split()) for name in (FULL, COMPACT))
+    assert words in full, "the long text says it another way now: read the short one again"
+    assert short in compact
 
 
 # ── the tools ────────────────────────────────────────────────────────────────────────────────
