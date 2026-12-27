@@ -427,6 +427,8 @@ already has.
   `pay.parse_quantity`, where a dot stays the decimal point («87.125%»). No other text is read
   differently. **If your rules hold an amount written that way, the estimate changes: read it before you
   upgrade.** `docs/COORDINATOR.md`, «The numbers the pay rules declare».
+- **`scheduler`**: the total of `list_services` has a dot between its thousands, as every other amount of the
+  package: «R$ 1.250,00», where it was «R$ 1250,00». Under a thousand it has the same bytes.
 - **`date_mentions` and `resolve_date`** read the short Portuguese months («15 de abr») and Spanish: its
   months, its weekdays, «hoy», «mañana» and «pasado mañana». «dia 15 de abr» was the 15th of the current
   month, a wrong date and not a missing one. «ago», «set», «out» and «dez» are months only after «de» or

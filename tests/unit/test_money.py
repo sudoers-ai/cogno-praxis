@@ -26,6 +26,7 @@ _WRITTEN = [
     ("1.250", "1250", "1250"),
     ("12.500", "12500", "12500"),
     ("1.250.000", "1250000", "1250000"),
+    ("1.250.000.000", "1250000000", "1250000000"),
     ("0.125", "125", "125"),
     ("-1.250", "-1250", "-1250"),
     ("120.5", "120.5", "120.5"),
@@ -70,6 +71,8 @@ _READERS = [
     ("1,250", 1.25, 1.25, 1.25, 1250),              # in Portuguese the comma is the decimal point
     ("1,250,000", None, None, None, 1250000),
     ("0.500", 500.0, 0.5, 0.5, 500),                # a rate that opens with a zero has no thousands
+    ("050.000", 50000.0, 50.0, 50.0, 50000),
+    ("1250,000", 1250.0, 1250.0, 1250.0, 1250000),
     ("1250.000", 1250.0, 1250.0, 1250.0, 1250000),
     ("1.2.3", None, None, None, 123),
     ("1,2.3,4", None, None, None, None),
@@ -94,7 +97,7 @@ def test_what_each_reader_answers_for_the_same_text(written, ledger, rate, quant
 
 @pytest.mark.parametrize("written,value", [
     ("R$ 1.250", 1250.0), ("1.250", 1250.0), ("12.500", 12500.0), ("1.250.000", 1250000.0),
-    ("R$1.250,00", 1250.0), ("1.250,5", 1250.5), ("120,00", 120.0), ("120.00", 120.0),
+    ("R$1.250,00", 1250.0), ("1.250,5", 1250.5), ("120,00", 120.0), ("120.00", 120.0), ("r$ 1.250", 1250.0),
 ])
 def test_a_rate_and_a_band_pay_the_amount_that_was_written(written, value):
     """«R$ 1.250» was one real and twenty-five cents: a rate wrong by a factor of a thousand."""
