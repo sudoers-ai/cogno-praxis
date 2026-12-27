@@ -137,6 +137,15 @@ async def test_total_render_appends_a_combinar_to_the_priced_part():
     assert "R$ 0,00" not in out
 
 
+async def test_a_total_over_a_thousand_is_written_as_every_amount_is():
+    items = _items([
+        {"kind": "service", "name": name, "value_text": value,
+         "duration_minutes": 60, "host_ids": ["belmira"]}
+        for name, value in (("Tatuagem", "R$ 1.000,00"), ("Corte", "R$ 250,00"))])
+    out = _text(await _server_with(items).call_tool("list_services", {"total_of": "Tatuagem, Corte"}))
+    assert out.endswith(": R$ 1.250,00")
+
+
 async def test_total_render_of_only_a_combinar_is_just_a_combinar():
     items = _items([
         {"kind": "service", "name": "Tatuagem", "value_text": "a combinar",

@@ -247,7 +247,7 @@ Concretely, when you add a tool that shadows a host builtin:
 
 1. **Export the logic** from `service.py` (or your vertical's equivalent) so the host's
    builtin can import it instead of keeping a second copy. `resolve_date` exports both the
-   parser and `format_date`.
+   parser and `format_date`. What it reads is in §10.1.
 2. **Match the payload shape.** A model cannot tell the two apart, so they must not read
    differently. `resolve_date` returns
    `2026-07-07 (terça-feira, 7 de julho de 2026). Use the ISO date in tool calls; the written
@@ -399,7 +399,7 @@ only when `build_server` was given neither `sender=` nor `sender_for=`.
 | `COGNO_SCHEDULER_CONFIG` | scheduler | unset = the default rules | the schedule configuration as JSON (hours, lunch, weekends, the fixed `slot_duration_minutes`, and `slot_start_granularity_minutes`, default 30, the step between candidate starts when a service is booked by its own duration). Its `catalog` key is the structured services/products the agenda books by duration from; absent → the fixed-slot behaviour |
 | `COGNO_SCHEDULER_COUNTRY` / `COGNO_SCHEDULER_STATE` | scheduler | unset = no holiday calendar | the location the holiday calendar is loaded for (needs the `holidays` extra) |
 | `COGNO_SCHEDULER_TODAY` | scheduler | unset = the real date | a fixed ISO date, so the child agrees with the day the host anchored in the prompt |
-| `COGNO_SCHEDULER_LANG` | scheduler, *at call time* | `pt` | the language a date is spoken in (`resolve_date`, the listings) |
+| `COGNO_SCHEDULER_LANG` | scheduler, *at call time* | `pt` | the language a date is spoken in (`resolve_date`, the listings): `pt`, `en` or `es`, in any spelling (`es_MX`, `es-419`). Anything else is `pt` |
 | `COGNO_SCHEDULER_SEED` | scheduler | unset | a JSON list of appointments to pre-load, with explicit ids — for a deterministic harness, never production |
 | `COGNO_BOOKKEEPER_DSN` | bookkeeper | falls back to `COGNO_PG_DSN`; neither = in-memory | Postgres for the ledger |
 | `COGNO_BOOKKEEPER_SCOPE` | bookkeeper | `default` | the scope of that store |
@@ -829,8 +829,83 @@ library does not know.
 | Rule | What the host passes in |
 |---|---|
 | `scheduler.catalog.service_id_by_said(sid, items, said, names_written_in=…)`: the catalog id of the ONE service the contact named, when the `service_id` an executor passed resolves nothing | the contact's own words, and its reader of names in a text: `names_written_in(text, names)` answers the members of `names` written in `text` |
+| `scheduler.date_mentions(text, today)`: every date a sentence names; `scheduler.same_person`, `scheduler.host_id_for_name`: whether two written names are one (§10.1) | the contact's own words and the day it is for them; the directory of professionals |
+| `money.value_of(number, lone_comma=…)`: the value of one written number; `money.money_brl(value)`: an amount as a person reads it, `R$ 1.250,00` ([`docs/BOOKKEEPER.md`](BOOKKEEPER.md)) | what a comma alone means in its texts: `"decimal"` or `"thousands"` |
 | `seller.orders`, `seller.receipts`, `seller.receipt_store`, `seller.item_images` ([`docs/SELLER.md`](SELLER.md)) | the persistent adapters, the cipher, and the three sentences about a receipt (`ReceiptPhrases`) |
 | `email_templates`, `email_preview` ([`docs/EMAIL_TEMPLATES.md`](EMAIL_TEMPLATES.md)) | the stored column and the settings, the persona the template is of, its registry of personas, and its sentences (`TemplateTexts`, `PreviewTexts`) |
 
 `service_id_by_said` runs in two places: when the booking is PROPOSED, so the id is already in the
 held call and a bare "yes" books it; and before a booking tool runs, for the calls nobody held.
+
+### 10.1 A date and a name, as a person writes them
+
+**One table of months and weekdays**, `cogno_praxis.calendar_words`: their names in Portuguese, English
+and Spanish, as they are read (`MONTHS`, `MONTHS_AFTER_DE`, `WEEKDAYS`, without accent or case) and as they
+are written (`MONTH_NAMES`, `WEEKDAY_NAMES`). The scheduler and the coordinator take their names from it.
+`email_fields` imports nothing of the package, so it keeps a copy of the Portuguese ones, and
+`tests/unit/test_calendar_words.py` compares the two. That file fails on any other table of full names, and
+says which literals of the package are not one, and why; a list of short weekdays («seg», «mon») is not
+looked for. `language(value)` is the language of any spelling of its code (`es_MX`, `es-419`), and `pt`
+when it knows none.
+
+`SchedulerService.resolve_date` reads the one date of an expression. `date_mentions(text, today)` reads
+every date of a sentence, and «dia 10» alone as the next 10th. In the three languages, both read:
+
+| Written | Read as |
+|---|---|
+| «15 de abr», «dia 15 de enero», «enero 15», «15 abr. 2028», «15 de enero del 2028» | that day of that month. With no year, the next one |
+| «15 de out» | October. «ago», «set», «out» and «dez» are everyday words, so they are months only after «de» or «del»: «dia 10 dez pessoas» is the 10th |
+| «3 de julio» | July. Without «de» it may be a person called Júlio, and no month is read |
+| «15 o 16 de enero», «15 e 16 de abril», «mañana o pasado» | both days for `date_mentions`; `resolve_date` refuses, because they are no single day |
+| «hoy», «mañana», «pasado mañana», «el lunes» | the day, each as a whole word |
+| «a las 9 de la mañana», «¿mañana o tarde?», «el turno mañana» | no day: it is the morning, or may be |
+| «segunda 16», «sexta, 20», «Monday the 16th at 10», «el lunes 16» | the day with that number, when it falls on that weekday today or in the next 30 days. If not, no day. An hour or a count is no such number: «segunda 10h», «segunda 4 pessoas» and «segunda 4 pessoas 20h» are the next Monday |
+| «sexta 20 às 10h», «Friday 20 works», «sexta 3 no máximo» | the 20th or the 3rd, when that is the next Friday. If not, no day: a number alone may be an hour or a count, unless its line ends there or one of `, ; . ! ? )` comes next. «Friday 20th at 10», «sexta, dia 20 às 10h» and «sexta 20, às 10h» are the 20th |
+| «Friday 9 in the morning», «sexta 9 30», «sexta 2 adultos 1 criança», «sexta 2 cortes 10h», «Friday the 3rd floor» | no day: the number may be the day or not |
+| «los lunes», «el lunes pasado», «después del lunes», «el viernes de la próxima semana» | no day: it is not simply the next one |
+| «sexta passada», «na outra terça», «primeira segunda de abril», «minha segunda consulta», «todas as segundas» | no day either. «quarta-feira consulta» is a Wednesday |
+| «semana que vem, na terça», «terça semana que vem», «esta semana, quinta» | the next one, when it is of that week whether a week begins on Sunday or on Monday. If not, no day: said on a Monday, the first was the day after |
+| «segunda, 16 de março», «sexta dia 20» | the 16th, the 20th: a weekday right beside a date that falls on it is that date |
+| «quarta ou 15/04», «segunda, 17 de março», «quinta, 8-10» | two days: another word stands between them, the date falls on another weekday, or its digits may be the hours of that weekday |
+| «15 de abril às 9.10», «15 de abril 10:00», «April 15 9-10 am» | 15 April: the rest is its hour |
+| «lunes o martes 10 am», «el viernes 3 de la tarde» | the weekday: the number is its hour |
+| «15 de abril, 2027», «15 de abr/2027», «15 de abril, 2050 reais» | the year from 2020 to 2099, unless it counts something: money, people, hours and, from 2040 on, whatever a plural names («2050 convidados») |
+| «15 de abril de 2027,15 pessoas», «15/04 de 2027», «15 de abril do ano que vem» | that day of that year |
+| «15 de abril, 2027 convidados», «15/04, 2027», «15 de abril de 27» | no date: two years are possible |
+| «1º de abril», «7th April», «vinte e quatro de novembro», «terça, dia 14 do mês que vem», «third Friday in July», «every Friday», «dia 3 de dez pessoas» | no date: the text names a day that these rules cannot tell |
+| «sexta, 17/04 ou 18», «segunda 16 a 20», «lunes 16, 17 y 18», «sexta 20/03, sexta 27 à tarde» | no date: the number is one more day, with no month of its own. An hour or a count is none: «sexta, 17/04 às 10 ou 11, 4 pessoas» is the 17th |
+
+`resolve_date` is for one expression. It refuses a text in which two days are read («5 de abr o el lunes», «hoje não
+dá, marca sexta»); `date_mentions` returns both. A day that cannot be told, as in the last three rows and in «sexta 9
+30», leaves the whole text unread: with «quarta, 1º de abril» both refuse, because the next Wednesday alone would be
+another day.
+
+A short weekday («seg», «mon», «lun») is not read. The rule behind the table: a date that is not read is a
+question to the person, and a date read wrong is a booking on another day. The description of
+`resolve_date` that a model reads (`RESOLVE_DATE_DESCRIPTION`) names the Portuguese forms only.
+
+**Known limits.** The two functions are not complete. The table above is what they read, and what they do not read
+with certainty they refuse. The forms below are the known exceptions: a day comes back, and it is not the one that
+was said, or not the only one. They were found with generated sentences, so there may be others. When a text may hold
+one of them, ask the person.
+
+| Written | Read as | Said |
+|---|---|---|
+| «quarta da semana passada», «last week on Friday», «this past Friday», «el pasado sábado», «sexta anterior», «a segunda-feira que passou» | the next one of that weekday | one that is over. «sexta passada», «last Friday» and «el lunes pasado» are no day |
+| «ano que vem, 7 de maio», «next year, July 27», «ano passado, 15 de abril» | the next one | that day of another year. After the date the words are read: «7 de maio do ano que vem» |
+| «15/04 ou 16», «15/04, 16 e 17», «1 de abril o 2», «April 15 to 20», «sexta ou 21», «sexta 4, 11 e 18 corte», «amanhã ou depois», «de hoy hasta mañana» | the first day alone | two days or more. Beside a weekday or an hour, «sexta, 17/04 ou 18» is refused, unless a word that these rules do not know comes next |
+| «15 ou 16/04», «15, 16 de abril» | the last day alone | two days. «15 ou 16 de abril» has both |
+| «antes de sexta», «after Friday», «não posso sexta», «any day except Friday», «a week from Friday» | the next Friday | a limit, a refusal, or another Friday |
+| «2 Oct 2027 convidados», «April 15, 2027 guests» | that day of 2027 | 2027 guests. Right after a date, four digits from last year to two years ahead are its year |
+| «2 Oct, 2019 clases», «abril 15. 2031 vendas» | the next one | that day of 2019 or of 2031. After a comma or a dot, a year further away is taken for a count |
+| «segunda (16)», «segunda 16: corte», «segunda 16/17», «segunda, dias 16 e 23», «20 ou 21, sexta» | the next one of that weekday | the one with that number |
+| «domingo 1/2 hora», «Sunday 10-1», «Sunday 2.5 hours», «Tuesday 3:30-6:30» | 1 February, 10 January, 2 May, 30 June, when that day is of that weekday. If not, two days | the next one of that weekday. Two numbers with a slash, a dash or a dot between them are read as a day and a month |
+| «quarta aula 6/7», «quinta parcela 4/7» | 6 July, 4 July | lesson 6 of 7 on a Wednesday, or the fourth lesson on 6 July. Before «aula» or «parcela» a weekday is read as an ordinal |
+| «dia 15 e 16», «dia 15 do mês passado» | `date_mentions`: the next 15th. `resolve_date` refuses | two days, and a day that is over |
+| «daqui a duas semanas, dia 25» | `resolve_date`: the day in two weeks. `date_mentions`: the 25th | the 25th |
+| «a segunda opção», «la segunda vez» | `resolve_date`: Monday. `date_mentions`: no day | the second one |
+| «la segunda opción», «a quinta turma», «a segunda reunião» | the next one of that weekday | the second or the fifth one, or that weekday. Only before some words is it no weekday: «consulta», «sessão», «aula», «semana» |
+
+`same_person(a, b)` and `host_id_for_name(directory, name)` compare whole names without accent or case:
+«João da Silva» is «Joao da Silva», and «Ana» is still not «Ana Beatriz». Two professionals whose names
+differ only by an accent resolve to neither, as two with one name always did.

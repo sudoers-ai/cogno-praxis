@@ -70,7 +70,7 @@ import re
 from dataclasses import dataclass
 from typing import Optional
 
-from cogno_praxis.coordinator.pay import BonusTier, parse_bonus_tiers, parse_money
+from cogno_praxis.coordinator.pay import BonusTier, parse_bonus_tiers, parse_money, parse_quantity
 from cogno_praxis.logsafe import id_sha
 
 _log = logging.getLogger(__name__)
@@ -110,7 +110,7 @@ def _find_positive(rules: str, key: str) -> Optional[float]:
     ``None`` means UNDECLARED. A zero or a negative is treated the same way rather than kept:
     "a class is worth 0 hours" is not a declaration anyone made about pay, it is a typo, and the
     estimate refuses and names the key instead of paying nothing."""
-    value = parse_money(_find(rules, key, ""))
+    value = parse_quantity(_find(rules, key, ""))
     return value if value is not None and value > 0 else None
 
 
@@ -120,7 +120,7 @@ def _find_pct(raw: str) -> Optional[float]:
     ``None`` means the tenant declared no such threshold, and the estimate then states no
     condition. A value OUT of range is treated the same way rather than clamped: clamping 150
     to 100 would invent a rule the tenant did not write, about money."""
-    value = parse_money(raw)
+    value = parse_quantity(raw)
     return value if value is not None and 0.0 <= value <= 100.0 else None
 
 

@@ -24,6 +24,7 @@ from pydantic import Field as _ArgField   # the PARAMETER-description Field (dis
 from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations
 
+from cogno_praxis.money import money_brl
 from cogno_praxis.render import Field, render_block
 from cogno_praxis.scheduler.appointment_registry import listing_cell, listing_id
 from cogno_praxis.scheduler.catalog import (
@@ -253,7 +254,7 @@ def build_server(service: Optional[SchedulerService] = None, *, name: str = "cog
             return f"{body}\n\nTotal: {exc}."
         named = " + ".join(f"{name} ({value})" for name, value in lines)
         priced = [value for _, value in lines if not is_price_on_request(value)]
-        amount = f"{total:.2f}".replace(".", ",")
+        amount = money_brl(total).removeprefix("R$ ")          # the currency is the catalog's own
         if len(priced) < len(lines):
             # At least one item is "a combinar": it is never summed as 0. The priced part is
             # still shown when there is one; a set that is ALL "a combinar" stays "a combinar".

@@ -45,7 +45,9 @@ def test_several_numbers_are_refused_instead_of_concatenated(raw, used_to_record
     assert used_to_record not in msg.replace(",", "")
 
 
-@pytest.mark.parametrize("raw", ["150 ou 200", "abc", "R$ ", "", "-50", "0", "1.2.3"])
+@pytest.mark.parametrize("raw", ["150 ou 200", "abc", "R$ ", "", "-50", "0", "1.2.3",
+                                 "\u221250", "\u201350", "menos 50", "minus 50",
+                                 "2 mil", "R$ 1,5 mil", "1k", "3 milhões"])
 def test_every_refusal_tells_the_model_to_ask(raw):
     """The reason must say what to DO. An error naming only the accepted FORMS gets the same
     wrong input reworded — the ``resolve_date`` lesson, already written into ``math``'s error.
@@ -70,6 +72,48 @@ def test_the_refusal_forbids_approximating_by_name():
         assert forbidden in str(exc.value)
 
 
+# ── a word that multiplies the figure ─────────────────────────────────────────────────
+@pytest.mark.parametrize("raw", [
+    "2 mil", "2mil", "R$ 2 MIL", "2 mil reais", "2,5 mil", "2 mil e 500", "2 mil e quinhentos",
+    "dois mil", "dois mil e quinhentos", "1 milhão", "1 milhão e meio", "2,5 milhões", "1 mi",
+    "1,5k", "10 K", "1 millón", "3 millones", "5 thousand", "2 million",
+    "mil e 500", "dois mil e 500", "R$ mil e 500 reais", "mil 500", "mil y 500", "cento e 50",
+    "500 e cinquenta", "1 bilhão", "2 bi", "1 trilhão", "2kk", "2M", "2 MM",
+    "3 milhares", "2 centenas", "5 hundred", "2 grand",
+    "um milhão 900", "un millón 200", "one million 500", "um bilhão 500",
+])
+def test_an_amount_with_a_multiple_is_never_recorded_as_its_figure(raw):
+    """«2 mil» was R$ 2,00 in the books. This reader does not multiply: it refuses, and asks."""
+    svc = BookkeeperService()
+    for add in (svc.add_income, svc.add_outcome):
+        with pytest.raises(BookkeeperError, match="ASK the user"):
+            add("material", raw, "identity-synthetic-1")
+    summary = svc.get_summary("identity-synthetic-1", "")
+    assert (summary["income_count"], summary["outcome_count"]) == (0, 0)
+
+
+@pytest.mark.parametrize("raw", [
+    "(2 mil)", "mil + 50", "mil, 50", "mil R$ 50", "duzentos 50", "two hundred 5", "um e 50", "150 ou vinte", "150 com vinte",
+    "150 reais e vinte centavos", "150 reais e meio", "R$ 150 (cento) e vinte",
+    "50 centavos", "50¢", "50 cents", "10%", "10 por cento", "2 dúzias", "3 vezes", "3x", "metade de 150",
+    "150 em dobro", "2 pau", "5 lucas", "1 barão", "3 millares",
+    "dois mil reais (200)", "três reais (2,00)", "dois ou três reais (2,00)", "um bilhão (1.000.000.000)",
+    "dez parcelas de 10", "vinte pessoas a 20 reais", "três vezes 3", "ten tickets, 10 dollars", "paguei cem, devo 100",
+    "1,250", "R$ 12,500", "0.500",                                          # no amount has three decimals
+])
+def test_a_figure_that_is_not_all_of_the_amount_is_never_recorded(raw):
+    with pytest.raises(BookkeeperError, match="ASK the user"):
+        BookkeeperService().add_outcome("material", raw, "identity-synthetic-1")
+
+
+def test_a_search_by_a_multiple_does_not_find_its_figure():
+    """«2 mil» found the entry of R$ 2,00, and proposed to remove it."""
+    svc = BookkeeperService()
+    svc.add_outcome("coffee", "2,00", "identity-synthetic-1")
+    assert svc.search("2 mil", "identity-synthetic-1", "") == []
+    assert svc.remove_by_search("2 mil", "identity-synthetic-1").proposal is None
+
+
 # ── the negative twin — a valid argument is NOT asked about ───────────────────────────
 VALID = [
     (150, 150.0), (150.5, 150.5), ("150", 150.0),
@@ -78,6 +122,15 @@ VALID = [
     ("89,90", 89.90),                  # comma decimal
     ("R$100,50", 100.50),              # no space after the symbol
     ("1.500,50 (aprox)", 1500.50),     # one figure, words around it
+    ("R$ 2.000,00 (dois mil reais)", 2000.0),     # the same amount again, in words
+    ("(dois mil reais) R$ 2.000,00", 2000.0),
+    ("R$ 1.250.000,00 (um milhão, duzentos e cinquenta mil reais)", 1250000.0),
+    ("dois reais (2,00)", 2.0), ("dois mil reais (2.000,00)", 2000.0), ("150 cento e cinquenta", 150.0),
+    ("mil e quinhentos pesos: 1.500", 1500.0), ("two hundred fifty dollars, 250", 250.0),
+    ("um milhão e duzentos mil (1.200.000)", 1200000.0), ("dois mil reais = R$ 2.000,00", 2000.0),
+    ("45 kits", 45.0),                 # «k» and «mi» multiply only as whole words
+    ("0,50 centavos", 0.5),            # its cents are written already
+    ("150 dos convites", 150.0), ("20 do doce", 20.0),       # «dos» and «doce» are numbers in Spanish only
 ]
 
 

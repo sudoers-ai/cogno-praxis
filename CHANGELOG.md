@@ -90,6 +90,14 @@ by which a privileged change waits for the administrator's decision. No tool rea
   a `save_contract` that keeps the terms of a loan, a lock per member and, optionally, an `on_event` hook
   that gets closed words and a count. The module logs nothing.
 - **`cogno_praxis.textfold`**: `fold`, the accent-and-case fold for comparing two texts.
+- **`cogno_praxis.calendar_words`**: the one table of the months and the weekdays in Portuguese, English
+  and Spanish. `MONTHS`, `MONTHS_AFTER_DE` and `WEEKDAYS` are the words a reader looks up, `MONTH_NAMES`
+  and `WEEKDAY_NAMES` the names as they are written, and `language` takes any spelling of a language code.
+  The scheduler and the coordinator use it, and a test refuses a second table.
+- **`cogno_praxis.money`**: `value_of(number, lone_comma=…)`, the one reader of the dots and commas of an
+  amount, and `money_brl`, the one writer. The ledger, the pay rules and the declared values read with it;
+  `render.money_brl` and `coordinator.fmt_money` are that writer. No answer of the ledger or of the
+  declared values changed.
 
 ### Added — `league`: what the engine asks of the application, and the rules around its codes
 
@@ -413,6 +421,47 @@ already has.
 
 ### Fixed
 
+- **`coordinator.parse_money`** reads «R$ 1.250» as 1250. It read 1.25, so a `PAY_RATE_PER_HOUR` or the
+  amount of an `IBOPE_BONUS` band written with a dot between the thousands was paid a thousand times too
+  small, and «1.250.000» was not read at all. Hours and percentages have their own reader,
+  `pay.parse_quantity`, where a dot stays the decimal point («87.125%»). No other text is read
+  differently. **If your rules hold an amount written that way, the estimate changes: read it before you
+  upgrade.** `docs/COORDINATOR.md`, «The numbers the pay rules declare».
+- **`scheduler`**: the total of `list_services` has a dot between its thousands, as every other amount of the
+  package: «R$ 1.250,00», where it was «R$ 1250,00». Under a thousand it has the same bytes.
+- **`bookkeeper.parse_amount`** refuses an amount whose figure is only a part of it, and the tool says to ask for
+  it as one number: a word multiplies it («2 mil», «1,5k», «1 bilhão»), a number stands beside it in words («mil e
+  500», «150 ou vinte»), or a word makes it something else («50 centavos», «10%», «metade de 150»). It recorded the
+  figure alone, R$ 2,00 for «2 mil», and a search or a removal by «2 mil» found that entry. «1,250» and «0.500» are
+  refused too: they were R$ 1,25 and R$ 500,00, and no amount has three decimals. The same amount in words and in
+  digits, side by side, is read: «dois mil reais (2.000,00)». «−150», with the typographic sign, and «menos 150»
+  were R$ 150,00, and are refused as «-150» always was.
+- **`date_mentions` and `resolve_date`** read the short Portuguese months («15 de abr») and Spanish: its
+  months, its weekdays, «hoy», «mañana» and «pasado mañana». «dia 15 de abr» was the 15th of the current
+  month, a wrong date and not a missing one. «ago», «set», «out» and «dez» are months only after «de» or
+  «del», «julio» and «junio» too (they are also names of people), and «mañana» is no day where it is the
+  morning («por la mañana»). The year is read after «del» and, from 2020 to 2099, after a comma, a slash
+  or the dot of a short name: «15 de abril del 2027» was the next 15 April. Four digits that count something
+  are no year: «15 de abril 2000 reais» was the year 2000, and «15 de abril 2050 convidados» the year 2050.
+  When two years are possible («15 de abril, 2027 convidados», «15/04, 2027», «15 de abril de 27») no date is
+  read. A weekday right beside a date is that date: «segunda, 16 de março» was the next Monday. With another word
+  between them they are two days, «quarta ou 15/04», and a list has both of its days: «15 e 16 de abril» was the
+  16th. A weekday with its day of the month is that day, when the two agree in the next 30 days: «segunda 16» was
+  the next Monday. A number alone may be an hour or a count, unless its line ends there or a comma, a dot or a closing
+  mark comes next: «sexta 20 às 10h» and «sexta 3 no máximo» are that day only when it is the next Friday. A weekday
+  that is not for certain the next one is no day: «na outra terça» and, on a Monday, «semana que vem, na terça», which
+  was the day after. A text that names a day no rule can tell is not read at all: «quarta, 1º de abril», «terça, dia 14
+  do mês que vem», «sexta, 17/04 ou 18» and «third Friday in July» were the next one of that weekday. «às 9.10» is an
+  hour, no 9 October. `resolve_date` refuses an expression in which two days are read, where it answered with the first
+  form it found. In all of these the person is asked. The readers are not complete: `docs/HOST_INTEGRATION.md`, §10.1,
+  has the table of what they read and the forms that still come back as another day («15/04 ou 16», «quarta da semana
+  passada»). `docs/BOOKKEEPER.md` has the ones of the amounts.
+- **`format_date`** writes Spanish and English under every spelling of the language (`es_MX`, `en_US`). It
+  fell back to Portuguese.
+- **`same_person` and `host_id_for_name`** compare two names without their accents: the booking of «Joao da
+  Silva» is the booking of «João da Silva». Two professionals whose names differ only by an accent resolve
+  to neither. `tests/unit/test_appointment_registry.py`.
+- **`coordinator`**: a `month` reads the Spanish names too («enero», «ene»).
 - **`honorifics.py`**: «Prof.ª», «Dr.ª», «Me.», «Ma.», «Mestra», «MSc», «PhD» and «Esp.» before a name
   are titles for the coordinator (`QUERY_NAME_TITLES`), so a class under «Me. Ana Vendrim» is found by
   her name. «Me.» and «Ma.» need the dot: «Ma» is a name. A host that reads the same table, or pins its

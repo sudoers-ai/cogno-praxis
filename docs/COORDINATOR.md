@@ -38,8 +38,9 @@ room asks «e em março?». A named month comes back WHOLE, its already-past day
 room means the month; a `month` that names nothing legible («amanhã», «13») is refused, not
 silently answered with the next 30 days. The default 30-day forward window applies when no month
 is named, but this tool takes no `include_past`, so its footer offers only `month`, the one
-argument the room can pass. The shared month resolver, and every other tool's month grammar, is
-untouched — the name-with-a-year shape is read by this tool alone.
+argument the room can pass. Every tool here reads the same names of months, the table of
+`cogno_praxis.calendar_words`: Portuguese, English and Spanish, full or short (`'abr'`, `'enero'`).
+The name-with-a-year shape is read by this tool alone.
 `tests/unit/test_coordinator_class_group_schedule.py` pins all of this.
 
 ## Deadlines: the ones OPEN now, and the RULES a teacher must follow
@@ -551,6 +552,26 @@ Removing those two additions from a block gives the block of before, byte for by
 with no hour column lists the same bytes as before: both are pinned by digests taken on the parent
 tree (`tests/unit/test_the_tools_print_what_an_email_copies.py`, with a control that the corpus
 reaches every bonus state).
+
+## The numbers the pay rules declare
+
+Two readers, because a dot means two things (`cogno_praxis/coordinator/pay.py`; the separators are read by
+`cogno_praxis.money.value_of`):
+
+| Declared | Reader | «1.250» | «87.125» |
+|---|---|---|---|
+| `PAY_RATE_PER_HOUR`, the amount of an `IBOPE_BONUS` band | `parse_money` | 1250 | 87125 |
+| `HOURS_PER_CLASS`, `IBOPE_MIN_RESPONSE_PCT`, the ends of a band, the hours and the survey result of the sheet | `parse_quantity` | 1.25 | 87.125 |
+
+An amount has two decimals, so in money dots in groups of three are thousands. A percentage or a number of
+hours may have three, so there a dot is always the decimal point. The rest is the same in both: «120,00»,
+«120.00» and «1.920,00» are read as they look, «1,250» is 1.25 because the comma is the decimal point in
+Portuguese, and a number that opens with a zero («0.500») has no thousands.
+
+Anything else is not read. When that is the rate, the hours per class or a band, the estimate refuses and
+names the key. A response rate that cannot be read is no condition, and a cell of the sheet that cannot be
+read is skipped. `fmt_money`, which writes the figures of the block, is the package's one writer,
+`cogno_praxis.money.money_brl`.
 
 ## A blank row is nothing to list, and the discipline's LAST class is marked
 

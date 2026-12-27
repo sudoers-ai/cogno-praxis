@@ -12,6 +12,7 @@ import re
 from datetime import date
 from typing import Iterable, Optional
 
+from cogno_praxis.money import value_of
 from cogno_praxis.textfold import fold as _fold
 
 # Transaction kinds.
@@ -47,6 +48,88 @@ UNIT_DEFAULT = "BRL"
 # error in ``server.py``); what the model must do here is ASK, because the missing fact is the
 # user's and nobody else has it.
 _NUMBER_RUN = re.compile(r"\d(?:[\d.,]*\d)?")
+#: A figure that is a part of the amount, and would be recorded alone: a word multiplies it («2 mil», «1,5k»,
+#: «1 bilhão», «2 dúzias», «3 vezes»), is joined to it («500 e vinte»), or makes it something else («50 centavos»,
+#: «10%», «metade de 150»).
+_A_PART = re.compile(
+    r"\d\s*(?:kk?|mm?|mil|mi|bi|tri|(?:mi|bi|tri)lh(?:ao|oes)|(?:mi|bi|tri)llon(?:es)?|(?:mi|bi|tri)llions?"
+    r"|milhar(?:es)?|milhas?|millar(?:es)?|cent[oa]s|cientos|centenas?|centenar(?:es)?|dezenas?|decenas?|duzias?"
+    r"|docenas?|dozens?|[bm]n|g|hundreds?|thousands?|grand|paus?|barao|baroes|lucas?|palos?|oncas?|galos?"
+    r"|x|vezes|veces|times|percent)\b|\d\s*%"
+    r"|(?<![\d.,])\d+\s*(?:(?:centavos?|centimos?|ctvs?|cents?)\b|¢)"
+    r"|[a-z]\s+(?:e|y|and)\s+\d|\d\s+(?:e|y|and)\s+[a-z]|\b(?:e|y|and)\s+(?:mei[oa]|medi[oa]|(?:a\s+)?half)\b"
+    r"|\b(?:metade|mitad|half|dobro|doble|double|triplo|triple)\b")
+#: What a number in words is worth, in Portuguese, Spanish and English. «bilhão» and «billón» are not here: they are not
+#: the same number.
+_WORTH = {word: worth for worth, words in (
+    (1, "um uma un uno una one"), (2, "dois duas dos two"), (3, "tres three"), (4, "quatro cuatro four"),
+    (5, "cinco five"), (6, "seis six"), (7, "sete siete seven"), (8, "oito ocho eight"), (9, "nove nueve nine"),
+    (10, "dez diez ten"), (11, "onze once eleven"), (12, "doze doce twelve"), (13, "treze trece thirteen"),
+    (14, "catorze quatorze catorce fourteen"), (15, "quinze quince fifteen"),
+    (16, "dezesseis dezasseis dieciseis sixteen"), (17, "dezessete dezassete diecisiete seventeen"),
+    (18, "dezoito dieciocho eighteen"),
+    (19, "dezenove dezanove diecinueve nineteen"), (20, "vinte veinte twenty"), (21, "veintiun veintiuno"),
+    (22, "veintidos"), (23, "veintitres"), (24, "veinticuatro"), (25, "veinticinco"), (26, "veintiseis"),
+    (27, "veintisiete"), (28, "veintiocho"), (29, "veintinueve"), (30, "trinta treinta thirty"),
+    (40, "quarenta cuarenta forty"), (50, "cinquenta cincuenta fifty"), (60, "sessenta sesenta sixty"),
+    (70, "setenta seventy"), (80, "oitenta ochenta eighty"), (90, "noventa ninety"),
+    (100, "cem cento cien ciento hundred"), (200, "duzentos duzentas doscientos doscientas"),
+    (300, "trezentos trezentas trescientos trescientas"),
+    (400, "quatrocentos quatrocentas cuatrocientos cuatrocientas"),
+    (500, "quinhentos quinhentas quinientos quinientas"), (600, "seiscentos seiscentas seiscientos seiscientas"),
+    (700, "setecentos setecentas setecientos setecientas"), (800, "oitocentos oitocentas ochocientos ochocientas"),
+    (900, "novecentos novecentas novecientos novecientas"), (1000, "mil thousand"),
+    (1000000, "milhao milhoes millon millones million")) for word in words.split()}
+#: A number in words is one more part of the amount, or another amount, wherever it stands: «mil e 500», «mil + 50»,
+#: «two hundred 5», «150 ou vinte». Not here: «um», «one», «dos», «doce» and «once», which are other words as well.
+_NUMBER_WORDS = (_WORTH.keys() - set("um uma un uno una one dos doce once".split())
+                 | set("bilhao bilhoes trilhao trilhoes billon billones billion trillion".split()))
+#: The amount said again, as a contract does: «R$ 2.000,00 (dois mil reais)».
+_SAID_AGAIN = re.compile(r"\([^()\d]*\)")
+#: What may stand between an amount in words and the same one in digits: «dois mil reais (2.000,00)». With any other word
+#: there they are two numbers: «dez parcelas de 10», «vinte pessoas a 20 reais».
+_SAME_AMOUNT = re.compile(r"(?:[\s():=,.;$€]|\b(?:r|us|reais|real|pesos?|euros?|dolar(?:es)?|dollars?|brl|usd|eur)\b)*")
+#: «1,250», «0.500»: no amount has three decimals, and these group no thousands in Portuguese (see below).
+_THREE_DECIMALS = re.compile(r"\d{1,3},\d{3}|0\d{0,2}\.\d{3}")
+
+
+def _in_words(text: str) -> "Optional[tuple[int, int, int]]":
+    """The one number that a folded text says in words, after the two ends of its place, or ``None`` when it says none,
+    several or one that is not read."""
+    numbers: "list[list[re.Match[str]]]" = [[]]
+    for m in re.finditer("[a-z]+", text):
+        if m[0] in _WORTH or m[0] in _NUMBER_WORDS:
+            numbers[-1].append(m)
+        elif m[0] not in ("e", "y", "and"):
+            numbers.append([])
+    said = [number for number in numbers if any(m[0] in _NUMBER_WORDS for m in number)]     # «um» alone is an article
+    if len(said) != 1 or any(m[0] not in _WORTH for m in said[0]):
+        return None
+    total = part = 0
+    for m in said[0]:
+        worth = _WORTH[m[0]]
+        if worth >= 1000:
+            total, part = total + (part or 1) * worth, 0
+        else:
+            part = (part or 1) * worth if m[0] == "hundred" else part + worth
+    return said[0][0].start(), said[0][-1].end(), total + part
+
+
+def _reads_whole(text: str, figure: str) -> bool:
+    """Whether ``figure``, the one written in digits, is all of the amount that ``text`` names."""
+    said = _SAID_AGAIN.sub(" ", _fold(text))
+    if _A_PART.search(said) or _THREE_DECIMALS.fullmatch(figure):
+        return False
+    if not _NUMBER_WORDS.intersection(re.findall("[a-z]+", said)):
+        return True
+    # The same amount twice, side by side, is one: «dois mil reais (2.000,00)».
+    in_words, at = _in_words(said), said.find(_fold(figure))
+    if in_words is None or in_words[2] != value_of(figure, lone_comma="decimal"):
+        return False
+    start, end, _ = in_words
+    return bool(end <= at and _SAME_AMOUNT.fullmatch(said, end, at)
+                or start > at and _SAME_AMOUNT.fullmatch(said, at + len(figure), start))
+
 
 #: Tail of every refusal on the recording path — the model's next move is a QUESTION.
 _ASK_DONT_GUESS = (
@@ -55,21 +138,12 @@ _ASK_DONT_GUESS = (
     "several numbers.")
 
 # ── pt-BR grouping: "1.250" is one thousand two hundred and fifty ─────────────────────
-# With BOTH separators present the rightmost one decides and the reading is unambiguous
-# ("1.500,50" pt-BR, "1,500.50" en). With only DOTS there is no rightmost-wins to apply, and
-# the old code fell through to the en reading: ``"1.250"`` parsed as 1.25 and ``"12.500"`` as
-# 12.5 — the amount understated by a factor of 1000, silently, in a ledger.
+# `cogno_praxis.money.value_of` reads the separators, and dots in groups of three are thousands
+# there: read as a decimal point, that dot understated an amount by a factor of 1000, silently, in a
+# ledger.
 #
-# What settles it is not the locale but the ARITHMETIC OF MONEY: an amount has two decimal
-# places, so a separator followed by exactly THREE digits cannot be a decimal point. That
-# holds in pt-BR and in en alike, which is why this needs no locale flag and cannot be wrong
-# for the caller who meant the other grammar.
-#
-# Deliberately NOT the comma twin (``"1,250"``): a comma is the pt-BR DECIMAL separator, that
-# form is genuinely ambiguous, and this vertical's contact writes pt-BR — 18 of the 19 money
-# tokens contacts typed across the whole `turn_traces` table carry a comma decimal. Guessing
-# there would trade a measured defect for an unmeasured one.
-_DOT_THOUSANDS = re.compile(r"^\d{1,3}(?:\.\d{3})+$")
+# Deliberately NOT the comma twin (``"1,250"``): a comma is the pt-BR DECIMAL separator, and that
+# form is genuinely ambiguous. It is not guessed either way: an amount written so is refused.
 
 
 class BookkeeperError(ValueError):
@@ -81,7 +155,7 @@ def parse_amount(raw: object) -> float:
     """Coerce a user/LLM-supplied amount to a positive float, or raise.
 
     Accepts ``150``, ``150.0``, ``"150"``, ``"R$ 1.500,50"`` (pt-BR) and ``"1,500.50"`` (en),
-    and reads ``"R$ 1.250"`` as 1250.00 rather than 1.25 (see :data:`_DOT_THOUSANDS`).
+    and reads ``"R$ 1.250"`` as 1250.00 rather than 1.25 (:func:`cogno_praxis.money.value_of`).
 
     An argument that names no number, or more than one, is REFUSED with a reason that tells
     the model to ASK the user — never to guess or approximate. See :data:`_NUMBER_RUN`.
@@ -95,7 +169,7 @@ def parse_amount(raw: object) -> float:
             amount = math.inf
     else:
         text = str(raw).strip()
-        negative = "-" in text
+        negative = re.search(r"[-\u2212\u2013]|\b(?:menos|minus)\b", _fold(text)) is not None
         # ONE argument, ONE number — see _NUMBER_RUN. Currency symbols, spaces and words
         # around the figure are still dropped; a SECOND figure is not, because dropping the
         # gap between two numbers is what glued them into a third.
@@ -106,22 +180,10 @@ def parse_amount(raw: object) -> float:
             raise BookkeeperError(
                 f"{raw!r} names {len(runs)} numbers ({', '.join(runs)}), so there is no single "
                 "amount to record." + _ASK_DONT_GUESS)
-        s = runs[0]
-        # The RIGHTMOST separator is the decimal point; the other is a thousands separator.
-        # Handles both "1.500,50" (pt-BR) and "1,500.50" (en).
-        if s.rfind(",") > s.rfind("."):
-            s = s.replace(".", "").replace(",", ".")
-        elif _DOT_THOUSANDS.match(s):
-            # Only dots, in groups of exactly three: thousands, not a decimal. See above.
-            s = s.replace(".", "")
-        else:
-            s = s.replace(",", "")
-        try:
-            amount = float(s)
-        except ValueError as exc:
-            raise BookkeeperError(f"invalid amount: {raw!r}." + _ASK_DONT_GUESS) from exc
-        if negative:
-            amount = -amount
+        value = value_of(runs[0], lone_comma="decimal") if _reads_whole(text, runs[0]) else None
+        if value is None:
+            raise BookkeeperError(f"invalid amount: {raw!r}." + _ASK_DONT_GUESS)
+        amount = -float(value) if negative else float(value)
     if not math.isfinite(amount):
         raise BookkeeperError(f"invalid amount: {amount}." + _ASK_DONT_GUESS)
     if amount <= 0:

@@ -1202,12 +1202,15 @@ so the EGO holds it for confirmation.
   conversation memory, so the vertical owns its store (host plugs a real DB adapter);
   `cogno-engram` stays for episodic/KG memory.
 - `service.py` — pure scheduling logic (book / cancel / availability / status
-  lifecycle + the "from tomorrow on" rule) over the store.
+  lifecycle + the "from tomorrow on" rule) over the store. It also reads the dates a person writes, in
+  Portuguese, English and Spanish, with the names of the package's one table of months and weekdays,
+  `cogno_praxis/calendar_words.py` ([`docs/HOST_INTEGRATION.md` §10.1](docs/HOST_INTEGRATION.md)).
 - `server.py` — the thin FastMCP wrapper exposing the service as annotated tools.
   `build_server(service)` is the only injection seam (see `examples/run_with_db.py`).
 - `appointment_registry.py` — the reader half of the `list_appointments` listing:
   `appointments_from_reads` gives whose each appointment is, with whom and when, by id, so a
-  confirmation names the appointment from what was read and not from what a model wrote.
+  confirmation names the appointment from what was read and not from what a model wrote. The names it
+  compares (`same_person`, `host_id_for_name`) are whole names, without accent or case.
 
 > **Config is in memory, not in the store.** The tenant's rules (hours / lunch / weekends /
 > slot) are injected once at service construction and held in memory; appointments are the only

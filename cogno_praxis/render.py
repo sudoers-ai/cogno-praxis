@@ -39,7 +39,7 @@ dump has to write it itself, in its own file, where a reviewer can see it.
   and the fallback is not a convenience — it is the only source there is. See below.
 * **It does not localise.** Group headers, labels and the ``empty`` sentence are the caller's
   strings, in the caller's language. Only :func:`money_brl` is opinionated, and only about
-  pt-BR grouping.
+  pt-BR grouping. It is the one writer of :mod:`cogno_praxis.money`, under this name too.
 * **It does not escape.** A value containing ``*`` reaches the channel as-is. Escaping is
   per-channel and lossy (Telegram's MarkdownV2 escapes fifteen characters), and a renderer that
   silently rewrites a person's data is worse than one that shows an odd asterisk.
@@ -101,6 +101,8 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass
 from typing import Callable, Mapping, Optional, Sequence, Union
+
+from cogno_praxis.money import money_brl
 
 __all__ = [
     "CHANNEL_ENV",
@@ -185,29 +187,6 @@ def bold(text: str, channel: str = "") -> str:
         return ""
     mark = _BOLD.get(resolve_channel(channel), "")
     return f"{mark}{body}{mark}"
-
-
-#: en-US grouping onto pt-BR grouping in ONE pass — ``str.translate`` maps from the ORIGINAL
-#: string, so the separators swap instead of chasing each other.
-_TO_PT_BR = str.maketrans({",": ".", ".": ","})
-
-
-def money_brl(value: float) -> str:
-    """``1250.0`` → ``"R$ 1.250,00"``. pt-BR grouping: '.' thousands, ',' decimal.
-
-    The rule and its cost were established by ``bookkeeper`` #116, which found the two halves of
-    one conversation speaking two grammars: of the 19 money tokens contacts typed at that
-    vertical, 18 carried a comma decimal; of the 160 the tools answered with, 159 carried a dot.
-    Nothing downstream reconciles them and the voice prompt forbids trying, so a localising
-    voicer is the one that gets flagged by the preserved-term backstop.
-
-    This is the SECOND copy of three lines, and it is a copy on purpose rather than by accident:
-    the canonical one is ``cogno_praxis.bookkeeper.server._brl``, whose file belongs to another
-    author this turn. ``tests/unit/test_the_money_has_one_grammar.py`` pins the two BYTE FOR BYTE
-    over a table that includes the values #116 was written for, so they cannot drift in silence
-    — the same treatment this repo already gives the duplicated ``cogno-mcp`` meta keys. Collapse
-    them into one the day the same author holds both files; the pin survives the collapse."""
-    return f"R$ {value:,.2f}".translate(_TO_PT_BR)
 
 
 @dataclass(frozen=True)
