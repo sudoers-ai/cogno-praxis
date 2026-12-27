@@ -24,6 +24,7 @@ from mcp.types import ToolAnnotations
 
 from datetime import date
 
+from cogno_praxis.calendar_words import MONTH_NAMES
 from cogno_praxis.coordinator.ics import CalendarEvent, CalendarSender
 from cogno_praxis.coordinator.config import CoordinatorConfig
 from cogno_praxis.coordinator.footers import unmatched_discipline_line
@@ -223,18 +224,14 @@ def _fmt_report(report: ReadReport, *, discipline: bool = True) -> str:
 
 #: Month names for the listing header, in the contact's language.
 #:
-#: Portuguese, and DECLARED here rather than read from ``calendar.month_name`` — the same carve-
-#: out the repo grants Portuguese domain data (the slang map, the birth-context regex): this
-#: string is not internal prose, it is the text a professor reads. ``calendar.month_name``
-#: answers in the SERVER's locale, which on this deployment is the container's, which is C —
-#: "September" in the middle of a Portuguese reply.
+#: Portuguese, and from this package's own table (:mod:`cogno_praxis.calendar_words`) rather than
+#: from ``calendar.month_name`` — the same carve-out the repo grants Portuguese domain data (the
+#: slang map, the birth-context regex): this string is not internal prose, it is the text a
+#: professor reads. ``calendar.month_name`` answers in the SERVER's locale, which on this deployment
+#: is the container's, which is C — "September" in the middle of a Portuguese reply.
 #:
-#: One entry per month, index = month number. Delete one and that month loses its name, which is
-#: what ``test_coordinator_listing.py`` exists to catch.
-_MONTH_LABELS_PT: tuple[str, ...] = (
-    "", "Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho",
-    "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro",
-)
+#: One entry per month, index = month number, with a capital: it opens a header.
+_MONTH_LABELS_PT: tuple[str, ...] = ("", *(name.capitalize() for name in MONTH_NAMES["pt"]))
 
 
 def _month_header(when: date) -> str:

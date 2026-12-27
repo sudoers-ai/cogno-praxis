@@ -39,6 +39,15 @@ _TWO_PORT_FORMS = [
     "sábado", "domingo", "monday", "friday", "sexta que vem", "próxima sexta",
     "09/07", "9/7", "11/07", "9-7-26", "04/09/2026", "2026-07-11",
     "9 de julho", "11 de julho", "9 July 2026", "July 7",
+    # the short Portuguese months, and the four that need «de»
+    "15 de abr", "15 abr", "3 de fev", "9 de mai de 2027", "15 abr. 2028", "abr 15",
+    "15 de ago", "15 de set", "15 de out", "3 de dez de 2027",
+    # Spanish
+    "hoy", "mañana", "pasado mañana", "mañana por la mañana", "lunes", "el martes", "miércoles",
+    "el jueves que viene", "viernes por la mañana", "el próximo viernes a las 10:00",
+    "15 de enero", "el 15 de enero", "15 de enero de 2028", "15 de enero del 2028",
+    "15 de enero, 2028", "3 de julio", "enero 15", "enero 15 de 2028", "enero 15 a las 10",
+    "el martes 7 de julio", "7 de julio, martes", "10:00 del July 4",
 ]
 
 
@@ -153,3 +162,187 @@ def test_resolve_date_really_rejects_the_spans_that_name_no_day():
     for span in ("próxima semana", "setembro", "esse mês"):
         with pytest.raises(SchedulerError):
             svc.resolve_date(span)
+
+
+# ── a short month, and Spanish ───────────────────────────────────────────────────────────
+#: A Friday. The 15th of its own month is still ahead, so a month that is not read shows: the sentence
+#: would name 15 March.
+_MARCH_6 = date(2026, 3, 6)
+
+
+@pytest.mark.parametrize("sentence,expected", [
+    ("dia 15 de abr", "2026-04-15"),
+    ("marca para o dia 15 de abr às 10h", "2026-04-15"),
+    ("15 de fev", "2027-02-15"),
+    ("dia 15 mai", "2026-05-15"),
+    ("15 de out", "2026-10-15"),
+    ("dia 3 de dez", "2026-12-03"),
+    ("dia 20 de set de 2027", "2027-09-20"),
+    ("dia 15 de enero", "2027-01-15"),
+    ("el día 15 de enero a las 9", "2027-01-15"),
+    ("quiero el 15 de octubre", "2026-10-15"),
+    ("15 de setiembre", "2026-09-15"),
+    ("el 3 del junio", "2026-06-03"),
+])
+def test_the_month_after_a_day_is_that_month(sentence, expected):
+    """A month the table did not know left «dia 15» alone, and the 15th of this month is a wrong date."""
+    assert date_mentions(sentence, _MARCH_6) == [date.fromisoformat(expected)]
+
+
+@pytest.mark.parametrize("sentence,expected", [
+    ("10 out of 10", []),
+    ("2 set menus", []),
+    ("há 3 ago", []),
+    ("dia 10 dez pessoas", ["2026-03-10"]),
+    ("dia 10 out of office", ["2026-03-10"]),
+])
+def test_an_everyday_word_is_a_month_only_after_de(sentence, expected):
+    assert date_mentions(sentence, _MARCH_6) == [date.fromisoformat(d) for d in expected]
+
+
+@pytest.mark.parametrize("sentence,expected", [
+    ("às 10 Júlio", []),
+    ("com o Júlio 10/08", ["2026-08-10"]),
+    ("dia 10 Júlio não pode", ["2026-03-10"]),
+    ("dia 10 de julio", ["2026-07-10"]),
+    ("15 de junio", ["2026-06-15"]),
+])
+def test_a_person_called_julio_is_no_july(sentence, expected):
+    """«julio» and the first name Júlio are one word without the accent: a month only after «de»."""
+    assert date_mentions(sentence, _MARCH_6) == [date.fromisoformat(d) for d in expected]
+
+
+@pytest.mark.parametrize("sentence,expected", [
+    ("15 de abr 10:00", ["2026-04-15"]),          # the month has its day: 10:00 is the hour
+    ("15 de enero 10", ["2027-01-15"]),
+    ("15   de   abr   10", ["2026-04-15"]),
+    ("dia 15 de abr 2 pessoas", ["2026-04-15"]),
+    ("15 abr 10h", ["2026-04-15"]),
+    ("15 abr 10:00", ["2026-04-15"]),
+    ("en mayo 2 personas", []),                   # a count, not a day
+    ("mayo 2,5 horas", []),
+    ("abr 10:30", []),
+    ("10 abr 15", []),                            # which of the two is the day?
+    ("às 10:30 abr 15", []),                      # nor is the end of an hour a day
+    ("15/04 abr", ["2026-04-15"]),                # nor the month of a date
+    ("enero 15", ["2027-01-15"]),
+    ("marca enero 15 a las 10", ["2027-01-15"]),
+    ("abr 15 às 10h com a Ana Beatriz", ["2026-04-15"]),
+])
+def test_a_number_near_a_month_is_its_day_only_when_nothing_else_claims_it(sentence, expected):
+    assert date_mentions(sentence, _MARCH_6) == [date.fromisoformat(d) for d in expected]
+
+
+@pytest.mark.parametrize("sentence,expected", [
+    ("15 de enero de 2028", "2028-01-15"),
+    ("15 de enero del 2028", "2028-01-15"),
+    ("15 de enero, 2028", "2028-01-15"),
+    ("15 abr. 2028", "2028-04-15"),
+    ("15 de abr. de 2028", "2028-04-15"),
+    ("15 abr., 2028", "2028-04-15"),
+    ("enero 15 de 2028", "2028-01-15"),
+    ("enero 15 del 2028 a las 10", "2028-01-15"),
+    ("enero 15, 2028 tengo cita", "2028-01-15"),
+    ("15 de abril, 2000 reais", "2026-04-15"),    # a price is not a year
+])
+def test_a_written_year_is_the_year(sentence, expected):
+    assert date_mentions(sentence, _MARCH_6) == [date.fromisoformat(expected)]
+
+
+@pytest.mark.parametrize("sentence,expected", [
+    ("el lunes", ["2026-03-09"]),
+    ("¿puede ser el viernes?", ["2026-03-13"]),   # today is Friday: the next one
+    ("el miércoles 10:00", ["2026-03-11"]),
+    ("hoy", ["2026-03-06"]),
+    ("mañana", ["2026-03-07"]),
+    ("manana a las 10", ["2026-03-07"]),
+    ("pasado mañana", ["2026-03-08"]),
+    ("mañana por la mañana", ["2026-03-07"]),
+    ("hoy no puedo, mañana sí", ["2026-03-06", "2026-03-07"]),
+    ("lunes o martes", ["2026-03-09", "2026-03-10"]),
+    ("mañana o pasado", ["2026-03-07", "2026-03-08"]),
+    ("mañana o pasado mañana", ["2026-03-07", "2026-03-08"]),
+    ("¿pasado mañana, tarde o noche?", ["2026-03-08"]),
+])
+def test_the_spanish_days_are_read(sentence, expected):
+    assert date_mentions(sentence, _MARCH_6) == [date.fromisoformat(d) for d in expected]
+
+
+@pytest.mark.parametrize("sentence", [
+    "a las 9 de la mañana", "una mañana", "esta mañana", "esa mañana", "cada mañana", "toda mañana",
+    "otra mañana", "la misma mañana", "a media mañana", "aquella mañana", "alguna mañana libre",
+    "ninguna mañana", "cualquier mañana", "a primera mañana",
+    "¿mañana o tarde?", "¿mañana, tarde o noche?", "mañana/tarde", "mañana y la tarde",
+    "el turno mañana", "antes de mañana", "desde mañana", "¡hasta mañana!", "las mañanas",
+    "hoy en día", "de hoy en adelante", "de hoy en ocho",
+])
+def test_a_morning_is_no_day(sentence):
+    assert date_mentions(sentence, _MARCH_6) == []
+
+
+@pytest.mark.parametrize("sentence", [
+    "los lunes", "cada martes", "un lunes", "algún viernes", "ningún lunes", "cualquier jueves",
+    "el lunes pasado", "el pasado lunes", "el último lunes", "viernes santo",
+    "el viernes de la próxima semana", "el primer lunes de abril", "el segundo martes del mes",
+    "el tercer jueves", "el cuarto viernes", "lunes 16", "el viernes, 20",
+    "después del lunes", "a partir del martes", "antes del viernes", "hasta el jueves",
+    "desde el lunes hasta el viernes", "del lunes al viernes",
+    "the smartest choice",                       # «martes» is inside
+])
+def test_a_spanish_weekday_that_is_not_the_next_one_is_no_day(sentence):
+    assert date_mentions(sentence, _MARCH_6) == []
+
+
+@pytest.mark.parametrize("sentence,expected", [
+    ("el martes 7 de abril", "2026-04-07"),
+    ("7 de abril, martes", "2026-04-07"),
+    ("07/04 (martes)", "2026-04-07"),
+    ("martes 07/04", "2026-04-07"),
+    ("hoy viernes", "2026-03-06"),
+    ("el lunes mañana", "2026-03-09"),            # Monday morning
+    ("15 de abril mañana", "2026-04-15"),
+    ("enero 15 viernes", "2027-01-15"),
+])
+def test_a_day_said_twice_is_one_day(sentence, expected):
+    assert date_mentions(sentence, _MARCH_6) == [date.fromisoformat(expected)]
+
+
+@pytest.mark.parametrize("sentence,expected", [
+    ("15 abr\n16 abr\n17 abr", ["2026-04-15", "2026-04-16", "2026-04-17"]),
+    ("abr 15 ou abr 16", ["2026-04-15", "2026-04-16"]),
+    ("abr 15\nabr 16", ["2026-04-15", "2026-04-16"]),
+    ("15 de abr ou na segunda", ["2026-03-09", "2026-04-15"]),
+    ("enero 15 o el lunes", ["2026-03-09", "2027-01-15"]),
+    ("7 de abril o el martes", ["2026-03-10", "2026-04-07"]),   # 7 April is a Tuesday, and not that one
+    ("enero 15 al 20 de enero", ["2027-01-15", "2027-01-20"]),
+    ("el 15 o 16 de enero", ["2027-01-15", "2027-01-16"]),
+    ("15 e 16 de abr", ["2026-04-15", "2026-04-16"]),
+    ("del 15 al 20 de octubre", ["2026-10-15", "2026-10-20"]),
+    ("entre el 15 y el 20 de enero del 2028", ["2028-01-15", "2028-01-20"]),
+    ("enero 15 o 16", []),                        # the second has no month to be read by
+    ("enero 15, 16 y 17", []),
+    ("enero 15 a 20", []),
+])
+def test_one_day_of_several_is_never_read_alone(sentence, expected):
+    """One date read out of two is worse than none: the caller compares a text that names exactly one."""
+    assert date_mentions(sentence, _MARCH_6) == [date.fromisoformat(d) for d in expected]
+
+
+def test_a_list_before_a_full_name_reads_its_last_day():
+    """What these names always read. Only a month that was not read before brings the first day too."""
+    assert date_mentions("15 e 16 de abril", _MARCH_6) == [date(2026, 4, 16)]
+    assert date_mentions("15 e 16 de abr", _MARCH_6) == [date(2026, 4, 15), date(2026, 4, 16)]
+
+
+def test_a_weekday_of_another_day_is_a_second_day():
+    assert date_mentions("7 de abril o el lunes", _MARCH_6) == [date(2026, 3, 9), date(2026, 4, 7)]
+
+
+@pytest.mark.parametrize("expression", [
+    "a las 9 de la mañana", "lunes 16", "lunes o martes", "the smartest choice", "10 out of 10", "15 out",
+    "del 15 al 20 de enero", "15 de enero al 20 de enero", "mañana o el 15 de enero o el 20 de enero",
+    "15 o 16 de enero", "mañana o pasado", "hoy, día 10", "dia 10", "enero", "seg", "mon", "lun",
+])
+def test_resolve_date_refuses_what_names_no_single_day(expression):
+    with pytest.raises(SchedulerError):
+        _svc(_MARCH_6).resolve_date(expression)

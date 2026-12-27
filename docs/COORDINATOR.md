@@ -38,8 +38,9 @@ room asks «e em março?». A named month comes back WHOLE, its already-past day
 room means the month; a `month` that names nothing legible («amanhã», «13») is refused, not
 silently answered with the next 30 days. The default 30-day forward window applies when no month
 is named, but this tool takes no `include_past`, so its footer offers only `month`, the one
-argument the room can pass. The shared month resolver, and every other tool's month grammar, is
-untouched — the name-with-a-year shape is read by this tool alone.
+argument the room can pass. Every tool here reads the same names of months, the table of
+`cogno_praxis.calendar_words`: Portuguese, English and Spanish, full or short (`'abr'`, `'enero'`).
+The name-with-a-year shape is read by this tool alone.
 `tests/unit/test_coordinator_class_group_schedule.py` pins all of this.
 
 ## Deadlines: the ones OPEN now, and the RULES a teacher must follow

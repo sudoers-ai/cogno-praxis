@@ -22,7 +22,8 @@ ground a sentence on, which a caller should read as «do not hold the write».
 
 A name is somebody else's text, and the line has a grammar. :func:`listing_cell` is the one place
 where the two meet: the printer passes every free text through it, and the comparisons here do the
-same to both names, so what was printed still compares equal to what was stored.
+same to both names, so what was printed still compares equal to what was stored. Then they drop the
+accents and the case (:func:`cogno_praxis.textfold.fold`): a name is the same name typed without them.
 """
 
 from __future__ import annotations
@@ -32,6 +33,7 @@ from typing import Any, Mapping
 
 from cogno_praxis.render import SEP
 from cogno_praxis.scheduler.store import VALID_STATUS
+from cogno_praxis.textfold import fold
 
 __all__ = [
     "appointments_from_reads",
@@ -158,8 +160,8 @@ def host_id_for_name(scheduler_hosts: Any, name: Any) -> str:
     normalised full token set (:func:`same_person`'s rule), never a subset, so a held reschedule's
     new slot is checked against the professional the appointment actually sits with, and a blank
     ``name`` (no line was read) resolves to nothing. Two or more bookable professionals with that
-    same name resolve to nothing too: the line cannot tell which one the appointment sits with,
-    and the first of two is a guess. Pure; never raises."""
+    same name, accents aside, resolve to nothing too: the line cannot tell which one the appointment
+    sits with, and the first of two is a guess. Pure; never raises."""
     want = _norm_tokens(name)
     if not want:
         return ""
@@ -176,12 +178,14 @@ def host_id_for_name(scheduler_hosts: Any, name: Any) -> str:
 
 
 def _norm_tokens(name: Any) -> "frozenset[str]":
-    return frozenset(t for t in re.split(r"\s+", listing_cell(name).lower()) if t)
+    """The words of a name as they are compared: as the listing prints it, without accent or case."""
+    return frozenset(t for t in re.split(r"\s+", fold(listing_cell(name))) if t)
 
 
 def same_person(a: Any, b: Any) -> bool:
     """Is the appointment's titular the SAME person as the speaker? Only when their normalised
-    full token sets are EQUAL — never when one is a subset of the other.
+    full token sets are EQUAL — never when one is a subset of the other. Accents and case are no part
+    of the comparison: «João da Silva» is «Joao da Silva».
 
     A shared FIRST NAME is not an identity: «Ana» is not «Ana Beatriz Quostral», and reading the
     subset as the same person would let a visitor own a stranger's booking and move it. It matters

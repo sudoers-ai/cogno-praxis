@@ -90,6 +90,10 @@ by which a privileged change waits for the administrator's decision. No tool rea
   a `save_contract` that keeps the terms of a loan, a lock per member and, optionally, an `on_event` hook
   that gets closed words and a count. The module logs nothing.
 - **`cogno_praxis.textfold`**: `fold`, the accent-and-case fold for comparing two texts.
+- **`cogno_praxis.calendar_words`**: the one table of the months and the weekdays in Portuguese, English
+  and Spanish. `MONTHS`, `MONTHS_AFTER_DE` and `WEEKDAYS` are the words a reader looks up, `MONTH_NAMES`
+  and `WEEKDAY_NAMES` the names as they are written, and `language` takes any spelling of a language code.
+  The scheduler and the coordinator use it, and a test refuses a second table.
 
 ### Added — `league`: what the engine asks of the application, and the rules around its codes
 
@@ -413,6 +417,19 @@ already has.
 
 ### Fixed
 
+- **`date_mentions` and `resolve_date`** read the short Portuguese months («15 de abr») and Spanish: its
+  months, its weekdays, «hoy», «mañana» and «pasado mañana». «dia 15 de abr» was the 15th of the current
+  month, a wrong date and not a missing one. «ago», «set», «out» and «dez» are months only after «de» or
+  «del», «julio» and «junio» too (they are also names of people), and «mañana» is no day where it is the
+  morning («por la mañana»). The year is read after «del», after a comma and after the dot of a short name:
+  «15 de abril del 2027» was the next 15 April. Every date that was read right is read the same.
+  `docs/HOST_INTEGRATION.md`, §10.1, has the table.
+- **`format_date`** writes Spanish and English under every spelling of the language (`es_MX`, `en_US`). It
+  fell back to Portuguese.
+- **`same_person` and `host_id_for_name`** compare two names without their accents: the booking of «Joao da
+  Silva» is the booking of «João da Silva». Two professionals whose names differ only by an accent resolve
+  to neither. `tests/unit/test_appointment_registry.py`.
+- **`coordinator`**: a `month` reads the Spanish names too («enero», «ene»).
 - **`honorifics.py`**: «Prof.ª», «Dr.ª», «Me.», «Ma.», «Mestra», «MSc», «PhD» and «Esp.» before a name
   are titles for the coordinator (`QUERY_NAME_TITLES`), so a class under «Me. Ana Vendrim» is found by
   her name. «Me.» and «Ma.» need the dot: «Ma» is a name. A host that reads the same table, or pins its

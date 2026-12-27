@@ -303,9 +303,27 @@ def test_two_professionals_with_one_name_resolve_to_neither():
     assert host_id_for_name(twins[:1] * 2, "Marina Aloe") == "a"      # one person, listed twice
 
 
+def test_a_professional_is_found_without_the_accents():
+    directory = [*_DIRECTORY, {"host_id": "pro_joao", "name": "Dr. João Conceição"}]
+    for name in ("Dr. João Conceição", "dr. joao conceicao", "DR. JOÃO CONCEICAO",
+                 "Dr. Joa\u0303o Conceição"):
+        assert host_id_for_name(directory, name) == "pro_joao"
+    assert host_id_for_name(directory, "Dr. Joao") == ""
+
+
+def test_two_professionals_one_accent_apart_resolve_to_neither():
+    """The accent is all that tells them apart, and a listing typed without it cannot say which."""
+    twins = [{"host_id": "a", "name": "Marina Aloé"}, {"host_id": "b", "name": "Marina Aloe"}]
+    assert host_id_for_name(twins, "Marina Aloe") == host_id_for_name(twins, "Marina Aloé") == ""
+
+
 @pytest.mark.parametrize("a, b, same", [
     ("ana beatriz  quostral", "Ana Beatriz Quostral", True),
     ("Quostral Ana Beatriz", "Ana Beatriz Quostral", True),
+    ("João da Silva", "Joao da Silva", True),               # a name typed without its accents
+    ("JOÃO DA SILVA", "joao da silva", True),
+    ("Joao Silva", "João da Silva", False),
+    ("Ana", "Ana Beatriz", False),
     ("Ana", "Ana Beatriz Quostral", False),                 # a first name is not an identity
     ("Ana Beatriz Quostral", "Ana", False),
     ("Teodulo", "Ana Beatriz Quostral", False),

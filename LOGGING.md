@@ -117,6 +117,7 @@ for each problem of a package, never a value in it.
 - `cogno_praxis.bookkeeper.store`
 - `cogno_praxis.bookkeeper.stores`
 - `cogno_praxis.bookkeeper.stores.postgres`
+- `cogno_praxis.calendar_words`
 - `cogno_praxis.closer`
 - `cogno_praxis.companies`
 - `cogno_praxis.companies.confirmations`

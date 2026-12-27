@@ -247,7 +247,7 @@ Concretely, when you add a tool that shadows a host builtin:
 
 1. **Export the logic** from `service.py` (or your vertical's equivalent) so the host's
    builtin can import it instead of keeping a second copy. `resolve_date` exports both the
-   parser and `format_date`.
+   parser and `format_date`. What it reads is in §10.1.
 2. **Match the payload shape.** A model cannot tell the two apart, so they must not read
    differently. `resolve_date` returns
    `2026-07-07 (terça-feira, 7 de julho de 2026). Use the ISO date in tool calls; the written
@@ -399,7 +399,7 @@ only when `build_server` was given neither `sender=` nor `sender_for=`.
 | `COGNO_SCHEDULER_CONFIG` | scheduler | unset = the default rules | the schedule configuration as JSON (hours, lunch, weekends, the fixed `slot_duration_minutes`, and `slot_start_granularity_minutes`, default 30, the step between candidate starts when a service is booked by its own duration). Its `catalog` key is the structured services/products the agenda books by duration from; absent → the fixed-slot behaviour |
 | `COGNO_SCHEDULER_COUNTRY` / `COGNO_SCHEDULER_STATE` | scheduler | unset = no holiday calendar | the location the holiday calendar is loaded for (needs the `holidays` extra) |
 | `COGNO_SCHEDULER_TODAY` | scheduler | unset = the real date | a fixed ISO date, so the child agrees with the day the host anchored in the prompt |
-| `COGNO_SCHEDULER_LANG` | scheduler, *at call time* | `pt` | the language a date is spoken in (`resolve_date`, the listings) |
+| `COGNO_SCHEDULER_LANG` | scheduler, *at call time* | `pt` | the language a date is spoken in (`resolve_date`, the listings): `pt`, `en` or `es`, in any spelling (`es_MX`, `es-419`). Anything else is `pt` |
 | `COGNO_SCHEDULER_SEED` | scheduler | unset | a JSON list of appointments to pre-load, with explicit ids — for a deterministic harness, never production |
 | `COGNO_BOOKKEEPER_DSN` | bookkeeper | falls back to `COGNO_PG_DSN`; neither = in-memory | Postgres for the ledger |
 | `COGNO_BOOKKEEPER_SCOPE` | bookkeeper | `default` | the scope of that store |
@@ -829,8 +829,43 @@ library does not know.
 | Rule | What the host passes in |
 |---|---|
 | `scheduler.catalog.service_id_by_said(sid, items, said, names_written_in=…)`: the catalog id of the ONE service the contact named, when the `service_id` an executor passed resolves nothing | the contact's own words, and its reader of names in a text: `names_written_in(text, names)` answers the members of `names` written in `text` |
+| `scheduler.date_mentions(text, today)`: every date a sentence names; `scheduler.same_person`, `scheduler.host_id_for_name`: whether two written names are one (§10.1) | the contact's own words and the day it is for them; the directory of professionals |
 | `seller.orders`, `seller.receipts`, `seller.receipt_store`, `seller.item_images` ([`docs/SELLER.md`](SELLER.md)) | the persistent adapters, the cipher, and the three sentences about a receipt (`ReceiptPhrases`) |
 | `email_templates`, `email_preview` ([`docs/EMAIL_TEMPLATES.md`](EMAIL_TEMPLATES.md)) | the stored column and the settings, the persona the template is of, its registry of personas, and its sentences (`TemplateTexts`, `PreviewTexts`) |
 
 `service_id_by_said` runs in two places: when the booking is PROPOSED, so the id is already in the
 held call and a bare "yes" books it; and before a booking tool runs, for the calls nobody held.
+
+### 10.1 A date and a name, as a person writes them
+
+**One table of months and weekdays**, `cogno_praxis.calendar_words`: their names in Portuguese, English
+and Spanish, as they are read (`MONTHS`, `MONTHS_AFTER_DE`, `WEEKDAYS`, without accent or case) and as they
+are written (`MONTH_NAMES`, `WEEKDAY_NAMES`). The scheduler and the coordinator take their names from it.
+`email_fields` imports nothing of the package, so it keeps a copy of the Portuguese ones, and
+`tests/unit/test_calendar_words.py` compares the two. That file fails on any other table, and says which
+literals of the package are not one, and why. `language(value)` is the language of any spelling of its code
+(`es_MX`, `es-419`), and `pt` when it knows none.
+
+`SchedulerService.resolve_date` reads the one date of an expression. `date_mentions(text, today)` reads
+every date of a sentence, and «dia 10» alone as the next 10th. In the three languages, both read:
+
+| Written | Read as |
+|---|---|
+| «15 de abr», «dia 15 de enero», «enero 15», «15 abr. 2028», «15 de enero del 2028» | that day of that month. With no year, the next one |
+| «15 de out» | October. «ago», «set», «out» and «dez» are everyday words, so they are months only after «de» or «del»: «dia 10 dez pessoas» is the 10th |
+| «3 de julio» | July. Without «de» it may be a person called Júlio, and no month is read |
+| «15 o 16 de enero», «mañana o pasado» | both days for `date_mentions`; `resolve_date` refuses, because they are no single day. Before a full Portuguese name or an English one («15 e 16 de abril») `date_mentions` reads only the last day of the list |
+| «hoy», «mañana», «pasado mañana», «el lunes» | the day, each as a whole word |
+| «a las 9 de la mañana», «¿mañana o tarde?», «el turno mañana» | no day: it is the morning, or may be |
+| «los lunes», «el lunes pasado», «lunes 16», «después del lunes», «el viernes de la próxima semana» | no day: it is not simply the next one |
+
+`resolve_date` is for one expression. In a text with two of different forms («5 de abr o el lunes») it answers
+with the form it looks for first, as it always did; `date_mentions` returns both.
+
+A short weekday («seg», «mon», «lun») is not read. The rule behind the table: a date that is not read is a
+question to the person, and a date read wrong is a booking on another day. The description of
+`resolve_date` that a model reads (`RESOLVE_DATE_DESCRIPTION`) names the Portuguese forms only.
+
+`same_person(a, b)` and `host_id_for_name(directory, name)` compare whole names without accent or case:
+«João da Silva» is «Joao da Silva», and «Ana» is still not «Ana Beatriz». Two professionals whose names
+differ only by an accent resolve to neither, as two with one name always did.

@@ -23,6 +23,7 @@ from datetime import date, datetime, timedelta
 from difflib import SequenceMatcher
 from typing import Any, Callable, Iterable, Mapping, Optional, Sequence
 
+from cogno_praxis.calendar_words import MONTH_NAMES, MONTHS, MONTHS_AFTER_DE
 from cogno_praxis.coordinator.ics import (
     CalendarEvent,
     CalendarSender,
@@ -203,17 +204,9 @@ _DISCIPLINE_FUZZY_THRESHOLD = 0.75    # parent parity: per-token SequenceMatcher
 # whole year (an April workshop included, on a September conversation), the judge rejected the
 # answer for not showing September, and the retry — which guessed "2026-09" — passed. One full
 # EGO+judge round trip per request, bought back by twelve dictionary rows.
-_MONTH_NAMES: dict[str, int] = {
-    "janeiro": 1, "jan": 1, "fevereiro": 2, "fev": 2, "março": 3, "marco": 3, "mar": 3,
-    "abril": 4, "abr": 4, "maio": 5, "mai": 5, "junho": 6, "jun": 6,
-    "julho": 7, "jul": 7, "agosto": 8, "ago": 8, "setembro": 9, "set": 9,
-    "outubro": 10, "out": 10, "novembro": 11, "nov": 11, "dezembro": 12, "dez": 12,
-    # English. No collision with the PT rows above: where the two languages share a prefix
-    # ("mar", "jun", "jul", "nov") they also share the month, and the values agree.
-    "january": 1, "february": 2, "feb": 2, "march": 3, "april": 4, "apr": 4, "may": 5,
-    "june": 6, "july": 7, "august": 8, "aug": 8, "september": 9, "sep": 9, "sept": 9,
-    "october": 10, "oct": 10, "november": 11, "december": 12, "dec": 12,
-}
+# SPANISH names are read too: the table is the package's (:mod:`cogno_praxis.calendar_words`). The
+# argument is one word, so the short names that are everyday words in a sentence («set», «out») are safe.
+_MONTH_NAMES: dict[str, int] = {**MONTHS, **MONTHS_AFTER_DE}
 
 
 def _norm(text: str) -> str:
@@ -891,7 +884,8 @@ def _groups_named(text: str, configured: "Iterable[str]") -> list[str]:
 
 def _resolve_month(raw: str) -> Optional[tuple[int, int]]:
     """Parse a user month filter into ``(month, year)`` where year may be 0 (any year).
-    Accepts ``'2026-03'``, ``'03'``, ``'3'``, or a PT-BR name/abbrev ``'março'``/``'mar'``.
+    Accepts ``'2026-03'``, ``'03'``, ``'3'``, or a name, full or short, in Portuguese, English or
+    Spanish: ``'março'``/``'mar'``.
     Returns ``None`` when it can't be understood (the caller then skips month filtering)."""
     s = (raw or "").strip()
     if not s:
@@ -945,13 +939,12 @@ def _room_month(raw: str) -> Optional[str]:
     return None
 
 
-# English month names, written out rather than read from ``calendar.month_name``: that table is
+# English month names from this package's own table rather than ``calendar.month_name``: that one is
 # LOCALE-dependent (it renders through ``strftime('%B')``), so a host whose process happens to
 # carry a ``LC_TIME`` would have this vertical's tool output change language behind it. The tool
 # surface of this repo is English; a proposal that silently switched to another one would be read
 # by the model as data it did not recognise.
-_MONTH_LABELS = ("", "January", "February", "March", "April", "May", "June", "July", "August",
-                 "September", "October", "November", "December")
+_MONTH_LABELS = ("", *MONTH_NAMES["en"])
 
 
 def month_label(raw: str) -> str:
