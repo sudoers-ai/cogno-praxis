@@ -86,29 +86,33 @@ _NUMBER_WORDS = (_WORTH.keys() - set("um uma un uno una one dos doce once".split
                  | set("bilhao bilhoes trilhao trilhoes billon billones billion trillion".split()))
 #: The amount said again, as a contract does: «R$ 2.000,00 (dois mil reais)».
 _SAID_AGAIN = re.compile(r"\([^()\d]*\)")
+#: What may stand between an amount in words and the same one in digits: «dois mil reais (2.000,00)». With any other word
+#: there they are two numbers: «dez parcelas de 10», «vinte pessoas a 20 reais».
+_SAME_AMOUNT = re.compile(r"(?:[\s():=,.;$€]|\b(?:r|us|reais|real|pesos?|euros?|dolar(?:es)?|dollars?|brl|usd|eur)\b)*")
 #: «1,250», «0.500»: no amount has three decimals, and these group no thousands in Portuguese (see below).
 _THREE_DECIMALS = re.compile(r"\d{1,3},\d{3}|0\d{0,2}\.\d{3}")
 
 
-def _in_words(words: "list[str]") -> "Optional[int]":
-    """The one number that a text says in words, or ``None`` when it says none, several or one that is not read."""
-    numbers: "list[list[str]]" = [[]]
-    for word in words:
-        if word in _WORTH or word in _NUMBER_WORDS:
-            numbers[-1].append(word)
-        elif word not in ("e", "y", "and"):
+def _in_words(text: str) -> "Optional[tuple[int, int, int]]":
+    """The one number that a folded text says in words, after the two ends of its place, or ``None`` when it says none,
+    several or one that is not read."""
+    numbers: "list[list[re.Match[str]]]" = [[]]
+    for m in re.finditer("[a-z]+", text):
+        if m[0] in _WORTH or m[0] in _NUMBER_WORDS:
+            numbers[-1].append(m)
+        elif m[0] not in ("e", "y", "and"):
             numbers.append([])
-    said = [number for number in numbers if _NUMBER_WORDS.intersection(number)]     # «um» alone is an article
-    if len(said) != 1 or not _WORTH.keys() >= set(said[0]):
+    said = [number for number in numbers if any(m[0] in _NUMBER_WORDS for m in number)]     # «um» alone is an article
+    if len(said) != 1 or any(m[0] not in _WORTH for m in said[0]):
         return None
     total = part = 0
-    for word in said[0]:
-        worth = _WORTH[word]
+    for m in said[0]:
+        worth = _WORTH[m[0]]
         if worth >= 1000:
             total, part = total + (part or 1) * worth, 0
         else:
-            part = (part or 1) * worth if word == "hundred" else part + worth
-    return total + part
+            part = (part or 1) * worth if m[0] == "hundred" else part + worth
+    return said[0][0].start(), said[0][-1].end(), total + part
 
 
 def _reads_whole(text: str, figure: str) -> bool:
@@ -116,9 +120,15 @@ def _reads_whole(text: str, figure: str) -> bool:
     said = _SAID_AGAIN.sub(" ", _fold(text))
     if _A_PART.search(said) or _THREE_DECIMALS.fullmatch(figure):
         return False
-    words = re.findall(r"[a-z]+", said)
-    # The same amount twice is one: «dois mil reais (2.000,00)».
-    return not _NUMBER_WORDS.intersection(words) or _in_words(words) == value_of(figure, lone_comma="decimal")
+    if not _NUMBER_WORDS.intersection(re.findall("[a-z]+", said)):
+        return True
+    # The same amount twice, side by side, is one: «dois mil reais (2.000,00)».
+    in_words, at = _in_words(said), said.find(_fold(figure))
+    if in_words is None or in_words[2] != value_of(figure, lone_comma="decimal"):
+        return False
+    start, end, _ = in_words
+    return bool(end <= at and _SAME_AMOUNT.fullmatch(said, end, at)
+                or start > at and _SAME_AMOUNT.fullmatch(said, at + len(figure), start))
 
 
 #: Tail of every refusal on the recording path — the model's next move is a QUESTION.
