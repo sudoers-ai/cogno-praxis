@@ -843,9 +843,10 @@ held call and a bare "yes" books it; and before a booking tool runs, for the cal
 and Spanish, as they are read (`MONTHS`, `MONTHS_AFTER_DE`, `WEEKDAYS`, without accent or case) and as they
 are written (`MONTH_NAMES`, `WEEKDAY_NAMES`). The scheduler and the coordinator take their names from it.
 `email_fields` imports nothing of the package, so it keeps a copy of the Portuguese ones, and
-`tests/unit/test_calendar_words.py` compares the two. That file fails on any other table, and says which
-literals of the package are not one, and why. `language(value)` is the language of any spelling of its code
-(`es_MX`, `es-419`), and `pt` when it knows none.
+`tests/unit/test_calendar_words.py` compares the two. That file fails on any other table of full names, and
+says which literals of the package are not one, and why; a list of short weekdays («seg», «mon») is not
+looked for. `language(value)` is the language of any spelling of its code (`es_MX`, `es-419`), and `pt`
+when it knows none.
 
 `SchedulerService.resolve_date` reads the one date of an expression. `date_mentions(text, today)` reads
 every date of a sentence, and «dia 10» alone as the next 10th. In the three languages, both read:
@@ -859,6 +860,8 @@ every date of a sentence, and «dia 10» alone as the next 10th. In the three la
 | «hoy», «mañana», «pasado mañana», «el lunes» | the day, each as a whole word |
 | «a las 9 de la mañana», «¿mañana o tarde?», «el turno mañana» | no day: it is the morning, or may be |
 | «los lunes», «el lunes pasado», «lunes 16», «después del lunes», «el viernes de la próxima semana» | no day: it is not simply the next one |
+| «lunes o martes 10 am», «el viernes 3 de la tarde» | the weekday: the number is its hour |
+| «15 de abril, 2027», «15 de abr/2027», «15 de abril, 2050 reais» | the year from 2020 to 2099, unless it counts something |
 
 `resolve_date` is for one expression. In a text with two of different forms («5 de abr o el lunes») it answers
 with the form it looks for first, as it always did; `date_mentions` returns both.

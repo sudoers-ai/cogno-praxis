@@ -100,11 +100,15 @@ _ISO_RE = re.compile(r"\b(\d{4})-(\d{2})-(\d{2})\b")
 _NUMERIC_RE = re.compile(r"\b(\d{1,2})[/.\-](\d{1,2})(?:[/.\-](\d{2,4}))?\b")
 # Named, DAY-FIRST: "9 de julho", "09 julho de 2026", "9 July 2026", "9 jul", "15 de enero del 2027".
 # The year is optional and takes it with or without "de" so the English "9 July 2026" keeps its year.
-# After a comma or the dot of a short name ("15 abr. 2027") a number alone is a year only from 2020 to
-# 2099: «15 de abril, 2000 reais» names none.
+# After a comma, the dot of a short name ("15 abr. 2027") or a slash ("15 de dez/2027") it is a year only
+# from 2020 to 2099: «15 de abril, de 1500 a 2000 reais» names none.
+_OF_THIS_CENTURY = r"(?=20[2-9]\d)"
+#: Four digits that count nothing: «15 de abril, 2050 reais», «2050,00» and «2030 pessoas» are no year.
+_A_YEAR = (r"(?P<year>\d{4})(?!\d|[.,]\d{2}\b(?!:)|\s*(?:reais|real|pesos?|euros?|dolares|dollars?|pessoas"
+           r"|personas|people|hs?|horas?)\b)")
 _NAMED_RE = re.compile(
     r"\b(?P<day>\d{1,2})\s*(?:(?P<de>del?)\s+)?(?P<word>[a-z]+)"
-    r"(?:(?:\s+|[.,]{0,2}\s+del?\s+|[.,]{1,2}\s+(?=20[2-9]\d\b))(?P<year>\d{4}))?")
+    r"(?:(?:\s+(?:del?\s+)?|(?:[.,]{1,2}\s+(?:del?\s+)?|\s*/\s*)" + _OF_THIS_CENTURY + r")" + _A_YEAR + r")?")
 # Named, MONTH-FIRST: "July 7", "July 7th, 2026", "Jul 7", "enero 15 de 2027". The month alternation is
 # baked in — built from the table so only a real month name opens the match (a bare "sala 5"
 # never does), which also lets .search skip a non-month word before the real date. Ordinals
@@ -112,7 +116,7 @@ _NAMED_RE = re.compile(
 # branches hand (day, month, year) to the same _parse_calendar_date logic below.
 _NAMED_MONTH_FIRST_RE = re.compile(
     r"\b(?P<word>" + _any_of(_WITHOUT_DE) + r")\.?\s+(?P<day>\d{1,2})(?:st|nd|rd|th)?"
-    r"(?:,?\s+(?:del?\s+)?(?P<year>\d{4}))?\b")
+    r"(?:(?:,?\s+|\s+del?\s+|(?:,\s+del?\s+|\s*/\s*)" + _OF_THIS_CENTURY + r")" + _A_YEAR + r")?\b")
 
 _ANY_MONTH = _any_of({**MONTHS, **MONTHS_AFTER_DE})
 #: What stands between two days of a list or of a range.
@@ -395,6 +399,9 @@ _SPANISH_RELATIVE_RE = re.compile(
     r"turno|de|desde|hasta|" + _any_of({**WEEKDAYS, **MONTHS}) + r")\s+)?manana\b"
     r"(?!\s*(?:[,/]|[oy]\s)\s*(?:la\s+)?(?:tarde|noche)\b)"
     r"|\bhoy\b(?!\s+en\s+(?:dia|adelante|ocho|quince)\b)")
+#: What shows that the number after a weekday is its hour, and no day of the month: "lunes o martes 10 am".
+_AN_HOUR = (r"(?::|\s*(?:am|pm|hs?|hrs?|horas?)\b|\s+(?:de\s+la\s+(?:manana|tarde|noche|madrugada)"
+            r"|del\s+mediodia)\b)")
 #: "lunes" to "viernes". NOT a habit ("los lunes", "cada lunes"), a day that is over ("el lunes pasado"),
 #: one of another week or month ("el viernes de la próxima semana", "el primer lunes"), a limit ("después
 #: del lunes", "hasta el lunes"), nor one with its day of the month beside it ("lunes 16"): none of these
@@ -403,7 +410,7 @@ _SPANISH_WEEKDAY_RE = re.compile(
     r"\b(?P<join>(?:and|e|o|or|ou|y)\s+(?:el\s+)?)?"
     r"(?:(?P<other>los|un|algun|ningun|cualquier|cada|pasado|ultimo|primer|segundo|tercer|cuarto|del|al|"
     r"desde\s+el|hasta\s+el)\s+)?(?P<word>" + "|".join(_SPANISH_WEEKDAYS) + r")\b"
-    r"(?!\s+(?:pasado|santo|de\s+la)\b|,?\s+\d{1,2}\b(?!:))")
+    r"(?!\s+(?:pasado|santo|de\s+la)\b|,?\s+\d{1,2}\b(?!" + _AN_HOUR + r"))")
 
 
 def _next_weekday(weekday: int, today: date) -> date:

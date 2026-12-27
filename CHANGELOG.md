@@ -431,8 +431,9 @@ already has.
   months, its weekdays, «hoy», «mañana» and «pasado mañana». «dia 15 de abr» was the 15th of the current
   month, a wrong date and not a missing one. «ago», «set», «out» and «dez» are months only after «de» or
   «del», «julio» and «junio» too (they are also names of people), and «mañana» is no day where it is the
-  morning («por la mañana»). The year is read after «del», after a comma and after the dot of a short name:
-  «15 de abril del 2027» was the next 15 April. Every date that was read right is read the same.
+  morning («por la mañana»). The year is read after «del» and, from 2020 to 2099, after a comma, a slash
+  or the dot of a short name: «15 de abril del 2027» was the next 15 April. Four digits that count something
+  are no year: «15 de abril 2000 reais» was the year 2000. Every date that was read right is read the same.
   `docs/HOST_INTEGRATION.md`, §10.1, has the table.
 - **`format_date`** writes Spanish and English under every spelling of the language (`es_MX`, `en_US`). It
   fell back to Portuguese.

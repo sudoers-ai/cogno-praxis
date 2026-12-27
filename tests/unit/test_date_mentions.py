@@ -346,3 +346,52 @@ def test_a_weekday_of_another_day_is_a_second_day():
 def test_resolve_date_refuses_what_names_no_single_day(expression):
     with pytest.raises(SchedulerError):
         _svc(_MARCH_6).resolve_date(expression)
+
+
+@pytest.mark.parametrize("sentence", [
+    "15 de abril, de 1500 a 2000 reais", "15 de abril. De 1200 a 1500 reais", "15 de abril, del 2000 pesos",
+    "abril 15, de 1500 a 2000 reais", "abril 15 de 2000 reais", "15 de abril del 2000 pesos",
+    "15 de abril 2000 reais", "15 de abril, 2050 reais", "15 abr. 2050 pesos", "15 de abril, 2030 pessoas",
+    "15 de abril, 2050,00",
+])
+def test_an_amount_or_a_count_after_a_date_is_no_year(sentence):
+    """Four digits that count something are no year, wherever they stand."""
+    assert date_mentions(sentence, _MARCH_6) == [date(2026, 4, 15)]
+    assert _svc(_MARCH_6).resolve_date(sentence) == "2026-04-15"
+
+
+@pytest.mark.parametrize("sentence,expected", [
+    ("15 de dez/2027", "2027-12-15"), ("dia 15 de abr/2027", "2027-04-15"), ("3 ene / 2028", "2028-01-03"),
+    ("15 de abril/2027", "2027-04-15"), ("enero 15/2027", "2027-01-15"),
+])
+def test_a_year_after_a_slash_is_the_year(sentence, expected):
+    assert date_mentions(sentence, _MARCH_6) == [date.fromisoformat(expected)]
+
+
+@pytest.mark.parametrize("sentence,expected", [
+    ("lunes o martes 10 am", ["2026-03-09", "2026-03-10"]),
+    ("el lunes o el martes 10 de la mañana", ["2026-03-09", "2026-03-10"]),
+    ("lunes 10 am o martes", ["2026-03-09", "2026-03-10"]),
+    ("el jueves 9 horas o el viernes", ["2026-03-12", "2026-03-13"]),
+    ("el viernes 3 de la tarde", ["2026-03-13"]),
+    ("lunes 16", []),
+])
+def test_the_hour_after_a_spanish_weekday_hides_no_day(sentence, expected):
+    """«martes 10» is a day of the month and is not read; «martes 10 am» is a Tuesday. Left out, it made
+    «lunes o martes 10 am» one day, the Monday."""
+    assert date_mentions(sentence, _MARCH_6) == [date.fromisoformat(d) for d in expected]
+
+
+@pytest.mark.parametrize("sentence,expected", [
+    ("15 de abr, 20500 reais", ["2026-04-15"]),                 # five digits are no year
+    ("15 de abr, 2120", ["2026-04-15"]),                        # nor is a year after 2099
+    ("a las 10.30 abr", []), ("a las 10-30 abr", []),           # the end of an hour, and no 30 April
+    ("10 abr. 15", []),                                         # either number could be the day
+    ("15 e o 16 de abr", ["2026-04-15", "2026-04-16"]),
+    ("7 de abril e el martes", ["2026-03-10", "2026-04-07"]),
+    ("de hoy en quince", []),
+    ("15 de abril de 2027,10:30", ["2027-04-15"]), ("15 de abril de 2027,10h", ["2027-04-15"]),
+    ("dia 30-09", ["2026-09-30"]), ("dia 30.09", ["2026-09-30"]),
+])
+def test_the_edges_of_a_written_date(sentence, expected):
+    assert date_mentions(sentence, _MARCH_6) == [date.fromisoformat(d) for d in expected]
