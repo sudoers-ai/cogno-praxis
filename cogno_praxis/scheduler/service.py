@@ -109,10 +109,11 @@ _AN_HOUR = (r"(?::|[ \t]*(?:am|pm|hs?|hrs?|horas)\b(?![ \t]*:)|\s+(?:(?:da|de\s+
             r"(?:manha|manana|tarde|noite|noche|madrugada)|del\s+mediodia)\b)")
 #: Four digits that count nothing: «15 de abril, 2050 reais», «2050,00» and «2030 pessoas» are no year. What
 #: they count is on their line, and it is no label: «15 de abril de 2027 Hora: 10:00» keeps its year. Two
-#: digits that are an hour are no cents: «15 de abril de 2027,10 horas».
+#: digits that are an hour are no cents: «15 de abril de 2027,10 horas». From 2040 on, too far to be booked,
+#: they count whatever a plural names: «2050 convidados».
 _A_YEAR = (r"(?P<year>\d{4})(?!\d|[.,]\d{2}\b(?!" + _AN_HOUR + r")"
-           r"|[ \t]*(?:reais|real|pesos?|euros?|dolares|dollars?|pessoas|personas|people|hs?|horas)"
-           r"\b(?![ \t]*:))")
+           r"|(?:[ \t]*(?:reais|real|pesos?|euros?|dolares|dollars?|pessoas|personas|people|hs?|horas)"
+           r"|(?<=20[4-9]\d)[ \t]+[a-z]{3,}s)\b(?![ \t]*:))")
 _NAMED_RE = re.compile(
     r"\b(?P<day>\d{1,2})\s*(?:(?P<de>del?)\s+)?(?P<word>[a-z]+)"
     r"(?:(?:\s+(?:del?\s+)?|(?:[.,]{1,2}\s+(?:del?\s+)?|\s*/\s*)" + _OF_THIS_CENTURY + r")" + _A_YEAR + r")?")

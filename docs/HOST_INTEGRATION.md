@@ -861,7 +861,7 @@ every date of a sentence, and «dia 10» alone as the next 10th. In the three la
 | «a las 9 de la mañana», «¿mañana o tarde?», «el turno mañana» | no day: it is the morning, or may be |
 | «los lunes», «el lunes pasado», «lunes 16», «después del lunes», «el viernes de la próxima semana» | no day: it is not simply the next one |
 | «lunes o martes 10 am», «el viernes 3 de la tarde» | the weekday: the number is its hour |
-| «15 de abril, 2027», «15 de abr/2027», «15 de abril, 2050 reais» | the year from 2020 to 2099, unless it counts something |
+| «15 de abril, 2027», «15 de abr/2027», «15 de abril, 2050 reais» | the year from 2020 to 2099, unless it counts something: money, people, hours and, from 2040 on, whatever a plural names («2050 convidados») |
 
 `resolve_date` is for one expression. In a text with two of different forms («5 de abr o el lunes») it answers
 with the form it looks for first, as it always did; `date_mentions` returns both.

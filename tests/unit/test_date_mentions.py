@@ -429,3 +429,18 @@ def test_an_hour_after_a_year_is_not_its_cents(sentence):
 def test_a_label_does_not_turn_a_day_of_the_month_into_an_hour(sentence):
     """«lunes 16» has its day of the month and is not read. Taken for an hour, it was the Monday before it."""
     assert date_mentions(sentence, _MARCH_6) == []
+
+
+@pytest.mark.parametrize("sentence,expected", [
+    ("15 de abril, 2050 convidados", "2026-04-15"), ("15 de abril. 2050 convidados", "2026-04-15"),
+    ("15 de abril 2050 convidados", "2026-04-15"), ("15 abr. 2045 invitados", "2026-04-15"),
+    ("April 15, 2060 guests", "2026-04-15"), ("enero 15, 2050 invitados", "2027-01-15"),
+    ("15 de abril, 2027 férias", "2027-04-15"),       # a year that can be booked is one before a plural too
+    ("15 de abril de 2039 aulas", "2039-04-15"),
+    ("15 de abril, 2050", "2050-04-15"), ("15 de abril, 2050 às 10h", "2050-04-15"),
+    ("15 de abril, 2050 das 9 às 10", "2050-04-15"), ("15 de abril, 2050\nTemos vagas?", "2050-04-15"),
+    ("15 de abril, 2050 Convidados: 4", "2050-04-15"),
+])
+def test_a_number_too_far_to_be_a_year_counts_what_a_plural_names(sentence, expected):
+    assert date_mentions(sentence, _MARCH_6) == [date.fromisoformat(expected)]
+    assert _svc(_MARCH_6).resolve_date(sentence) == expected
