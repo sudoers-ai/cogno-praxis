@@ -534,10 +534,15 @@ _NO_DAY_NUMBER = (r"(?!(?:\s+(?:o|or|ou|to)\s+\d{1,2})?" + _AN_HOUR
 _NO_LOOSE_HOUR = (r"(?:(?<=[23]\d)|(?<=1[3-9])|(?![ \t]+(?:in\s+the\s+(?:morning|afternoon|evening)|at\s+night)\b))"
                   r"(?![ \t]*\+[ \t]*\d|[ \t]+(?!" + _A_MARKED_HOUR + r")\d+(?!\d|" + _MONEY + "|" + _MAY_COUNT + "|"
                   + _A_COUNT_AND_AN_HOUR + r"))")
-#: The day of the month beside a weekday: «segunda 16», «Monday the 16th», «lunes, 16». Before any other word, or where
-#: it may be an hour, it may be that day or not: ``digits``.
-_ITS_NUMBER = (r",?\s+(?:the\s+(?P<nth>\d{1,2})(?:st|nd|rd|th)\b|(?:the\s+)?(?P<number>\d{1,2})(?:(?:st|nd|rd|th)\b"
-               r"|\b" + _NO_DAY_NUMBER + _NO_LOOSE_HOUR + r")(?![ \t]+(?!" + _GOES_ON + r")[a-z]))")
+_NEXT_MONTH = r"(?:mes\s+" + _THAT_COMES + r"|prox(?:imo)?\.?\s+mes|next\s+month)\b"
+_OF_NEXT_MONTH = r"\s+(?:del?|do|of)\s+(?:the\s+)?" + _NEXT_MONTH
+#: The end of «16th», but for «the 16th time».
+_TH = r"(?:st|nd|rd|th)\b(?![ \t]+time\b)"
+#: The day of the month beside a weekday: «segunda 16», «Monday the 16th», «lunes, 16». Before any other word («Monday the
+#: 16th floor»), or where it may be an hour, it may be that day or not: ``digits``.
+_ITS_NUMBER = (r",?\s+(?:the\s+(?P<nth>\d{1,2})" + _TH + "(?:(?=" + _OF_NEXT_MONTH + r")|(?![ \t]+(?!" + _GOES_ON
+               + r")[a-z]))|(?P<the>the\s+)?(?P<number>\d{1,2})(?:(?P<th>" + _TH + r")|\b" + _NO_DAY_NUMBER
+               + _NO_LOOSE_HOUR + r")(?![ \t]+(?!" + _GOES_ON + r")[a-z]))")
 #: What follows a weekday that is still to come and is not simply the next one: «sexta-feira santa», «Friday after
 #: next», «primeira segunda de abril».
 _ANOTHER_DAY = (r"(?:sant[ao]|d[eo]\s+mes|after\s+next|of\s+the\s+month|(?:de|of)\s+(?:" + _any_of(MONTHS) + r"))\b")
@@ -559,7 +564,7 @@ _SEVERAL_WEEKDAYS_RE = re.compile(r"\b(?:" + "|".join(_WEEKDAYS) + r")s\b")
 _WEEK_RE = re.compile(
     r"\b(?:(?P<next>semana\s+" + _THAT_COMES + r"|prox(?:ima)?\.?\s+semana|next\s+week)"
     r"|(?P<this>(?:[dn]?es[st]a\s+semana|this\s+week)(?!\s+" + _THAT_COMES + r"))|ou?tra\s+semana|week\s+after)\b")
-_NEXT_MONTH_RE = re.compile(r"\b(?:mes\s+" + _THAT_COMES + r"|prox(?:imo)?\.?\s+mes|next\s+month)\b")
+_NEXT_MONTH_RE = re.compile(r"\b" + _NEXT_MONTH)
 #: Only the five weekday words that double as ordinals carry the guard (sábado/domingo do not).
 _WEEKDAY_COLLIDERS = frozenset({"segunda", "terca", "quarta", "quinta", "sexta"})
 #: "dia N" — a bare day-of-month. NOT when it opens a slash date ("dia 30/09" is that date), and
@@ -596,6 +601,11 @@ _ITS_OWN_DAY_RE = re.compile(r"\D*(?!1[ \t]+[a-z])(\d{1,2})(?:(?:st|nd|rd|th)\b|
 #: or the text names a year or a month («sexta 5, ano que vem»).
 _UNTIL_RE = re.compile(r"\s*(?:a|as|a\s+las|ate|hasta|para|pra|to|until|till|[\-–—/]"
                        r"|,(?=\s*\d{1,2}(?:\s*,\s*\d{1,2})*\s+(?:ou?|or|e|y|and)\s))\s*(\d{1,2})(?!\d)")
+#: The hours after which a list goes on from 1 or from 0: «Sunday 12, 2 or 3 pm», «segunda 23, 0 ou 1h».
+_LATE_HOURS = frozenset({8, 9, 10, 11, 12, 21, 22, 23})
+#: Where a number alone beside a weekday is its day of the month for certain: at the end of the text or of the line,
+#: before a mark of punctuation and before «of next month». Before anything else it may be an hour or a count.
+_ENDS_RE = re.compile(r"[ \t]*(?:\Z|[\r\n,;!?)\]*»”]|\.(?!\w))|" + _OF_NEXT_MONTH)
 _YEAR_OR_MONTH_RE = re.compile(r"\b(?:(?:19|20)\d\d|ano|year|mes|month)\b")
 #: What may stand between a weekday and the date that it belongs to: «sexta-feira (17/04)», «sexta de manhã, dia 17/04»,
 #: «17/04 às 10h, na sexta». With any other word between them they are two days: «quarta ou 08/04», «8/7 a quarta»,
@@ -609,14 +619,15 @@ _BESIDE_RE = re.compile(
 _JOINED_BEFORE_RE = re.compile(r"\b(?:and|or|ou|" + _JOINS + r")\s+(?:(?:a|el|la|n[ao]|on|the)\s+)*$")
 _JOINED_AFTER_RE = re.compile(r"(?:\s*,)?\s+(?:until|till|" + _JOINS + r")\b")
 #: One more day, said by its number alone after the day of the text or before it: «sexta, 17/04 ou 18», «lunes 16, 17 y
-#: 18», «Friday 20 at 10 or 21 at 11», «16 ou 17/04, sexta». After «ou» it is one before any word that counts nothing.
+#: 18», «Friday 20 at 10 or 21 at 11», «16 ou 17/04, sexta». After «ou» it is one before any word that counts nothing,
+#: and anywhere before a word and one more number: «terça 3, 10 sala 5».
 _TO_THE_DAY = r"(?:(?:a|el|entao|even|maybe|n[ao]|o|on|perhaps|quizas?|tal\s*vez|the)\s+){0,3}"
 _ONE_MORE_DAY_RE = re.compile(
     r"(?<!\s)(?:(?:\s*,)?\s+"
     r"(?:(?P<range>a|al|ate|hasta|through|thru|till|to|until)|(?P<either>o|or|ou)|(?P<also>and|e|y))\s+"
     + _TO_THE_DAY + r"|\s*(?:[,;&+]|[./–—\-](?=\s))\s*(?:the\s+)?)"
     r"(?P<number>\d{1,2})(?:(?:st|nd|rd|th)\b|\b" + _NO_DAY_NUMBER + r")(?(either)|(?![ \t]+(?!" + _GOES_ON
-    + r")[a-z]))(?!\s+\d{3})(?P<at>\s+(?:as|a\s+las|at)\s+\d)?")
+    + r"|(?!(?:" + _JOINS + r")\b)[a-z]+[ \t]*[:\d])[a-z]))(?!\s+\d{3})(?P<at>\s+(?:as|a\s+las|at)\s+\d)?")
 _ONE_DAY_BEFORE_RE = re.compile(
     r"(?<![\d/.:\-])\d{1,2}(?:st|nd|rd|th)?(?:\s*,)?\s+(?:" + _JOINS + r"|until|till)\s+" + _TO_THE_DAY
     + r"(?:(?:" + _any_of(WEEKDAYS) + r")(?:[-\s]feira)?(?:\s*,)?\s+(?:dia\s+|the\s+)?)?$")
@@ -722,8 +733,14 @@ def _weekdays_named(
         day = coming.get(weekday)
         if number:
             numbered, until = _numbered_weekday(weekday, number, today), _UNTIL_RE.match(e, m.end())
-            # In the week that the text names, and before what may end its hours, only the next one is certain.
-            if numbered != day and (len(coming) < 7 or until and int(until[1]) > number):
+            then = int(until[1]) if until else number
+            # In the week that the text names, and before what may end its hours, only the next one is certain. A number
+            # alone («sexta 20», and not «Friday the 20th») has to end there too: it is a day in «sexta 20 às 10h», and
+            # a count in «sexta 3 no máximo».
+            certain = len(coming) == 7 and then <= number
+            if not (said["nth"] or said["the"] or said["th"]):
+                certain = certain and bool(_ENDS_RE.match(e, m.end())) and not (then < 5 and number in _LATE_HOURS)
+            if numbered != day and not certain:
                 return None
             day = numbered
         # «Saturday the 7th of next month» is told by the two of them. «terça do mês que vem» is not.

@@ -424,8 +424,8 @@ def test_an_hour_after_a_year_is_not_its_cents(sentence):
 
 
 @pytest.mark.parametrize("sentence,expected", [
-    ("lunes 16\nHora: 10:00", "2026-03-16"), ("lunes 16 Hora: 10:00", "2026-03-16"), ("el lunes 16 hora 10", "2026-03-16"),
-    ("martes 17 Horas: 2", "2026-03-17"), ("el jueves 19\nH 10:00", "2026-03-19"),
+    ("lunes 16\nHora: 10:00", "2026-03-16"), ("lunes 9 Hora: 10:00", "2026-03-09"), ("el lunes 16\nhora 10", "2026-03-16"),
+    ("martes 17\r\nHoras: 2", "2026-03-17"), ("el jueves 19\nH 10:00", "2026-03-19"),
 ])
 def test_a_label_does_not_turn_a_day_of_the_month_into_an_hour(sentence, expected):
     """«lunes 16» has its day of the month. Taken for an hour, it was the Monday before it."""
@@ -619,9 +619,14 @@ def test_one_day_said_with_its_hours_or_its_weekday_is_still_read(sentence, expe
 
 # ── a weekday with its day of the month ──────────────────────────────────────────────────
 @pytest.mark.parametrize("sentence,expected", [
-    ("segunda 16", "2026-03-16"), ("sexta, 20", "2026-03-20"), ("sexta 20 às 10h", "2026-03-20"),
+    ("segunda 16", "2026-03-16"), ("sexta, 20", "2026-03-20"), ("sexta 20, às 10h", "2026-03-20"),
     ("Monday the 16th", "2026-03-16"), ("Monday, 16", "2026-03-16"), ("el lunes 16", "2026-03-16"), ("viernes, 20", "2026-03-20"),
-    ("segunda 16 pode ser?", "2026-03-16"), ("Monday 16 works", "2026-03-16"), ("segunda 16\nPessoas: 4", "2026-03-16"),
+    ("segunda 16. Pode ser?", "2026-03-16"), ("Monday the 16th works", "2026-03-16"), ("segunda 16\nPessoas: 4", "2026-03-16"),
+    ("(sexta 20) às 10h", "2026-03-20"), ("[sexta 20] às 10h", "2026-03-20"), ("*sexta 20* às 10h", "2026-03-20"),
+    ("“sexta 20” às 10h", "2026-03-20"), ("«sexta 20» às 10h", "2026-03-20"), ("sexta 20 ? às 10h", "2026-03-20"),
+    ("sexta 20! às 10h", "2026-03-20"), ("sexta 20; às 10h", "2026-03-20"), ("sexta 20... às 10h", "2026-03-20"),
+    ("sexta, dia 20 às 10h", "2026-03-20"), ("Friday 20th at 10", "2026-03-20"), ("Friday the 20 at 10", "2026-03-20"),
+    ("sexta 20, 9 ou 10h", "2026-03-20"), ("sexta 20, 2 ou 3 pessoas", "2026-03-20"), ("sábado 4 do mês que vem", "2026-04-04"),
     ("sexta 3", "2026-04-03"), ("Saturday the 4th of next month", "2026-04-04"),
     ("sexta 6", "2026-03-06"), ("domingo 5", "2026-04-05"),                # today, and 30 days from it
     ("segunda 9 às 10", "2026-03-09"),                                     # the next one, whatever the 10 is
@@ -664,15 +669,50 @@ def test_a_number_that_may_be_the_day_or_not_is_a_question(sentence):
 
 
 @pytest.mark.parametrize("sentence", [
-    "sexta 20 10h", "sexta 20 9h30", "sexta 20 19:30, 4 pessoas", "Friday 20 9-11 am", "Friday 20 7-ish",
-    "sexta 20 das 10 às 12", "sexta 20 pelas 10h", "Friday 20 from 10 to 12", "Friday 20 after 3 pm",
-    "Friday 20 before 3 pm", "Friday 20 until 6 pm", "Friday 20 till 6 pm", "sexta 20 horário 10:00", "Friday 20 time 10:00",
-    "sexta 20 4 pessoas", "sexta 20 4 pessoas 20h", "Friday 20 in the morning", "sexta 20 hora 10",
-    "sexta 20, 9 ou 10h", "sexta 20 – 10h", "sexta 20 / 10h", "sexta 20 + corte",
+    "sexta 3 no máximo", "sexta 3 no pix", "sexta 3 em dinheiro", "sexta 3 por dia", "sexta 3 de sinal", "sexta 3 na entrada",
+    "sexta 3 (três) pessoas", "sexta 3° andar", "sexta 3 e depois 10", "viernes 3 en total", "viernes 3 con tarjeta",
+    "sábado 4.º piso", "Friday 3 at most", "Friday 3 in total", "Friday 3 on card", "Friday 3-person table",
+    "Friday the 3rd floor", "Friday, the 3rd class at 10", "Friday 3rd time 8 pm", "segunda 23, 0 ou 1h",
 ])
-def test_the_day_of_the_month_stays_the_day_before_its_hour(sentence):
-    assert date_mentions(sentence, _MARCH_6) == [date(2026, 3, 20)]
-    assert _svc(_MARCH_6).resolve_date(sentence) == "2026-03-20"
+def test_a_count_that_no_rule_knows_is_a_question(sentence):
+    """The next Friday is the 13th, and most of these were Friday 3 April."""
+    assert date_mentions(sentence, _MARCH_6) == []
+    with pytest.raises(SchedulerError, match="ASK"):
+        _svc(_MARCH_6).resolve_date(sentence)
+
+
+@pytest.mark.parametrize("sentence,day", [
+    *[(sentence, 20) for sentence in (
+        "sexta 20 às 10h", "sexta 20 10h", "sexta 20 9h30", "sexta 20 19:30, 4 pessoas", "Friday 20 9-11 am", "Friday 20 7-ish",
+        "sexta 20 das 10 às 12", "sexta 20 pelas 10h", "Friday 20 from 10 to 12", "Friday 20 after 3 pm",
+        "Friday 20 before 3 pm", "Friday 20 until 6 pm", "Friday 20 till 6 pm", "sexta 20 horário 10:00",
+        "Friday 20 time 10:00", "sexta 20 4 pessoas", "sexta 20 4 pessoas 20h", "Friday 20 in the morning", "sexta 20 hora 10",
+        "sexta 20 – 10h", "sexta 20 / 10h", "sexta 20 + corte", "el viernes 20 a las 5 o 6", "el viernes 20 a la 1",
+        "sexta 20 tá bom? Somos 2.", "sexta 20 no máximo")],
+    ("segunda 16 pode ser?", 16), ("Monday 16 works", 16), ("lunes 16 Hora: 10:00", 16), ("el lunes 16 hora 10", 16),
+    ("martes 17 Horas: 2", 17),
+])
+def test_a_number_alone_before_anything_else_is_the_day_only_when_it_is_the_next_one(sentence, day):
+    """«sexta 20 às 10h» has a day where «sexta 3 no máximo» has a count. Three days before it, the next Friday and
+    Friday the 20th are one day. Two weeks before it they are two, and the person is asked."""
+    said = date(2026, 3, day)
+    assert date_mentions(sentence, said - timedelta(days=3)) == [said]
+    assert _svc(said - timedelta(days=3)).resolve_date(sentence) == said.isoformat()
+    assert date_mentions(sentence, _MARCH_6) == []
+    with pytest.raises(SchedulerError, match="ASK"):
+        _svc(_MARCH_6).resolve_date(sentence)
+
+
+def test_a_list_of_hours_may_go_on_from_one_after_twelve_or_from_zero_after_midnight():
+    """«Sunday 12, 2 or 3 pm» may be three hours of the next Sunday. «sexta 20, 1 ou 2 pessoas» are no hours."""
+    for number in range(6, 29):
+        day = date(2026, 3, number)
+        weekday, ten_days_before = format_date(day).split(",")[0], day - timedelta(days=10)
+        assert date_mentions(f"{weekday} {number}", ten_days_before) == [day]
+        for then in range(7):
+            late = then < 5 and number in (8, 9, 10, 11, 12, 21, 22, 23)
+            said = f"{weekday} {number}, {then} ou {then + 1}h"
+            assert date_mentions(said, ten_days_before) == ([] if late else [day]), (said, late)
 
 
 @pytest.mark.parametrize("sentence,said_on", [
@@ -703,7 +743,7 @@ def test_a_weekday_and_its_number_are_read_on_every_day_of_the_window_and_on_non
     "19 ou 20/03, sexta", "19 ou sexta, 20/03", "19 or Friday the 20th", "5 al jueves, 19 de marzo", "dia 16, segunda, ou 17",
     "15 de abril 10:00 ou 16", "15/04 às 9.10 ou 16", "last Sunday 29/7 ou 2",      # an hour, or a weekday that is over
     "17/07 ou quarta consulta", "sexta, May 10 am",                                # Wednesday or the 4th; the 10th or at 10
-    "01/10, dia 9 dez", "sexta dia 20 - 21",
+    "01/10, dia 9 dez", "sexta dia 20 - 21", "terça 17, 24 sala 5", "Friday 20 & 27 room 3",
 ])
 def test_a_second_day_said_by_its_number_alone_is_a_question(sentence):
     """A weekday beside its date is no second day. The number after them is one, and it has neither a month nor a weekday."""
@@ -715,8 +755,9 @@ def test_a_second_day_said_by_its_number_alone_is_a_question(sentence):
 @pytest.mark.parametrize("sentence", [
     "sexta, 20/03 às 10 ou 11", "sexta, 20/03 às 10, 11 ou 12", "sexta, 20/03 às 10h ou 14h", "sexta, 20/03 às 10 e 30",
     "sexta, 20/03 das 10 às 14", "sexta, 20/03 de 10 a 14", "sexta, 20/03 entre 10 e 14", "Friday, March 20 from 10 to 14",
-    "Friday the 20th at 5 or 6", "el viernes 20 a las 5 o 6", "el viernes 20 a la 1",
-    "sexta, 20/03, 4 pessoas e 1 criança", "sexta dia 20 às 19h para 2 ou 3 pessoas", "sexta 20 tá bom? Somos 2.",
+    "Friday the 20th at 5 or 6", "el viernes, día 20 a las 5 o 6", "el viernes, día 20 a la 1",
+    "sexta, 20/03, 4 pessoas e 1 criança", "sexta dia 20 às 19h para 2 ou 3 pessoas", "sexta 20, tá bom? Somos 2.",
+    "sexta 20, 3 a 5 da tarde",
     "sexta, 20/03, 11 99999-0000", "dia 20 e sexta 20/03",                         # a telephone; one day said twice
 ])
 def test_an_hour_or_a_count_after_the_day_is_no_second_day(sentence):

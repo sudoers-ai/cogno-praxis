@@ -859,7 +859,9 @@ every date of a sentence, and «dia 10» alone as the next 10th. In the three la
 | «15 o 16 de enero», «15 e 16 de abril», «mañana o pasado» | both days for `date_mentions`; `resolve_date` refuses, because they are no single day |
 | «hoy», «mañana», «pasado mañana», «el lunes» | the day, each as a whole word |
 | «a las 9 de la mañana», «¿mañana o tarde?», «el turno mañana» | no day: it is the morning, or may be |
-| «segunda 16», «sexta, 20 às 10h», «Monday the 16th», «el lunes 16» | the day with that number, when it falls on that weekday today or in the next 30 days. If not, no day. An hour or a count is no such number: «segunda 10h», «segunda 4 pessoas» and «segunda 4 pessoas 20h» are the next Monday. When it may be that day or not, no day: «Friday 9 in the morning», «sexta 9 30», «sexta 2 adultos 1 criança», «sexta 2 cortes 10h» |
+| «segunda 16», «sexta, 20», «Monday the 16th at 10», «el lunes 16» | the day with that number, when it falls on that weekday today or in the next 30 days. If not, no day. An hour or a count is no such number: «segunda 10h», «segunda 4 pessoas» and «segunda 4 pessoas 20h» are the next Monday |
+| «sexta 20 às 10h», «Friday 20 works», «sexta 3 no máximo» | the 20th or the 3rd, when that is the next Friday. If not, no day: a number alone may be an hour or a count, unless its line ends there or one of `, ; . ! ? )` comes next. «Friday 20th at 10», «sexta, dia 20 às 10h» and «sexta 20, às 10h» are the 20th |
+| «Friday 9 in the morning», «sexta 9 30», «sexta 2 adultos 1 criança», «sexta 2 cortes 10h», «Friday the 3rd floor» | no day: the number may be the day or not |
 | «los lunes», «el lunes pasado», «después del lunes», «el viernes de la próxima semana» | no day: it is not simply the next one |
 | «sexta passada», «na outra terça», «primeira segunda de abril», «minha segunda consulta», «todas as segundas» | no day either. «quarta-feira consulta» is a Wednesday |
 | «semana que vem, na terça», «terça semana que vem», «esta semana, quinta» | the next one, when it is of that week whether a week begins on Sunday or on Monday. If not, no day: said on a Monday, the first was the day after |
@@ -874,8 +876,9 @@ every date of a sentence, and «dia 10» alone as the next 10th. In the three la
 | «sexta, 17/04 ou 18», «segunda 16 a 20», «lunes 16, 17 y 18», «sexta 20/03, sexta 27 à tarde» | no date: the number is one more day, with no month of its own. An hour or a count is none: «sexta, 17/04 às 10 ou 11, 4 pessoas» is the 17th |
 
 `resolve_date` is for one expression. It refuses a text in which two days are read («5 de abr o el lunes», «hoje não
-dá, marca sexta»); `date_mentions` returns both. A day that cannot be told, one of the last three rows, leaves the
-whole text unread: with «quarta, 1º de abril» both refuse, because the next Wednesday alone would be another day.
+dá, marca sexta»); `date_mentions` returns both. A day that cannot be told, as in the last three rows and in «sexta 9
+30», leaves the whole text unread: with «quarta, 1º de abril» both refuse, because the next Wednesday alone would be
+another day.
 
 A short weekday («seg», «mon», «lun») is not read. The rule behind the table: a date that is not read is a
 question to the person, and a date read wrong is a booking on another day. The description of
@@ -890,12 +893,14 @@ one of them, ask the person.
 |---|---|---|
 | «quarta da semana passada», «last week on Friday», «this past Friday», «el pasado sábado», «sexta anterior», «a segunda-feira que passou» | the next one of that weekday | one that is over. «sexta passada», «last Friday» and «el lunes pasado» are no day |
 | «ano que vem, 7 de maio», «next year, July 27», «ano passado, 15 de abril» | the next one | that day of another year. After the date the words are read: «7 de maio do ano que vem» |
-| «15/04 ou 16», «15/04, 16 e 17», «1 de abril o 2», «April 15 to 20», «sexta ou 21», «amanhã ou depois», «de hoy hasta mañana» | the first day alone | two days or more. Beside a weekday or an hour, «sexta, 17/04 ou 18» is refused |
+| «15/04 ou 16», «15/04, 16 e 17», «1 de abril o 2», «April 15 to 20», «sexta ou 21», «sexta 4, 11 e 18 corte», «amanhã ou depois», «de hoy hasta mañana» | the first day alone | two days or more. Beside a weekday or an hour, «sexta, 17/04 ou 18» is refused, unless a word that these rules do not know comes next |
 | «15 ou 16/04», «15, 16 de abril» | the last day alone | two days. «15 ou 16 de abril» has both |
 | «antes de sexta», «after Friday», «não posso sexta», «any day except Friday», «a week from Friday» | the next Friday | a limit, a refusal, or another Friday |
 | «2 Oct 2027 convidados», «April 15, 2027 guests» | that day of 2027 | 2027 guests. Right after a date, four digits from last year to two years ahead are its year |
 | «2 Oct, 2019 clases», «abril 15. 2031 vendas» | the next one | that day of 2019 or of 2031. After a comma or a dot, a year further away is taken for a count |
-| «segunda (16)», «segunda 16/17», «20 ou 21, sexta» | the next one of that weekday | the one with that number |
+| «segunda (16)», «segunda 16: corte», «segunda 16/17», «segunda, dias 16 e 23», «20 ou 21, sexta» | the next one of that weekday | the one with that number |
+| «domingo 1/2 hora», «Sunday 10-1», «Sunday 2.5 hours», «Tuesday 3:30-6:30» | 1 February, 10 January, 2 May, 30 June, when that day is of that weekday. If not, two days | the next one of that weekday. Two numbers with a slash, a dash or a dot between them are read as a day and a month |
+| «quarta aula 6/7», «quinta parcela 4/7» | 6 July, 4 July | lesson 6 of 7 on a Wednesday, or the fourth lesson on 6 July. Before «aula» or «parcela» a weekday is read as an ordinal |
 | «dia 15 e 16», «dia 15 do mês passado» | `date_mentions`: the next 15th. `resolve_date` refuses | two days, and a day that is over |
 | «daqui a duas semanas, dia 25» | `resolve_date`: the day in two weeks. `date_mentions`: the 25th | the 25th |
 | «a segunda opção», «la segunda vez» | `resolve_date`: Monday. `date_mentions`: no day | the second one |
