@@ -46,6 +46,7 @@ def test_several_numbers_are_refused_instead_of_concatenated(raw, used_to_record
 
 
 @pytest.mark.parametrize("raw", ["150 ou 200", "abc", "R$ ", "", "-50", "0", "1.2.3",
+                                 "\u221250", "\u201350", "menos 50", "minus 50",
                                  "2 mil", "R$ 1,5 mil", "1k", "3 milhões"])
 def test_every_refusal_tells_the_model_to_ask(raw):
     """The reason must say what to DO. An error naming only the accepted FORMS gets the same
@@ -79,6 +80,7 @@ def test_the_refusal_forbids_approximating_by_name():
     "mil e 500", "dois mil e 500", "R$ mil e 500 reais", "mil 500", "mil y 500", "cento e 50",
     "500 e cinquenta", "1 bilhão", "2 bi", "1 trilhão", "2kk", "2M", "2 MM",
     "3 milhares", "2 centenas", "5 hundred", "2 grand",
+    "um milhão 900", "un millón 200", "one million 500", "um bilhão 500",
 ])
 def test_an_amount_with_a_multiple_is_never_recorded_as_its_figure(raw):
     """«2 mil» was R$ 2,00 in the books. This reader does not multiply: it refuses, and asks."""

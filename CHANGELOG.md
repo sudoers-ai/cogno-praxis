@@ -433,7 +433,8 @@ already has.
   it as one number: a word multiplies it («2 mil», «1,5k», «1 bilhão»), a number stands beside it in words («mil e
   500», «150 ou vinte»), or a word makes it something else («50 centavos», «10%», «metade de 150»). It recorded the
   figure alone, R$ 2,00 for «2 mil», and a search or a removal by «2 mil» found that entry. «1,250» and «0.500» are
-  refused too: they were R$ 1,25 and R$ 500,00, and no amount has three decimals.
+  refused too: they were R$ 1,25 and R$ 500,00, and no amount has three decimals. «−150», with the typographic
+  sign, and «menos 150» were R$ 150,00, and are refused as «-150» always was.
 - **`date_mentions` and `resolve_date`** read the short Portuguese months («15 de abr») and Spanish: its
   months, its weekdays, «hoy», «mañana» and «pasado mañana». «dia 15 de abr» was the 15th of the current
   month, a wrong date and not a missing one. «ago», «set», «out» and «dez» are months only after «de» or

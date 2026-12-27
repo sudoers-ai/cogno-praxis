@@ -72,7 +72,8 @@ _NUMBER_WORDS = frozenset((
     "cuatrocientas quinientos quinientas seiscientos seiscientas setecientos setecientas ochocientos ochocientas "
     "novecientos novecientas "
     "two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen "
-    "nineteen twenty thirty forty fifty sixty seventy eighty ninety hundred thousand").split())
+    "nineteen twenty thirty forty fifty sixty seventy eighty ninety hundred thousand "
+    "milhao milhoes bilhao bilhoes trilhao trilhoes millon millones billon billones million billion trillion").split())
 #: The amount said again, as a contract does: «R$ 2.000,00 (dois mil reais)».
 _SAID_AGAIN = re.compile(r"\([^()\d]*\)")
 #: «1,250», «0.500»: no amount has three decimals, and these group no thousands in Portuguese (see below).
@@ -124,7 +125,7 @@ def parse_amount(raw: object) -> float:
             amount = math.inf
     else:
         text = str(raw).strip()
-        negative = "-" in text
+        negative = re.search(r"[-\u2212\u2013]|\b(?:menos|minus)\b", _fold(text)) is not None
         # ONE argument, ONE number — see _NUMBER_RUN. Currency symbols, spaces and words
         # around the figure are still dropped; a SECOND figure is not, because dropping the
         # gap between two numbers is what glued them into a third.

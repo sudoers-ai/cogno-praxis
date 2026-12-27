@@ -96,9 +96,10 @@ two, and hands the one it finds to `value_of`:
 | «R$ 1.250», «1.250.000» | 1250 and 1250000: dots in groups of three are thousands |
 | «R$ 2.000,00 (dois mil reais)» | 2000: the parenthesis says it again |
 | «150 ou 200», «1.2.3» | nothing. The tool says to ask for the amount |
-| «2 mil», «1,5k», «1 bilhão», «mil e 500», «150 ou vinte» | nothing either: a word multiplies the figure, or a number stands beside it in words, and the figure alone is another amount |
+| «2 mil», «1,5k», «1 bilhão», «mil e 500», «um milhão 900», «150 ou vinte» | nothing either: a word multiplies the figure, or a number stands beside it in words, and the figure alone is another amount |
 | «50 centavos», «10%», «2 dúzias», «3 vezes», «metade de 150» | nothing: the word makes the figure something else |
 | «1,250», «0.500» | nothing: no amount has three decimals. The first is a thousand in English and in Mexico |
+| «-150», «−150», «menos 150» | nothing: an amount is positive, and a sign may be typed or said |
 
 The figure is read as it is written beside any other word: «45 kits» is 45, and «US$ 150» is 150 of the unit of
 the ledger.
