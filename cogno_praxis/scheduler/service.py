@@ -103,9 +103,16 @@ _NUMERIC_RE = re.compile(r"\b(\d{1,2})[/.\-](\d{1,2})(?:[/.\-](\d{2,4}))?\b")
 # After a comma, the dot of a short name ("15 abr. 2027") or a slash ("15 de dez/2027") it is a year only
 # from 2020 to 2099: «15 de abril, de 1500 a 2000 reais» names none.
 _OF_THIS_CENTURY = r"(?=20[2-9]\d)"
-#: Four digits that count nothing: «15 de abril, 2050 reais», «2050,00» and «2030 pessoas» are no year.
-_A_YEAR = (r"(?P<year>\d{4})(?!\d|[.,]\d{2}\b(?!:)|\s*(?:reais|real|pesos?|euros?|dolares|dollars?|pessoas"
-           r"|personas|people|hs?|horas?)\b)")
+#: What shows that a number is an hour, and no day of the month: "lunes o martes 10 am". A label after it
+#: does not: "lunes 16 Hora: 10:00".
+_AN_HOUR = (r"(?::|[ \t]*(?:am|pm|hs?|hrs?|horas)\b(?![ \t]*:)|\s+(?:(?:da|de\s+la)\s+"
+            r"(?:manha|manana|tarde|noite|noche|madrugada)|del\s+mediodia)\b)")
+#: Four digits that count nothing: «15 de abril, 2050 reais», «2050,00» and «2030 pessoas» are no year. What
+#: they count is on their line, and it is no label: «15 de abril de 2027 Hora: 10:00» keeps its year. Two
+#: digits that are an hour are no cents: «15 de abril de 2027,10 horas».
+_A_YEAR = (r"(?P<year>\d{4})(?!\d|[.,]\d{2}\b(?!" + _AN_HOUR + r")"
+           r"|[ \t]*(?:reais|real|pesos?|euros?|dolares|dollars?|pessoas|personas|people|hs?|horas)"
+           r"\b(?![ \t]*:))")
 _NAMED_RE = re.compile(
     r"\b(?P<day>\d{1,2})\s*(?:(?P<de>del?)\s+)?(?P<word>[a-z]+)"
     r"(?:(?:\s+(?:del?\s+)?|(?:[.,]{1,2}\s+(?:del?\s+)?|\s*/\s*)" + _OF_THIS_CENTURY + r")" + _A_YEAR + r")?")
@@ -399,9 +406,6 @@ _SPANISH_RELATIVE_RE = re.compile(
     r"turno|de|desde|hasta|" + _any_of({**WEEKDAYS, **MONTHS}) + r")\s+)?manana\b"
     r"(?!\s*(?:[,/]|[oy]\s)\s*(?:la\s+)?(?:tarde|noche)\b)"
     r"|\bhoy\b(?!\s+en\s+(?:dia|adelante|ocho|quince)\b)")
-#: What shows that the number after a weekday is its hour, and no day of the month: "lunes o martes 10 am".
-_AN_HOUR = (r"(?::|\s*(?:am|pm|hs?|hrs?|horas?)\b|\s+(?:de\s+la\s+(?:manana|tarde|noche|madrugada)"
-            r"|del\s+mediodia)\b)")
 #: "lunes" to "viernes". NOT a habit ("los lunes", "cada lunes"), a day that is over ("el lunes pasado"),
 #: one of another week or month ("el viernes de la próxima semana", "el primer lunes"), a limit ("después
 #: del lunes", "hasta el lunes"), nor one with its day of the month beside it ("lunes 16"): none of these

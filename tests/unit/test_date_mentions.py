@@ -395,3 +395,37 @@ def test_the_hour_after_a_spanish_weekday_hides_no_day(sentence, expected):
 ])
 def test_the_edges_of_a_written_date(sentence, expected):
     assert date_mentions(sentence, _MARCH_6) == [date.fromisoformat(d) for d in expected]
+
+
+@pytest.mark.parametrize("sentence,expected", [
+    ("Data: 15 de abril de 2027\nHora: 10h", "2027-04-15"),
+    ("Data: 15 de abril de 2027 Hora: 10:00", "2027-04-15"),
+    ("15 de abril de 2027 hora 10:00", "2027-04-15"),
+    ("15 de janeiro de 2026\r\nHora: 10h", "2026-01-15"),
+    ("15 de abril de 2027\nPessoas: 4", "2027-04-15"), ("15 de abril de 2027 Pessoas : 4", "2027-04-15"),
+    ("15 April 2027\nPeople: 4", "2027-04-15"), ("April 15, 2027\nH 10:00", "2027-04-15"),
+    ("15 de abril, 2027\nHoras: 2", "2027-04-15"), ("15 de enero de 2028\nPersonas: 4", "2028-01-15"),
+])
+def test_a_label_after_a_date_does_not_take_its_year(sentence, expected):
+    """«Hora: 10h» is the next field of a booking and counts nothing. Without its year, «15 de abril de 2027»
+    was the next 15 April, and a date that is over was one to come."""
+    assert date_mentions(sentence, _MARCH_6) == [date.fromisoformat(expected)]
+    assert _svc(_MARCH_6).resolve_date(sentence) == expected
+
+
+@pytest.mark.parametrize("sentence", [
+    "15 de abril de 2027,10 horas", "15 de abril de 2027,10 da manhã", "15 de abril de 2027,08 da noite",
+    "15 April 2027,10 am", "15 de abril de 2027.10 de la mañana",
+])
+def test_an_hour_after_a_year_is_not_its_cents(sentence):
+    """A comma with no space after it, as people type."""
+    assert date_mentions(sentence, _MARCH_6) == [date(2027, 4, 15)]
+
+
+@pytest.mark.parametrize("sentence", [
+    "lunes 16\nHora: 10:00", "lunes 16 Hora: 10:00", "el lunes 16 hora 10", "martes 17 Horas: 2",
+    "el jueves 19\nH 10:00",
+])
+def test_a_label_does_not_turn_a_day_of_the_month_into_an_hour(sentence):
+    """«lunes 16» has its day of the month and is not read. Taken for an hour, it was the Monday before it."""
+    assert date_mentions(sentence, _MARCH_6) == []
