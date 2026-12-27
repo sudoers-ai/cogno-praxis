@@ -197,12 +197,27 @@ def test_a_file_type_a_skill_is_not_made_of_is_refused(path):
     assert verdict(rec("A", path)) == [(path, "file_type")]
 
 
+#: Files of the package whose type NEO may not touch, by PATH: the version map of a persona's second
+#: text says which file a host loads, and that is a person's to change. The list is the decision the
+#: test below asks for; another JSON file, or another type, still fails it.
+HELD_AND_REFUSED = ("cogno_praxis/scheduler/prompts/system_meta.json",)
+
+
+def test_the_version_maps_are_in_the_package_and_refused_to_neo():
+    for path in HELD_AND_REFUSED:
+        assert (REPO_ROOT / path).is_file(), path
+        for status in ("A", "M", "D"):
+            assert verdict(rec(status, path)) == [(path, "file_type")]
+
+
 def test_the_allowed_types_are_exactly_what_the_package_holds():
     """``ALLOWED_SUFFIXES``/``ALLOWED_NAMES`` are a MEASUREMENT of the package; a new type in
-    the package must be a decision written there, not a refusal NEO meets by surprise."""
+    the package must be a decision written there, not a refusal NEO meets by surprise. The one
+    decision taken so far is a refusal: :data:`HELD_AND_REFUSED`."""
     tracked = subprocess.run(["git", "ls-files", "cogno_praxis"], cwd=REPO_ROOT,
                              capture_output=True, text=True, check=True).stdout.split()
     assert tracked, "git ls-files read nothing — this guard would pass over an empty set"
+    tracked = [p for p in tracked if p not in HELD_AND_REFUSED]
     outside = [p for p in tracked if p.rsplit("/", 1)[-1] not in nsc.ALLOWED_NAMES
                and not p.endswith(tuple(nsc.ALLOWED_SUFFIXES))]
     assert outside == []

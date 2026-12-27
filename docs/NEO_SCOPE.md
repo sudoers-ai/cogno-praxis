@@ -75,7 +75,7 @@ A path under `cogno_praxis/`, except the admin package, of a type the package is
 | a `.` or `..` component, an empty component, an absolute path | `traversal`, `absolute` |
 | a character outside `[A-Za-z0-9._/-]`: a backslash, a space, a control character, a non-ASCII letter (a homoglyph such as a dotless `ı`) | `path_chars` |
 | a dotfile inside the package. A `.gitattributes` with `-diff` would show the reviewer "Binary files differ" in place of the change | `hidden` |
-| a file type the package does not hold today: only `.py`, `.txt` and `py.typed`. An extension module (`.so`) is imported BEFORE the `.py` of the same name | `file_type` |
+| any file type but `.py`, `.txt` and `py.typed`. An extension module (`.so`) is imported BEFORE the `.py` of the same name; and a version map (`*/prompts/system_meta.json`), the one other type the package holds, says which text a host loads, so it is a person's to change | `file_type` |
 | a head that is not LINEAR on ONE merge base: a merge commit anywhere in `<base>..<head>`, or a merge-base count other than one (a criss-cross history, or unrelated histories). See below | `merge_commit`, `merge_bases` |
 | an empty diff | `empty_diff` |
 | an unknown or unmerged status | `status` |

@@ -347,8 +347,15 @@ already has.
   `email_fields.render_email_forms`, as a send does, and always asks for the HTML and the signature,
   which a send draws only when its body carries a table.
 
-### Added — the text an argument carries, in the tool surface `admin` reads
+### Added — a second, shorter `system` text, off by default, and an argument's own text
 
+- **`scheduler/prompts/system_compact.txt`**: the SECRETARY's `system` text with each rule said once,
+  one per line, each line naming its tool. `system_meta.json` labels it `compact`, so
+  `cogno_persona.loader.load_prompt(prompts_dir, "system.txt", version="compact")` reads it. A host
+  that passes no `version` reads `system.txt`, which did not change by a byte. The placeholders and
+  the host's blocks are the same, `contact_wording.by_reference` swaps it as the slot `system`, and
+  the JSON file is package data. A deployment whose executor is a local model keeps `system.txt`.
+  `tests/unit/test_compact_persona_texts.py`, `docs/HOST_INTEGRATION.md`.
 - **`admin`: `get_vertical_config` reads an argument that carries its own text.**
   `Annotated[X, Field(description=…)]` was reported as its source, with no `type`. The row now says
   `X`, its `type`, and the text as `description`, resolved from literals and constants like a tool's.

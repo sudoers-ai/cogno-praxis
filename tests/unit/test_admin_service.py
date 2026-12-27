@@ -80,7 +80,8 @@ def test_admin_lists_itself_and_is_the_only_one_flagged():
 def test_the_scheduler_is_read_with_its_real_tools_and_annotations():
     sched = _by_id()["scheduler"]
     assert sched["has_server"] and sched["has_entry_point"]
-    assert sched["prompt_slots"] == ["system", "scope", "limits", "voice"]
+    # the four slots a host loads, then the second text of one of them
+    assert sched["prompt_slots"] == ["system", "scope", "limits", "voice", "system_compact"]
     tools = {t["name"]: t for t in sched["tools"]}
     assert list(tools) == [
         "list_schedulable_hosts", "resolve_date", "list_services", "check_availability",

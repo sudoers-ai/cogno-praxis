@@ -173,6 +173,8 @@ NEIGHBOURS_AT_MAIN = {
     # scheduler/system.txt: regenerated deliberately — a `{{SERVICES_CATALOG}}` host block was
     # added (the catalog step, filled host-side; empty renders byte-for-byte as before).
     "scheduler/system.txt": "4e00df4ee46cade9c804e2132ba6c74263dc611f19928a5eaf186ed434a92372",
+    # the second, shorter system text (test_compact_persona_texts.py); it changes on purpose only
+    "scheduler/system_compact.txt": "2ff4f83cae5466aebee1804736c09f9cfd0fb37e3a3970ee5d79c866b7ffb6da",
     # scheduler/voice.txt: regenerated 2026-11-12, deliberately — the voice examples no longer
     # lend the reply a name, a title or a gender («a Dra. Tavorin» → «a profissional»).
     "scheduler/voice.txt": "f4c307a197f20ccacf1b877c2ac16c0d44c158471061dcc12a5e121586358ac9",
