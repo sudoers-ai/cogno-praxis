@@ -347,6 +347,13 @@ already has.
   `email_fields.render_email_forms`, as a send does, and always asks for the HTML and the signature,
   which a send draws only when its body carries a table.
 
+### Added — the text an argument carries, in the tool surface `admin` reads
+
+- **`admin`: `get_vertical_config` reads an argument that carries its own text.**
+  `Annotated[X, Field(description=…)]` was reported as its source, with no `type`. The row now says
+  `X`, its `type`, and the text as `description`, resolved from literals and constants like a tool's.
+  A text that cannot be resolved is left out. Every other row is the same.
+
 ### Security
 
 - **`bookkeeper`: a caller with no identity is the author of nothing.** With a blank `identity_id`

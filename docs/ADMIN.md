@@ -67,14 +67,17 @@ So every vertical, `admin` included, is read with `ast`, and nothing is imported
 - its annotations are the literal keywords of `ToolAnnotations(...)`;
 - its input schema is what the signature says: the parameter names, the required ones (no
   default), the literal defaults, the annotation as written, and the JSON `type` of the four
-  scalar annotations (`str`, `int`, `float`, `bool`).
+  scalar annotations (`str`, `int`, `float`, `bool`);
+- an argument that carries its own text, `Annotated[X, Field(description=…)]`, is read as `X` with
+  that text as its `description`, resolved like a tool's. One that cannot be resolved is left out:
+  the row then says what a bare `X` says.
 
 **The reading is compared with the real registration.** `tests/unit/test_admin_service.py` builds
 every vertical whose server can be built in-process (all five today) and compares its
 `list_tools()` with the static reading. It checks the names in order, the annotations, the
-descriptions, the parameter names, the required set, the defaults and the scalar types. A reader
-that missed a decorator or a keyword fails there. FastMCP's own schema is richer for composite
-annotations (`Optional[...]`, lists), and the static one does not claim to be.
+descriptions, the parameter names, the required set, the defaults, the scalar types and each
+argument's own text. A reader that missed a decorator or a keyword fails there. FastMCP's own schema
+is richer for composite annotations (`Optional[...]`, lists), and the static one does not claim to be.
 
 A `server.py` that does not parse is reported with a `read_error`, never as a vertical with no
 tools.

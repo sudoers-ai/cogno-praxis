@@ -8,8 +8,9 @@ Three kinds of assertion:
 * **The parity pair.** The tool surface is read STATICALLY (``ast``), so it could drift from what
   FastMCP really registers. Every vertical whose server can be built in-process here is built,
   and its ``list_tools()`` is compared with the static reading: names in order, annotations,
-  descriptions, parameter names, required set, defaults and the scalar types. A static reader
-  that missed a decorator, a ``description=`` or a keyword would fail here, not in production.
+  descriptions, parameter names, required set, defaults, the scalar types and each argument's own
+  text. A static reader that missed a decorator, a ``description=`` or a keyword would fail here,
+  not in production.
 * **A planted tree.** A package written to ``tmp_path`` proves what the reader does with what
   the real tree does not have today: a server that does not parse, a server whose import would
   have a side effect (it is never imported), a ``description=`` it cannot resolve, a ``name=``.
@@ -142,6 +143,19 @@ def test_the_config_carries_descriptions_schemas_and_annotations():
     assert tools["resolve_date"]["description_resolved"] is True
 
 
+async def test_an_argument_that_carries_its_own_text_reads_like_a_bare_one():
+    """``Annotated[str, Field(description=...)]`` is a ``str`` that has a text. The row says so, and
+    the text is the one a model reads; before, the row was the annotation's source and no type."""
+    from cogno_praxis.scheduler.server import build_server
+    published = {t.name: t for t in await build_server().list_tools()}
+    tools = {t["name"]: t for t in AdminService().get_vertical_config("scheduler")["tools"]}
+    for name in ("check_availability", "book_appointment"):
+        text = published[name].inputSchema["properties"]["service_id"]["description"]
+        assert "catalog service" in text, "the control: there is a text to compare"
+        assert tools[name]["input_schema"]["properties"]["service_id"] == {
+            "annotation": "str", "type": "string", "description": text, "default": ""}, name
+
+
 @pytest.mark.parametrize("bad", ["nope", "Scheduler", "../scheduler", "scheduler/", "", " admin",
                                  "__pycache__", "prompts"])
 def test_an_unknown_id_is_refused_in_words_listing_the_known(bad):
@@ -194,6 +208,8 @@ async def test_the_static_reading_is_what_fastmcp_registers(vertical):
                 assert props[pname].get("default") == sprop["default"], (r.name, pname)
             if "type" in sprop:
                 assert props[pname].get("type") == sprop["type"], (r.name, pname)
+            # Both ways: a text the reader missed, or gave to an argument that has none, fails.
+            assert props[pname].get("description") == sprop.get("description"), (r.name, pname)
 
 
 # ── a planted tree ───────────────────────────────────────────────────────────────────────────
@@ -335,6 +351,52 @@ def test_the_planted_tree_is_read_statically(tmp_path, monkeypatch):
     assert tools["unresolved"].description_resolved is False
     assert tools["bare"].annotations == {} and not tools["bare"].read_only
     assert tools["bare"].input_schema["properties"]["k"]["default"] == "v"
+
+
+_ARGUMENTS_WITH_A_TEXT = """
+import typing
+from typing import Annotated, Optional
+from pydantic import Field as ArgField
+from cogno_praxis.texts import SHARED
+LOCAL = "the " + "local text"
+
+def build_server():
+    @mcp.tool()
+    def probe(
+        bare: str,
+        literal: Annotated[str, ArgField(description=("two "
+                                                      "pieces"))],
+        local: Annotated[int, ArgField(description=LOCAL)] = 3,
+        shared: typing.Annotated["bool", ArgField(strict=True), ArgField(description=SHARED + "!")] = False,
+        composite: Annotated[Optional[str], ArgField(description="composite")] = None,
+        twice: Annotated[str, ArgField(description="first"), ArgField(description="second")] = "",
+        computed: Annotated[str, ArgField(description=f"{LOCAL}")] = "",
+        called: Annotated[str, ArgField(description=text_of(LOCAL))] = "",
+        overruled: Annotated[str, ArgField(description="first"), ArgField(description=f"{LOCAL}")] = "",
+        silent: Annotated[str, ArgField(max_length=3), "a note"] = "",
+    ) -> str: ...
+"""
+
+
+def test_an_argument_text_is_resolved_like_a_tools_and_left_out_when_it_cannot_be(tmp_path):
+    """A literal, a constant of the module, one of another module; the last of two, as pydantic
+    does. An f-string or a call is no text: the key is absent, and nothing stands in for it."""
+    pkg = _plant(tmp_path)
+    server = pkg / "alpha" / "arguments.py"
+    server.write_text(_ARGUMENTS_WITH_A_TEXT, encoding="utf-8")
+    (probe,) = read_tool_surface(server, pkg)
+    empty = {"annotation": "str", "type": "string", "default": ""}
+    assert probe.input_schema["properties"] == {
+        "bare": {"annotation": "str", "type": "string"},
+        "literal": {"annotation": "str", "type": "string", "description": "two pieces"},
+        "local": {"annotation": "int", "type": "integer", "description": "the local text",
+                  "default": 3},
+        "shared": {"annotation": "bool", "type": "boolean", "description": "shared text!",
+                   "default": False},
+        "composite": {"annotation": "Optional[str]", "description": "composite", "default": None},
+        "twice": {**empty, "description": "second"},
+        "computed": empty, "called": empty, "overruled": empty, "silent": empty}
+    assert probe.input_schema["required"] == ["bare", "literal"]
 
 
 def test_a_server_that_does_not_parse_is_reported_never_an_empty_surface(tmp_path):
