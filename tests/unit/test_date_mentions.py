@@ -17,11 +17,11 @@ These pin:
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 
 import pytest
 
-from cogno_praxis.scheduler import SchedulerError, SchedulerService, date_mentions
+from cogno_praxis.scheduler import SchedulerError, SchedulerService, date_mentions, format_date, service
 from cogno_praxis.scheduler.store import InMemoryAppointmentStore
 
 
@@ -622,8 +622,8 @@ def test_one_day_said_with_its_hours_or_its_weekday_is_still_read(sentence, expe
     ("segunda 16", "2026-03-16"), ("sexta, 20", "2026-03-20"), ("sexta 20 às 10h", "2026-03-20"),
     ("Monday the 16th", "2026-03-16"), ("Monday, 16", "2026-03-16"), ("el lunes 16", "2026-03-16"), ("viernes, 20", "2026-03-20"),
     ("segunda 16 pode ser?", "2026-03-16"), ("Monday 16 works", "2026-03-16"), ("segunda 16\nPessoas: 4", "2026-03-16"),
-    ("sexta 10", "2026-04-10"), ("Saturday the 4th of next month", "2026-04-04"),
-    ("sexta 6", "2026-03-06"), ("terça 5", "2026-05-05"),                  # today, and 60 days from it
+    ("sexta 3", "2026-04-03"), ("Saturday the 4th of next month", "2026-04-04"),
+    ("sexta 6", "2026-03-06"), ("domingo 5", "2026-04-05"),                # today, and 30 days from it
     ("segunda 9 às 10", "2026-03-09"),                                     # the next one, whatever the 10 is
     ("segunda 4 ou 5 pessoas", "2026-03-09"), ("segunda 10 e meia", "2026-03-09"), ("terça 9 e vinte", "2026-03-10"),
     ("terça 30 min", "2026-03-10"),
@@ -634,9 +634,23 @@ def test_a_weekday_with_its_day_of_the_month_is_that_day(sentence, expected):
     assert _svc(_MARCH_6).resolve_date(sentence) == expected
 
 
-def test_a_weekday_and_a_number_that_agree_too_far_ahead_are_no_day():
-    assert date_mentions("quarta 6", date(2026, 3, 6)) == []                # 6 May is 61 days from there
-    assert date_mentions("quarta 6", date(2026, 3, 7)) == [date(2026, 5, 6)]
+@pytest.mark.parametrize("sentence,said_on", [
+    ("segunda 6", "2026-03-06"), ("sexta 10", "2026-03-06"), ("terça 5", "2026-03-06"),      # 31, 35 and 60 days ahead
+    ("segunda 3", "2026-06-25"), ("lunes 3", "2026-06-25"), ("sexta, 7", "2026-06-25"), ("Monday 5", "2026-08-20"),
+])
+def test_a_weekday_and_a_number_that_agree_too_far_ahead_are_no_day(sentence, said_on):
+    """«segunda 3», said on 25 June, was Monday 3 August. The person may mean the next Monday, at 3."""
+    today = date.fromisoformat(said_on)
+    assert date_mentions(sentence, today) == []
+    with pytest.raises(SchedulerError, match="ASK"):
+        _svc(today).resolve_date(sentence)
+
+
+def test_a_weekday_and_its_number_are_read_on_every_day_of_the_window_and_on_none_after_it():
+    for ahead in range(2 * service._NUMBERED_WEEKDAY_DAYS + 1):
+        day = _MARCH_6 + timedelta(days=ahead)
+        said = f"{format_date(day).split(',')[0]} {day.day}"
+        assert date_mentions(said, _MARCH_6) == ([day] if ahead <= service._NUMBERED_WEEKDAY_DAYS else []), (said, ahead)
 
 
 # ── a second day said by its number alone ────────────────────────────────────────────────

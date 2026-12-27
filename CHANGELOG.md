@@ -446,7 +446,7 @@ already has.
   When two years are possible («15 de abril, 2027 convidados», «15/04, 2027», «15 de abril de 27») no date is
   read. A weekday right beside a date is that date: «segunda, 16 de março» was the next Monday. With another word
   between them they are two days, «quarta ou 15/04», and a list has both of its days: «15 e 16 de abril» was the
-  16th. A weekday with its day of the month is that day, when the two agree in the next 60 days: «segunda 16» was
+  16th. A weekday with its day of the month is that day, when the two agree in the next 30 days: «segunda 16» was
   the next Monday. A weekday that is not for certain the next one is no day: «na outra terça» and, on a Monday,
   «semana que vem, na terça», which was the day after. A text that names a day no rule can tell is not read at
   all: «quarta, 1º de abril», «terça, dia 14 do mês que vem», «sexta, 17/04 ou 18» and «third Friday in July» were

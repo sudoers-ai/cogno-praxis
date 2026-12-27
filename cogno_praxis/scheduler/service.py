@@ -613,6 +613,8 @@ _HOUR_BEFORE_RE = re.compile(
 #: A month that a small word names. With no day of its own in the text it leaves a weekday in doubt: «terça, vinte e
 #: quatro de novembro», «the third Saturday in July».
 _OF_A_MONTH_RE = re.compile(r"\b(?:del?|em|en|in|of)\s+(?P<word>" + _any_of(MONTHS) + r")\b")
+#: How many days ahead «segunda 16» may be and still be read as that day. Any further, the person is asked.
+_NUMBERED_WEEKDAY_DAYS = 30
 
 
 def _next_weekday(weekday: int, today: date) -> date:
@@ -621,8 +623,10 @@ def _next_weekday(weekday: int, today: date) -> date:
 
 
 def _numbered_weekday(weekday: int, number: int, today: date) -> Optional[date]:
-    """The day with that ``date.weekday()`` and that day of the month, today or in the next 60 days: «segunda 16»."""
-    days = (today + timedelta(days=ahead) for ahead in range(61))
+    """The day with that ``date.weekday()`` and that day of the month, today or in the next
+    :data:`_NUMBERED_WEEKDAY_DAYS` days: «segunda 16». «segunda 3», said on 25 June, is none: the first one is 3 August,
+    and the 3 may be an hour of the next Monday."""
+    days = (today + timedelta(days=ahead) for ahead in range(_NUMBERED_WEEKDAY_DAYS + 1))
     return next((day for day in days if day.day == number and day.weekday() == weekday), None)
 
 
@@ -842,10 +846,9 @@ def date_mentions(text: str, today: date) -> "list[date]":
     weekday names, numeric dd/mm, ISO, and written "9 de julho", in Portuguese, English and
     Spanish) PLUS "dia N", each BY WHOLE WORD, and resolves each with `resolve_date`'s own rules
     (the next weekday strictly after today; a bare day/month that rolls to today-or-later). It is
-    the host's reader for "the date the contact asked for" (`cogno_host.asked_clock`), which applies
-    its own "exactly one date" rule to the list. The whole-word reading and the pt collision guard
-    are the difference from `resolve_date`, which reads by sub-string the single expression a model
-    hands it."""
+    the host's reader for "the date the contact asked for", and the host applies its own "exactly one
+    date" rule to the list. The whole-word reading and the pt collision guard are the difference from
+    `resolve_date`, which reads by sub-string the single expression a model hands it."""
     return _days_named(text, today) or []
 
 
