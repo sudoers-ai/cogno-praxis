@@ -96,6 +96,10 @@ two, and hands the one it finds to `value_of`:
 | «R$ 1.250», «1.250.000» | 1250 and 1250000: dots in groups of three are thousands |
 | «1,250» | 1.25: a comma alone is the decimal point, as in Portuguese |
 | «150 ou 200», «1.2.3» | nothing. The tool says to ask for the amount |
+| «2 mil», «1,5k», «3 milhões» | nothing either: the word multiplies the figure, and the figure alone is another amount |
+
+**Known limits:** an amount that begins in words is read by its figure alone, so «mil e 500» is recorded as 500.
+So is a figure beside a multiple that is not in the list of the reader: «1 bilhão» is recorded as 1.
 
 `cogno_praxis.declared_values` (next section) reads the same way, except that «1,250» is 1250 there: the
 rules of a business may be written in either grammar, and the value is only compared. An amount a tool prints

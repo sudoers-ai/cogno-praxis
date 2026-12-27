@@ -45,7 +45,8 @@ def test_several_numbers_are_refused_instead_of_concatenated(raw, used_to_record
     assert used_to_record not in msg.replace(",", "")
 
 
-@pytest.mark.parametrize("raw", ["150 ou 200", "abc", "R$ ", "", "-50", "0", "1.2.3"])
+@pytest.mark.parametrize("raw", ["150 ou 200", "abc", "R$ ", "", "-50", "0", "1.2.3",
+                                 "2 mil", "R$ 1,5 mil", "1k", "3 milhões"])
 def test_every_refusal_tells_the_model_to_ask(raw):
     """The reason must say what to DO. An error naming only the accepted FORMS gets the same
     wrong input reworded — the ``resolve_date`` lesson, already written into ``math``'s error.
@@ -70,6 +71,30 @@ def test_the_refusal_forbids_approximating_by_name():
         assert forbidden in str(exc.value)
 
 
+# ── a word that multiplies the figure ─────────────────────────────────────────────────
+@pytest.mark.parametrize("raw", [
+    "2 mil", "2mil", "R$ 2 MIL", "2 mil reais", "2,5 mil", "2 mil e 500", "2 mil e quinhentos",
+    "dois mil", "dois mil e quinhentos", "1 milhão", "1 milhão e meio", "2,5 milhões", "1 mi",
+    "1,5k", "10 K", "1 millón", "3 millones", "5 thousand", "2 million",
+])
+def test_an_amount_with_a_multiple_is_never_recorded_as_its_figure(raw):
+    """«2 mil» was R$ 2,00 in the books. This reader does not multiply: it refuses, and asks."""
+    svc = BookkeeperService()
+    for add in (svc.add_income, svc.add_outcome):
+        with pytest.raises(BookkeeperError, match="ASK the user"):
+            add("material", raw, "identity-synthetic-1")
+    summary = svc.get_summary("identity-synthetic-1", "")
+    assert (summary["income_count"], summary["outcome_count"]) == (0, 0)
+
+
+def test_a_search_by_a_multiple_does_not_find_its_figure():
+    """«2 mil» found the entry of R$ 2,00, and proposed to remove it."""
+    svc = BookkeeperService()
+    svc.add_outcome("coffee", "2,00", "identity-synthetic-1")
+    assert svc.search("2 mil", "identity-synthetic-1", "") == []
+    assert svc.remove_by_search("2 mil", "identity-synthetic-1").proposal is None
+
+
 # ── the negative twin — a valid argument is NOT asked about ───────────────────────────
 VALID = [
     (150, 150.0), (150.5, 150.5), ("150", 150.0),
@@ -78,6 +103,8 @@ VALID = [
     ("89,90", 89.90),                  # comma decimal
     ("R$100,50", 100.50),              # no space after the symbol
     ("1.500,50 (aprox)", 1500.50),     # one figure, words around it
+    ("R$ 2.000,00 (dois mil reais)", 2000.0),     # the same amount again, in words
+    ("45 kits", 45.0),                 # «k» and «mi» multiply only as whole words
 ]
 
 

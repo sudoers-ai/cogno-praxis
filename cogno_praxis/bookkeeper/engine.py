@@ -48,6 +48,8 @@ UNIT_DEFAULT = "BRL"
 # error in ``server.py``); what the model must do here is ASK, because the missing fact is the
 # user's and nobody else has it.
 _NUMBER_RUN = re.compile(r"\d(?:[\d.,]*\d)?")
+#: «2 mil», «1,5k»: the word multiplies the figure, and the figure alone would be recorded.
+_A_MULTIPLE = re.compile(r"\d\s*(?:k|mil|mi|milhao|milhoes|thousand|millions?|millon|millones)\b")
 
 #: Tail of every refusal on the recording path — the model's next move is a QUESTION.
 _ASK_DONT_GUESS = (
@@ -99,7 +101,7 @@ def parse_amount(raw: object) -> float:
             raise BookkeeperError(
                 f"{raw!r} names {len(runs)} numbers ({', '.join(runs)}), so there is no single "
                 "amount to record." + _ASK_DONT_GUESS)
-        value = value_of(runs[0], lone_comma="decimal")
+        value = None if _A_MULTIPLE.search(_fold(text)) else value_of(runs[0], lone_comma="decimal")
         if value is None:
             raise BookkeeperError(f"invalid amount: {raw!r}." + _ASK_DONT_GUESS)
         amount = -float(value) if negative else float(value)

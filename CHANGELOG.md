@@ -429,6 +429,9 @@ already has.
   upgrade.** `docs/COORDINATOR.md`, «The numbers the pay rules declare».
 - **`scheduler`**: the total of `list_services` has a dot between its thousands, as every other amount of the
   package: «R$ 1.250,00», where it was «R$ 1250,00». Under a thousand it has the same bytes.
+- **`bookkeeper.parse_amount`** refuses an amount whose figure a word multiplies («2 mil», «1,5k», «3 milhões»),
+  and the tool says to ask for it as one number. It recorded the figure alone, R$ 2,00 for «2 mil», and a search
+  or a removal by «2 mil» found that entry.
 - **`date_mentions` and `resolve_date`** read the short Portuguese months («15 de abr») and Spanish: its
   months, its weekdays, «hoy», «mañana» and «pasado mañana». «dia 15 de abr» was the 15th of the current
   month, a wrong date and not a missing one. «ago», «set», «out» and «dez» are months only after «de» or
