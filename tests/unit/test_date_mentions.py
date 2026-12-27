@@ -634,6 +634,47 @@ def test_a_weekday_with_its_day_of_the_month_is_that_day(sentence, expected):
     assert _svc(_MARCH_6).resolve_date(sentence) == expected
 
 
+@pytest.mark.parametrize("sentence,expected", [
+    ("mesa sexta 20 pessoas 20h", "2026-03-13"), ("sexta, 3 adultos 19:30", "2026-03-13"),
+    ("segunda 16 convidados 20:00", "2026-03-09"), ("Friday 20 people 8pm", "2026-03-13"),
+    ("Friday 3 guests 7-ish", "2026-03-13"), ("terça 17 min 9h30", "2026-03-10"), ("quarta 1 pessoa 20h", "2026-03-11"),
+    ("quinta, 19 reais 10 da manhã", "2026-03-12"), ("na próxima sexta 3 pessoas 10h", "2026-03-13"),
+    ("sexta, 20/03, 4 pessoas 20h", "2026-03-20"), ("Friday 3-ish", "2026-03-13"), ("Friday 3-ish, 4 people", "2026-03-13"),
+    ("sexta 20% de desconto", "2026-03-13"),
+])
+def test_a_count_before_its_hour_is_no_day_of_the_month(sentence, expected):
+    """Every one of these numbers is the day of that weekday in the next 30 days. «sexta 20 pessoas 20h» was Friday the
+    20th, a week after the day that was asked for."""
+    assert date_mentions(sentence, _MARCH_6) == [date.fromisoformat(expected)]
+    assert _svc(_MARCH_6).resolve_date(sentence) == expected
+
+
+@pytest.mark.parametrize("sentence", [
+    "sexta 3 adultos 2 crianças", "sexta 3 pessoas: Ana e Beto", "Friday 3 children 8pm", "sexta 20 cortes 10h",
+    "sexta 20 unhas 15h", "Friday 20 class 8pm", "quarta 1 corte 10h", "quarta 1 corte: João", "quarta 1 hora 10h",
+    "sexta 20 lá pelas 20h", "Friday 3 in the afternoon", "Friday 3 at night", "sexta 20 30", "viernes 20 00",
+    "sexta, 20 99999-0000", "sexta 3 + 1 criança", "sexta 3, 4 ou 5h", "Friday 3, 4 or 5 pm", "sexta 3 – 4h", "sexta 3 - 4h",
+    "sexta 3 / 4h",
+])
+def test_a_number_that_may_be_the_day_or_not_is_a_question(sentence):
+    """It may be a count, an hour or a telephone, and the weekday with that number was answered."""
+    assert date_mentions(sentence, _MARCH_6) == []
+    with pytest.raises(SchedulerError, match="ASK"):
+        _svc(_MARCH_6).resolve_date(sentence)
+
+
+@pytest.mark.parametrize("sentence", [
+    "sexta 20 10h", "sexta 20 9h30", "sexta 20 19:30, 4 pessoas", "Friday 20 9-11 am", "Friday 20 7-ish",
+    "sexta 20 das 10 às 12", "sexta 20 pelas 10h", "Friday 20 from 10 to 12", "Friday 20 after 3 pm",
+    "Friday 20 before 3 pm", "Friday 20 until 6 pm", "Friday 20 till 6 pm", "sexta 20 horário 10:00", "Friday 20 time 10:00",
+    "sexta 20 4 pessoas", "sexta 20 4 pessoas 20h", "Friday 20 in the morning", "sexta 20 hora 10",
+    "sexta 20, 9 ou 10h", "sexta 20 – 10h", "sexta 20 / 10h", "sexta 20 + corte",
+])
+def test_the_day_of_the_month_stays_the_day_before_its_hour(sentence):
+    assert date_mentions(sentence, _MARCH_6) == [date(2026, 3, 20)]
+    assert _svc(_MARCH_6).resolve_date(sentence) == "2026-03-20"
+
+
 @pytest.mark.parametrize("sentence,said_on", [
     ("segunda 6", "2026-03-06"), ("sexta 10", "2026-03-06"), ("terça 5", "2026-03-06"),      # 31, 35 and 60 days ahead
     ("segunda 3", "2026-06-25"), ("lunes 3", "2026-06-25"), ("sexta, 7", "2026-06-25"), ("Monday 5", "2026-08-20"),

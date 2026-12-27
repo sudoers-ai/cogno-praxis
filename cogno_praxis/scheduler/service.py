@@ -128,6 +128,8 @@ _OF_THIS_CENTURY = r"(?=20[2-9]\d)"
 #: does not: "lunes 16 Hora: 10:00".
 _OF_THE_DAY = r"\s+(?:(?:da|de\s+la)\s+(?:manha|manana|tarde|noite|noche|madrugada)|del\s+mediodia)\b"
 _AN_HOUR = r"(?::|[ \t]*(?:am|pm|hs?|hrs?|horas)\b(?![ \t]*:)|" + _OF_THE_DAY + r")"
+#: A number with its own mark of an hour: «20h», «20:00», «9h30», «9-11 am», «7-ish».
+_A_MARKED_HOUR = r"\d{1,2}(?:[.\-]\d{1,2})?(?:" + _AN_HOUR + r"|h\d|-ish\b)"
 #: Four digits that count nothing: «15 de abril, 2050 reais», «2050,00» and «2030 pessoas» are no year. What
 #: they count is on their line, and it is no label: «15 de abril de 2027 Hora: 10:00» keeps its year. Two
 #: digits that are an hour are no cents: «15 de abril de 2027,10 horas». From 2040 on, too far to be booked,
@@ -505,25 +507,37 @@ _MENTION_REL_RE = re.compile(
 _AN_ORDINAL = (r"(?:semanas?(?!\s+" + _THAT_COMES + r")|quinzena|metade|consulta|sessao|dose|aula|etapa|fase|parcela"
                r"|(?:" + "|".join(_WEEKDAYS) + r")(?:[-\s]feira)?\s+d[eo])\b")
 #: The words that may follow the day of the month beside a weekday: «segunda 16 às 10h», «Monday 16 works», «segunda 16
-#: pode ser?». A label may too: «segunda 16 Hora: 10:00».
+#: pode ser?», «segunda 16 das 10 às 11», «segunda 16 Hora: 10:00». No other word may stand before a number or a colon: in
+#: «sexta 2 adultos 1 criança», «sexta 2 cortes 10h» and «sexta 1 hora 10h» the first number may be a count.
 _GOES_ON = (r"(?!por\s+(?:pessoa|persona|mes)\b)"
             r"(?:(?:as|a\s+las?|at|com|con|for|if|in|na|no|on|para|por|pra|se|si|with|please|thanks|obrigad[oa]|gracias"
             r"|can|could|do|is|ok|will|works?|would|esta|fica|hay|pode|podemos|posso|puede|puedo|queda|quero|quiero"
             r"|serve|ta|tambem|tambien|tem|tiene|tienen|too|e[mn](?!\s+p[ou]nto))\b"
             r"|d[aeo]l?\b(?!\s+(?:" + _ANY_MONTH + r")\b)"
-            r"|(?!(?:" + _JOINS + r")\b)[a-z]+[ \t]*[:\d])")
+            r"|(?:(?<!\b1 )hora|horas|horario|time|das|pelas|from|after|before|until|till)[ \t]*[:\d])")
+#: A count for certain, though its hour stands right after it: «2 pessoas 20h», «30 min 9h30», «50 reais 10h». Any other
+#: word may be what the hour is for: «terça 20 unhas 15h».
+_A_COUNT_AND_AN_HOUR = (
+    r"[ \t]+(?:people|pax|pessoas?|personas?|persons?|(?:convidad|invitad)[oa]s?|guests?|adult[oa]?s?|min(?:uto)?s?"
+    r"|minutes?|" + _MONEY_WORD + r")[ \t]+" + _A_MARKED_HOUR)
 #: What the number beside a weekday is, when it is no day of the month: an hour («segunda 10h», «segunda 10 e meia»,
-#: «sexta, 4 ou 5 da tarde», «Monday 10 to 11 am»), a date («segunda 16/03») or a count («segunda 4 pessoas», «segunda 4
-#: ou 5 pessoas»).
+#: «sexta, 4 ou 5 da tarde», «Monday 10 to 11 am», «Friday 7-ish»), a date («segunda 16/03») or a count («segunda 4
+#: pessoas», «segunda 4 ou 5 pessoas»).
 _NO_DAY_NUMBER = (r"(?!(?:\s+(?:o|or|ou|to)\s+\d{1,2})?" + _AN_HOUR
-                  + r"|\s+(?:e\s+(?:mei[oa]|quinze|vinte|trinta)|y\s+(?:medi[oa]|cuarto|veinte|treinta))\b"
+                  + r"|-ish\b|[ \t]*%|\s+(?:e\s+(?:mei[oa]|quinze|vinte|trinta)|y\s+(?:medi[oa]|cuarto|veinte|treinta))\b"
                   r"|[/.,\-]\d|\s+(?:(?:del?|of)\s+)?(?:" + _ANY_MONTH + r")\b"
                   r"|(?![ \t]+" + _GOES_ON + r")(?:\s+(?:" + _JOINS + r")\s+\d{1,2})?"
-                  r"(?:" + _MONEY + "|" + _MAY_COUNT + r"))")
-#: The day of the month beside a weekday: «segunda 16», «Monday the 16th», «lunes, 16». Before any other word it may be
-#: that day or not: ``digits``.
+                  r"(?:" + _MONEY + "|" + _MAY_COUNT + "|" + _A_COUNT_AND_AN_HOUR + r"))")
+#: A bare number may be the hour of the next one, or open a telephone or a sum: «Friday 9 in the morning», «sexta 9 30»,
+#: «sexta, 11 99999-0000», «sexta 2 + 1 criança». Before a marked hour or a count it is not: «sexta 20 10h», «sexta 20 4
+#: pessoas».
+_NO_LOOSE_HOUR = (r"(?:(?<=[23]\d)|(?<=1[3-9])|(?![ \t]+(?:in\s+the\s+(?:morning|afternoon|evening)|at\s+night)\b))"
+                  r"(?![ \t]*\+[ \t]*\d|[ \t]+(?!" + _A_MARKED_HOUR + r")\d+(?!\d|" + _MONEY + "|" + _MAY_COUNT + "|"
+                  + _A_COUNT_AND_AN_HOUR + r"))")
+#: The day of the month beside a weekday: «segunda 16», «Monday the 16th», «lunes, 16». Before any other word, or where
+#: it may be an hour, it may be that day or not: ``digits``.
 _ITS_NUMBER = (r",?\s+(?:the\s+(?P<nth>\d{1,2})(?:st|nd|rd|th)\b|(?:the\s+)?(?P<number>\d{1,2})(?:(?:st|nd|rd|th)\b"
-               r"|\b" + _NO_DAY_NUMBER + r")(?![ \t]+(?!" + _GOES_ON + r")[a-z]))")
+               r"|\b" + _NO_DAY_NUMBER + _NO_LOOSE_HOUR + r")(?![ \t]+(?!" + _GOES_ON + r")[a-z]))")
 #: What follows a weekday that is still to come and is not simply the next one: «sexta-feira santa», «Friday after
 #: next», «primeira segunda de abril».
 _ANOTHER_DAY = (r"(?:sant[ao]|d[eo]\s+mes|after\s+next|of\s+the\s+month|(?:de|of)\s+(?:" + _any_of(MONTHS) + r"))\b")
@@ -578,9 +592,10 @@ _SPANISH_WEEKDAY_RE = re.compile(
     + r"|(?P<digits>(?:,?\s+|\s*/\s*)\d{1,2}\b(?!" + _AN_HOUR + r")))?")
 #: Those digits are a day of the month: «sexta 27 à tarde», and not «viernes 2 personas» nor «sexta, 1 corte».
 _ITS_OWN_DAY_RE = re.compile(r"\D*(?!1[ \t]+[a-z])(\d{1,2})(?:(?:st|nd|rd|th)\b|\b" + _NO_DAY_NUMBER + r")")
-#: What leaves that number in doubt: it may begin the hours of the weekday («segunda 8 às 10h»), or the text names a
-#: year or a month («sexta 5, ano que vem»).
-_UNTIL_RE = re.compile(r"\s*(?:a|as|a\s+las|ate|hasta|para|pra|to|until|till|-)\s*(\d{1,2})(?!\d)")
+#: What leaves that number in doubt: it may begin the hours of the weekday («segunda 8 às 10h», «segunda 8, 9 ou 10h»),
+#: or the text names a year or a month («sexta 5, ano que vem»).
+_UNTIL_RE = re.compile(r"\s*(?:a|as|a\s+las|ate|hasta|para|pra|to|until|till|[\-–—/]"
+                       r"|,(?=\s*\d{1,2}(?:\s*,\s*\d{1,2})*\s+(?:ou?|or|e|y|and)\s))\s*(\d{1,2})(?!\d)")
 _YEAR_OR_MONTH_RE = re.compile(r"\b(?:(?:19|20)\d\d|ano|year|mes|month)\b")
 #: What may stand between a weekday and the date that it belongs to: «sexta-feira (17/04)», «sexta de manhã, dia 17/04»,
 #: «17/04 às 10h, na sexta». With any other word between them they are two days: «quarta ou 08/04», «8/7 a quarta»,

@@ -859,7 +859,7 @@ every date of a sentence, and «dia 10» alone as the next 10th. In the three la
 | «15 o 16 de enero», «15 e 16 de abril», «mañana o pasado» | both days for `date_mentions`; `resolve_date` refuses, because they are no single day |
 | «hoy», «mañana», «pasado mañana», «el lunes» | the day, each as a whole word |
 | «a las 9 de la mañana», «¿mañana o tarde?», «el turno mañana» | no day: it is the morning, or may be |
-| «segunda 16», «sexta, 20 às 10h», «Monday the 16th», «el lunes 16» | the day with that number, when it falls on that weekday today or in the next 30 days. If not, no day. An hour or a count is no such number: «segunda 10h» and «segunda 4 pessoas» are the next Monday |
+| «segunda 16», «sexta, 20 às 10h», «Monday the 16th», «el lunes 16» | the day with that number, when it falls on that weekday today or in the next 30 days. If not, no day. An hour or a count is no such number: «segunda 10h», «segunda 4 pessoas» and «segunda 4 pessoas 20h» are the next Monday. When it may be that day or not, no day: «Friday 9 in the morning», «sexta 9 30», «sexta 2 adultos 1 criança», «sexta 2 cortes 10h» |
 | «los lunes», «el lunes pasado», «después del lunes», «el viernes de la próxima semana» | no day: it is not simply the next one |
 | «sexta passada», «na outra terça», «primeira segunda de abril», «minha segunda consulta», «todas as segundas» | no day either. «quarta-feira consulta» is a Wednesday |
 | «semana que vem, na terça», «terça semana que vem», «esta semana, quinta» | the next one, when it is of that week whether a week begins on Sunday or on Monday. If not, no day: said on a Monday, the first was the day after |
