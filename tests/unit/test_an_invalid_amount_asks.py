@@ -97,6 +97,7 @@ def test_an_amount_with_a_multiple_is_never_recorded_as_its_figure(raw):
     "150 reais e vinte centavos", "150 reais e meio", "R$ 150 (cento) e vinte",
     "50 centavos", "50¢", "50 cents", "10%", "10 por cento", "2 dúzias", "3 vezes", "3x", "metade de 150",
     "150 em dobro", "2 pau", "5 lucas", "1 barão", "3 millares",
+    "dois mil reais (200)", "três reais (2,00)", "dois ou três reais (2,00)", "um bilhão (1.000.000.000)",
     "1,250", "R$ 12,500", "0.500",                                          # no amount has three decimals
 ])
 def test_a_figure_that_is_not_all_of_the_amount_is_never_recorded(raw):
@@ -123,6 +124,9 @@ VALID = [
     ("R$ 2.000,00 (dois mil reais)", 2000.0),     # the same amount again, in words
     ("(dois mil reais) R$ 2.000,00", 2000.0),
     ("R$ 1.250.000,00 (um milhão, duzentos e cinquenta mil reais)", 1250000.0),
+    ("dois reais (2,00)", 2.0), ("dois mil reais (2.000,00)", 2000.0), ("150 cento e cinquenta", 150.0),
+    ("mil e quinhentos pesos: 1.500", 1500.0), ("two hundred fifty dollars, 250", 250.0),
+    ("um milhão e duzentos mil (1.200.000)", 1200000.0),
     ("45 kits", 45.0),                 # «k» and «mi» multiply only as whole words
     ("0,50 centavos", 0.5),            # its cents are written already
     ("150 dos convites", 150.0), ("20 do doce", 20.0),       # «dos» and «doce» are numbers in Spanish only

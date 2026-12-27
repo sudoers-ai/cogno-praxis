@@ -284,7 +284,7 @@ def test_a_morning_is_no_day(sentence):
     "los lunes", "cada martes", "un lunes", "algún viernes", "ningún lunes", "cualquier jueves",
     "el lunes pasado", "el pasado lunes", "el último lunes", "viernes santo",
     "el viernes de la próxima semana", "el primer lunes de abril", "el segundo martes del mes",
-    "el tercer jueves", "el cuarto viernes", "lunes 16", "el viernes, 20",
+    "el tercer jueves", "el cuarto viernes", "lunes 17", "el viernes, 21", "martes 2 personas",
     "después del lunes", "a partir del martes", "antes del viernes", "hasta el jueves",
     "desde el lunes hasta el viernes", "del lunes al viernes",
     "the smartest choice",                       # «martes» is inside
@@ -339,7 +339,7 @@ def test_a_weekday_of_another_day_is_a_second_day():
 
 
 @pytest.mark.parametrize("expression", [
-    "a las 9 de la mañana", "lunes 16", "lunes o martes", "the smartest choice", "10 out of 10", "15 out",
+    "a las 9 de la mañana", "lunes 17", "lunes o martes", "the smartest choice", "10 out of 10", "15 out",
     "del 15 al 20 de enero", "15 de enero al 20 de enero", "mañana o el 15 de enero o el 20 de enero",
     "15 o 16 de enero", "mañana o pasado", "hoy, día 10", "dia 10", "enero", "seg", "mon", "lun",
 ])
@@ -374,11 +374,11 @@ def test_a_year_after_a_slash_is_the_year(sentence, expected):
     ("lunes 10 am o martes", ["2026-03-09", "2026-03-10"]),
     ("el jueves 9 horas o el viernes", ["2026-03-12", "2026-03-13"]),
     ("el viernes 3 de la tarde", ["2026-03-13"]),
-    ("lunes 16", []),
+    ("lunes 16", ["2026-03-16"]),                               # the 16th, and no hour
 ])
 def test_the_hour_after_a_spanish_weekday_hides_no_day(sentence, expected):
-    """«martes 10» is a day of the month and is not read; «martes 10 am» is a Tuesday. Left out, it made
-    «lunes o martes 10 am» one day, the Monday."""
+    """«martes 10» is a day of the month; «martes 10 am» is a Tuesday. Left out, it made «lunes o martes 10 am»
+    one day, the Monday."""
     assert date_mentions(sentence, _MARCH_6) == [date.fromisoformat(d) for d in expected]
 
 
@@ -423,13 +423,13 @@ def test_an_hour_after_a_year_is_not_its_cents(sentence):
     assert date_mentions(sentence, _MARCH_6) == [date(2027, 4, 15)]
 
 
-@pytest.mark.parametrize("sentence", [
-    "lunes 16\nHora: 10:00", "lunes 16 Hora: 10:00", "el lunes 16 hora 10", "martes 17 Horas: 2",
-    "el jueves 19\nH 10:00",
+@pytest.mark.parametrize("sentence,expected", [
+    ("lunes 16\nHora: 10:00", "2026-03-16"), ("lunes 16 Hora: 10:00", "2026-03-16"), ("el lunes 16 hora 10", "2026-03-16"),
+    ("martes 17 Horas: 2", "2026-03-17"), ("el jueves 19\nH 10:00", "2026-03-19"),
 ])
-def test_a_label_does_not_turn_a_day_of_the_month_into_an_hour(sentence):
-    """«lunes 16» has its day of the month and is not read. Taken for an hour, it was the Monday before it."""
-    assert date_mentions(sentence, _MARCH_6) == []
+def test_a_label_does_not_turn_a_day_of_the_month_into_an_hour(sentence, expected):
+    """«lunes 16» has its day of the month. Taken for an hour, it was the Monday before it."""
+    assert date_mentions(sentence, _MARCH_6) == [date.fromisoformat(expected)]
 
 
 @pytest.mark.parametrize("sentence,expected", [
@@ -497,7 +497,8 @@ def test_a_weekday_beside_its_date_is_that_date(sentence, expected):
 
 
 @pytest.mark.parametrize("expression", [
-    "segunda 16", "Monday the 16th", "sexta 20 às 10h",                    # a day of the month, or an hour
+    "segunda 17", "Monday the 17th", "sexta, 21", "segunda 4 às 10",       # no such day soon, or from 4 to 10
+    "sexta 13, ano que vem", "lunes 13, 2027", "segunda 16, na semana que vem", "segunda 16 ou 17", "Monday 3rd floor",
     "primeira segunda de abril", "segunda sexta do mês", "sexta passada", "última sexta", "sexta-feira santa",
     "na outra terça", "domingo da semana que vem", "esta semana, quinta", "daqui a duas semanas, na terça",
     "segunda semana de abril", "minha segunda consulta", "todas as segundas", "daqui a duas terças",
@@ -510,6 +511,7 @@ def test_a_weekday_that_may_not_be_the_next_one_is_no_day(expression):
 
 @pytest.mark.parametrize("sentence", [
     "semana que vem, na terça", "terça, semana que vem", "terça-feira da próxima semana", "semana q vem na terça às 10h",
+    "terça semana que vem", "terça-feira semana que vem às 10h", "Tuesday next week", "martes semana que viene",
     "next week on Tuesday", "la próxima semana el martes",
 ])
 def test_a_weekday_of_next_week_is_read_only_when_the_next_one_is_of_it(sentence):
@@ -613,3 +615,25 @@ def test_a_year_that_may_count_something_is_a_question(sentence):
 def test_one_day_said_with_its_hours_or_its_weekday_is_still_read(sentence, expected):
     assert date_mentions(sentence, _MARCH_6) == [date.fromisoformat(expected)]
     assert _svc(_MARCH_6).resolve_date(sentence) == expected
+
+
+# ── a weekday with its day of the month ──────────────────────────────────────────────────
+@pytest.mark.parametrize("sentence,expected", [
+    ("segunda 16", "2026-03-16"), ("sexta, 20", "2026-03-20"), ("sexta 20 às 10h", "2026-03-20"),
+    ("Monday the 16th", "2026-03-16"), ("Monday, 16", "2026-03-16"), ("el lunes 16", "2026-03-16"), ("viernes, 20", "2026-03-20"),
+    ("segunda 16 pode ser?", "2026-03-16"), ("Monday 16 works", "2026-03-16"), ("segunda 16\nPessoas: 4", "2026-03-16"),
+    ("sexta 10", "2026-04-10"), ("Saturday the 4th of next month", "2026-04-04"),
+    ("sexta 6", "2026-03-06"), ("terça 5", "2026-05-05"),                  # today, and 60 days from it
+    ("segunda 9 às 10", "2026-03-09"),                                     # the next one, whatever the 10 is
+    ("segunda 4 ou 5 pessoas", "2026-03-09"), ("segunda 10 e meia", "2026-03-09"), ("terça 9 e vinte", "2026-03-10"),
+    ("terça 30 min", "2026-03-10"),
+])
+def test_a_weekday_with_its_day_of_the_month_is_that_day(sentence, expected):
+    """The two say one day when they agree. An hour or a count beside a weekday is no such number."""
+    assert date_mentions(sentence, _MARCH_6) == [date.fromisoformat(expected)]
+    assert _svc(_MARCH_6).resolve_date(sentence) == expected
+
+
+def test_a_weekday_and_a_number_that_agree_too_far_ahead_are_no_day():
+    assert date_mentions("quarta 6", date(2026, 3, 6)) == []                # 6 May is 61 days from there
+    assert date_mentions("quarta 6", date(2026, 3, 7)) == [date(2026, 5, 6)]

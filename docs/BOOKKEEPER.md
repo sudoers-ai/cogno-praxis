@@ -94,7 +94,7 @@ two, and hands the one it finds to `value_of`:
 |---|---|
 | «R$ 1.500,50», «1,500.50» | 1500.50: with both separators, the last one is the decimal point |
 | «R$ 1.250», «1.250.000» | 1250 and 1250000: dots in groups of three are thousands |
-| «R$ 2.000,00 (dois mil reais)» | 2000: the parenthesis says it again |
+| «R$ 2.000,00 (dois mil reais)», «dois mil reais (2.000,00)» | 2000: the words say it again. The second form is recorded only when the two are the same amount: «dois mil reais (200)» is nothing |
 | «150 ou 200», «1.2.3» | nothing. The tool says to ask for the amount |
 | «2 mil», «1,5k», «1 bilhão», «mil e 500», «um milhão 900», «150 ou vinte» | nothing either: a word multiplies the figure, or a number stands beside it in words, and the figure alone is another amount |
 | «50 centavos», «10%», «2 dúzias», «3 vezes», «metade de 150» | nothing: the word makes the figure something else |

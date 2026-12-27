@@ -433,7 +433,8 @@ already has.
   it as one number: a word multiplies it («2 mil», «1,5k», «1 bilhão»), a number stands beside it in words («mil e
   500», «150 ou vinte»), or a word makes it something else («50 centavos», «10%», «metade de 150»). It recorded the
   figure alone, R$ 2,00 for «2 mil», and a search or a removal by «2 mil» found that entry. «1,250» and «0.500» are
-  refused too: they were R$ 1,25 and R$ 500,00, and no amount has three decimals. «−150», with the typographic
+  refused too: they were R$ 1,25 and R$ 500,00, and no amount has three decimals. The same amount said twice is
+  read, «dois mil reais (2.000,00)». «−150», with the typographic
   sign, and «menos 150» were R$ 150,00, and are refused as «-150» always was.
 - **`date_mentions` and `resolve_date`** read the short Portuguese months («15 de abr») and Spanish: its
   months, its weekdays, «hoy», «mañana» and «pasado mañana». «dia 15 de abr» was the 15th of the current
@@ -445,7 +446,8 @@ already has.
   When two years are possible («15 de abril, 2027 convidados», «15/04, 2027», «15 de abril de 27») no date is
   read. A weekday right beside a date is that date: «segunda, 16 de março» was the next Monday. With another word
   between them they are two days, «quarta ou 15/04», and a list has both of its days: «15 e 16 de abril» was the
-  16th. A weekday that is not for certain the next one is no day: «segunda 16», «na outra terça» and, on a Monday,
+  16th. A weekday with its day of the month is that day, when the two agree in the next 60 days: «segunda 16» was
+  the next Monday. A weekday that is not for certain the next one is no day: «na outra terça» and, on a Monday,
   «semana que vem, na terça», which was the day after. A text that names a day no rule can tell is not read at
   all: «quarta, 1º de abril», «terça, dia 14 do mês que vem» and «third Friday in July» were the next one of that
   weekday. «às 9.10» is an hour, no 9 October. `resolve_date` refuses an expression with two days, where it

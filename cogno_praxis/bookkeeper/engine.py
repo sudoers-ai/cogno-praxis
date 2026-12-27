@@ -59,32 +59,66 @@ _A_PART = re.compile(
     r"|(?<![\d.,])\d+\s*(?:(?:centavos?|centimos?|ctvs?|cents?)\b|¢)"
     r"|[a-z]\s+(?:e|y|and)\s+\d|\d\s+(?:e|y|and)\s+[a-z]|\b(?:e|y|and)\s+(?:mei[oa]|medi[oa]|(?:a\s+)?half)\b"
     r"|\b(?:metade|mitad|half|dobro|doble|double|triplo|triple)\b")
+#: What a number in words is worth, in Portuguese, Spanish and English. «bilhão» and «billón» are not here: they are not
+#: the same number.
+_WORTH = {word: worth for worth, words in (
+    (1, "um uma un uno una one"), (2, "dois duas dos two"), (3, "tres three"), (4, "quatro cuatro four"),
+    (5, "cinco five"), (6, "seis six"), (7, "sete siete seven"), (8, "oito ocho eight"), (9, "nove nueve nine"),
+    (10, "dez diez ten"), (11, "onze once eleven"), (12, "doze doce twelve"), (13, "treze trece thirteen"),
+    (14, "catorze quatorze catorce fourteen"), (15, "quinze quince fifteen"),
+    (16, "dezesseis dezasseis dieciseis sixteen"), (17, "dezessete dezassete diecisiete seventeen"),
+    (18, "dezoito dieciocho eighteen"),
+    (19, "dezenove dezanove diecinueve nineteen"), (20, "vinte veinte twenty"), (21, "veintiun veintiuno"),
+    (22, "veintidos"), (23, "veintitres"), (24, "veinticuatro"), (25, "veinticinco"), (26, "veintiseis"),
+    (27, "veintisiete"), (28, "veintiocho"), (29, "veintinueve"), (30, "trinta treinta thirty"),
+    (40, "quarenta cuarenta forty"), (50, "cinquenta cincuenta fifty"), (60, "sessenta sesenta sixty"),
+    (70, "setenta seventy"), (80, "oitenta ochenta eighty"), (90, "noventa ninety"),
+    (100, "cem cento cien ciento hundred"), (200, "duzentos duzentas doscientos doscientas"),
+    (300, "trezentos trezentas trescientos trescientas"),
+    (400, "quatrocentos quatrocentas cuatrocientos cuatrocientas"),
+    (500, "quinhentos quinhentas quinientos quinientas"), (600, "seiscentos seiscentas seiscientos seiscientas"),
+    (700, "setecentos setecentas setecientos setecientas"), (800, "oitocentos oitocentas ochocientos ochocientas"),
+    (900, "novecentos novecentas novecientos novecientas"), (1000, "mil thousand"),
+    (1000000, "milhao milhoes millon millones million")) for word in words.split()}
 #: A number in words is one more part of the amount, or another amount, wherever it stands: «mil e 500», «mil + 50»,
 #: «two hundred 5», «150 ou vinte». Not here: «um», «one», «dos», «doce» and «once», which are other words as well.
-_NUMBER_WORDS = frozenset((
-    "dois duas tres quatro cinco seis sete oito nove dez onze doze treze catorze quatorze quinze dezesseis dezasseis "
-    "dezessete dezassete dezoito dezenove dezanove vinte trinta quarenta cinquenta sessenta setenta oitenta noventa "
-    "cem cento mil duzentos duzentas trezentos trezentas quatrocentos quatrocentas quinhentos quinhentas seiscentos "
-    "seiscentas setecentos setecentas oitocentos oitocentas novecentos novecentas "
-    "cuatro siete ocho nueve diez trece catorce quince dieciseis diecisiete dieciocho diecinueve veinte veintiun "
-    "veintiuno veintidos veintitres veinticuatro veinticinco veintiseis veintisiete veintiocho veintinueve treinta "
-    "cuarenta cincuenta sesenta ochenta cien ciento doscientos doscientas trescientos trescientas cuatrocientos "
-    "cuatrocientas quinientos quinientas seiscientos seiscientas setecientos setecientas ochocientos ochocientas "
-    "novecientos novecientas "
-    "two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen "
-    "nineteen twenty thirty forty fifty sixty seventy eighty ninety hundred thousand "
-    "milhao milhoes bilhao bilhoes trilhao trilhoes millon millones billon billones million billion trillion").split())
+_NUMBER_WORDS = (_WORTH.keys() - set("um uma un uno una one dos doce once".split())
+                 | set("bilhao bilhoes trilhao trilhoes billon billones billion trillion".split()))
 #: The amount said again, as a contract does: «R$ 2.000,00 (dois mil reais)».
 _SAID_AGAIN = re.compile(r"\([^()\d]*\)")
 #: «1,250», «0.500»: no amount has three decimals, and these group no thousands in Portuguese (see below).
 _THREE_DECIMALS = re.compile(r"\d{1,3},\d{3}|0\d{0,2}\.\d{3}")
 
 
+def _in_words(words: "list[str]") -> "Optional[int]":
+    """The one number that a text says in words, or ``None`` when it says none, several or one that is not read."""
+    numbers: "list[list[str]]" = [[]]
+    for word in words:
+        if word in _WORTH or word in _NUMBER_WORDS:
+            numbers[-1].append(word)
+        elif word not in ("e", "y", "and"):
+            numbers.append([])
+    said = [number for number in numbers if _NUMBER_WORDS.intersection(number)]     # «um» alone is an article
+    if len(said) != 1 or not _WORTH.keys() >= set(said[0]):
+        return None
+    total = part = 0
+    for word in said[0]:
+        worth = _WORTH[word]
+        if worth >= 1000:
+            total, part = total + (part or 1) * worth, 0
+        else:
+            part = (part or 1) * worth if word == "hundred" else part + worth
+    return total + part
+
+
 def _reads_whole(text: str, figure: str) -> bool:
     """Whether ``figure``, the one written in digits, is all of the amount that ``text`` names."""
     said = _SAID_AGAIN.sub(" ", _fold(text))
-    return not (_A_PART.search(said) or _NUMBER_WORDS.intersection(re.findall(r"[a-z]+", said))
-                or _THREE_DECIMALS.fullmatch(figure))
+    if _A_PART.search(said) or _THREE_DECIMALS.fullmatch(figure):
+        return False
+    words = re.findall(r"[a-z]+", said)
+    # The same amount twice is one: «dois mil reais (2.000,00)».
+    return not _NUMBER_WORDS.intersection(words) or _in_words(words) == value_of(figure, lone_comma="decimal")
 
 
 #: Tail of every refusal on the recording path — the model's next move is a QUESTION.
