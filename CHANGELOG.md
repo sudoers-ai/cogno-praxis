@@ -449,8 +449,8 @@ already has.
   16th. A weekday with its day of the month is that day, when the two agree in the next 60 days: «segunda 16» was
   the next Monday. A weekday that is not for certain the next one is no day: «na outra terça» and, on a Monday,
   «semana que vem, na terça», which was the day after. A text that names a day no rule can tell is not read at
-  all: «quarta, 1º de abril», «terça, dia 14 do mês que vem» and «third Friday in July» were the next one of that
-  weekday. «às 9.10» is an hour, no 9 October. `resolve_date` refuses an expression with two days, where it
+  all: «quarta, 1º de abril», «terça, dia 14 do mês que vem», «sexta, 17/04 ou 18» and «third Friday in July» were
+  the next one of that weekday. «às 9.10» is an hour, no 9 October. `resolve_date` refuses an expression with two days, where it
   answered with the first form it found. In all of these the person is asked. `docs/HOST_INTEGRATION.md`, §10.1,
   has the table.
 - **`format_date`** writes Spanish and English under every spelling of the language (`es_MX`, `en_US`). It

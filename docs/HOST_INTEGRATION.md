@@ -861,7 +861,7 @@ every date of a sentence, and «dia 10» alone as the next 10th. In the three la
 | «a las 9 de la mañana», «¿mañana o tarde?», «el turno mañana» | no day: it is the morning, or may be |
 | «segunda 16», «sexta, 20 às 10h», «Monday the 16th», «el lunes 16» | the day with that number, when it falls on that weekday today or in the next 60 days. If not, no day. An hour or a count is no such number: «segunda 10h» and «segunda 4 pessoas» are the next Monday |
 | «los lunes», «el lunes pasado», «después del lunes», «el viernes de la próxima semana» | no day: it is not simply the next one |
-| «sexta passada», «na outra terça», «primeira segunda de abril», «minha segunda consulta», «todas as segundas» | no day either |
+| «sexta passada», «na outra terça», «primeira segunda de abril», «minha segunda consulta», «todas as segundas» | no day either. «quarta-feira consulta» is a Wednesday |
 | «semana que vem, na terça», «terça semana que vem», «esta semana, quinta» | the next one, when it is of that week whether a week begins on Sunday or on Monday. If not, no day: said on a Monday, the first was the day after |
 | «segunda, 16 de março», «sexta dia 20» | the 16th, the 20th: a weekday right beside a date that falls on it is that date |
 | «quarta ou 15/04», «segunda, 17 de março», «quinta, 8-10» | two days: another word stands between them, the date falls on another weekday, or its digits may be the hours of that weekday |
@@ -871,9 +871,10 @@ every date of a sentence, and «dia 10» alone as the next 10th. In the three la
 | «15 de abril de 2027,15 pessoas», «15/04 de 2027», «15 de abril do ano que vem» | that day of that year |
 | «15 de abril, 2027 convidados», «15/04, 2027», «15 de abril de 27» | no date: two years are possible |
 | «1º de abril», «7th April», «vinte e quatro de novembro», «terça, dia 14 do mês que vem», «third Friday in July», «every Friday», «dia 3 de dez pessoas» | no date: the text names a day that these rules cannot tell |
+| «sexta, 17/04 ou 18», «segunda 16 a 20», «lunes 16, 17 y 18» | no date: the number alone is one more day. An hour or a count is none: «sexta, 17/04 às 10 ou 11, 4 pessoas» is the 17th |
 
 `resolve_date` is for one expression. It refuses a text with two days («5 de abr o el lunes», «hoje não dá, marca
-sexta»); `date_mentions` returns both. A day that cannot be told, one of the last two rows, leaves the whole text
+sexta»); `date_mentions` returns both. A day that cannot be told, one of the last three rows, leaves the whole text
 unread: with «quarta, 1º de abril» both refuse, because the next Wednesday alone would be another day.
 
 A short weekday («seg», «mon», «lun») is not read. The rule behind the table: a date that is not read is a
