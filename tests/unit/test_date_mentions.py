@@ -415,10 +415,11 @@ def test_a_label_after_a_date_does_not_take_its_year(sentence, expected):
 
 @pytest.mark.parametrize("sentence", [
     "15 de abril de 2027,10 horas", "15 de abril de 2027,10 da manhã", "15 de abril de 2027,08 da noite",
-    "15 April 2027,10 am", "15 de abril de 2027.10 de la mañana",
+    "15 April 2027,10 am", "15 de abril de 2027.10 de la mañana", "15 de abril de 2027,15h30",
+    "15 de abril de 2027,100 pessoas",
 ])
 def test_an_hour_after_a_year_is_not_its_cents(sentence):
-    """A comma with no space after it, as people type."""
+    """A comma with no space after it, as people type. Three digits are no cents either."""
     assert date_mentions(sentence, _MARCH_6) == [date(2027, 4, 15)]
 
 
