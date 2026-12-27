@@ -488,11 +488,11 @@ def _named_date(day: int, month: int, year: Optional[str], today: date) -> Optio
 # today-or-later logic `resolve_date` uses, so the pair can never disagree about what a single
 # expression means (pinned: `date_mentions("<expr>") == [resolve_date("<expr>")]`).
 #
-# The difference is the READING. `resolve_date` reads by SUB-STRING and takes the first match —
-# right for the one phrase a model passes it, wrong for a sentence: "a segunda opção às 10h"
-# would be Monday, "hoje não dá, marca para sexta" would be today. `date_mentions` reads each
-# mention BY WHOLE WORD and returns EVERY date, leaving the "exactly one" rule to the host. The
-# whole-word reading is what makes the pt collision guard possible: "segunda|terça|quarta|quinta|
+# The difference is the READING. `resolve_date` looks for its day by SUB-STRING — right for the one
+# phrase a model passes it, wrong for a sentence: "a segunda opção às 10h" would be Monday — and
+# refuses a text in which `date_mentions` finds two days: "hoje não dá, marca para sexta".
+# `date_mentions` reads each mention BY WHOLE WORD and returns EVERY date, leaving the "exactly one"
+# rule to the host. The whole-word reading is what makes the pt collision guard possible: "segunda|terça|quarta|quinta|
 # sexta" are ALSO ordinals, so a day word followed by `vez|opção|via|chance|parte` is NOT a day;
 # "dia N" with N outside 1–31 is not a day; and "sabadão" is not "sábado". The words only Spanish has
 # ("hoy", "mañana", "lunes") are whole words in both doors.
@@ -1806,7 +1806,8 @@ class SchedulerService:
         or a named month ("9 de julho", "15 de abr", "15 de enero"). A bare day/month with no
         year rolls to the year that puts it today-or-later. This exists because LLM date
         arithmetic is unreliable; the model calls this instead of guessing. Raises
-        ``SchedulerError`` when no date can be parsed (the caller then asks the user).
+        ``SchedulerError`` when no date can be parsed, when two are read and when one of them
+        cannot be told (the caller then asks the user).
 
         Also handles COUNTED relatives — "daqui a 3 dias", "em duas semanas", "in 10 days".
         The host's tool description advertised that family verbatim while the parser had no
