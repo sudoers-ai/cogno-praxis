@@ -163,6 +163,8 @@ NEIGHBOURS_AT_MAIN = {
     "coordinator/limits.txt": "693599819f703f755d863a5298caaba2573685fed63091f80690ada60dc7c8d0",
     "coordinator/scope.txt": "7a03422e0991306317e48df84a8fcd796c9eb507e5c7b4e0291fa8c401d7264b",
     "coordinator/system.txt": "5085d29f398179ea208eb2b81f28b2a51489004b12e6c7f2f3527f02dcee1e89",
+    # the second, shorter system text, like the scheduler's below
+    "coordinator/system_compact.txt": "8d52de278f8801f851f98b2bcf0539b4a30c23da9caf5b5bcdf897245ccd37c1",
     "coordinator/voice.txt": "21ca2bcf50fc42613687c6cb61f40ec6c0510b6384061a7c22bf8d45308b9ead",
     "interviewer/limits.txt": "02a8bc07cb85464f3ca8e0df28385329473429b0b479f92a29ec1b4dfad0f918",
     "interviewer/scope.txt": "b25231522c0c48c4658bbf5e1824cf9bc3fc544ecf02b0d09a2b0df1e815a921",
@@ -173,6 +175,8 @@ NEIGHBOURS_AT_MAIN = {
     # scheduler/system.txt: regenerated deliberately — a `{{SERVICES_CATALOG}}` host block was
     # added (the catalog step, filled host-side; empty renders byte-for-byte as before).
     "scheduler/system.txt": "4e00df4ee46cade9c804e2132ba6c74263dc611f19928a5eaf186ed434a92372",
+    # the second, shorter system text (test_compact_persona_texts.py); it changes on purpose only
+    "scheduler/system_compact.txt": "52a2ab7747336123e2a252b28d4dbeaff10e97e222185576ad4d0be7ee3f34bd",
     # scheduler/voice.txt: regenerated 2026-11-12, deliberately — the voice examples no longer
     # lend the reply a name, a title or a gender («a Dra. Tavorin» → «a profissional»).
     "scheduler/voice.txt": "f4c307a197f20ccacf1b877c2ac16c0d44c158471061dcc12a5e121586358ac9",

@@ -48,6 +48,34 @@ The prompts carry host-injected placeholders kept literal in the files: `{secret
 `{{ROLE_CAPABILITIES}}` / `{{TENANT_PERSONAS}}`. The host fills them (RBAC, identity,
 departments) when it renders the persona — the vertical knows none of it.
 
+### A shorter `system` text, on request (`version="compact"`)
+
+A persona may ship a second wording of its `system` text: `system_compact.txt`, which
+`system_meta.json` labels `compact`. `scheduler` and `coordinator` have one. cogno-persona's loader
+resolves the label:
+
+```python
+from cogno_persona.loader import list_versions, load_prompt
+
+load_prompt(prompts_dir, "system.txt")                      # the text a host reads today
+load_prompt(prompts_dir, "system.txt", version="compact")   # the shorter one
+list_versions(prompts_dir, "system.txt")                    # {"compact": {"file": …, "date": …, "note": …}}
+```
+
+- **It is off by default.** With no `version` the loader never looks at the map, and `system.txt` is
+  the file it was, byte for byte. There is no flag in this library.
+- **It renders the same way**: the placeholders and the blocks of `system.txt`, in the same order.
+  For the contact by reference (below) the slot is still `system`:
+  `by_reference("scheduler", "system", compact_text)`.
+- **One rule per line, and a line names its tool.** A host that filters tools by role can drop the
+  lines whose tools the role does not have, and what it drops is whole rules. The lines that name no
+  tool stay for every role; `tests/unit/test_compact_persona_texts.py` lists them.
+- **An unknown label answers `system.txt`**, and says so only in the log. A host that wants the short
+  text should check `list_versions` once, at start.
+- **A deployment whose executor is a local model keeps `system.txt`.** Measured on `qwen3:8b`,
+  shorter texts lost cases both times. Measure your own model over your own conversations before
+  turning it on: this library does not.
+
 ### The contact's name by reference (`cogno_praxis.contact_wording`)
 
 `{identity_label}` puts the contact's display name IN LINE, inside sentences of the persona's

@@ -86,6 +86,36 @@ the mapping in the old line's place, that the old line is gone, that the RULES l
 condition, that the file with the old line put back is `main`'s byte for byte, and that every
 other prompt of every vertical is unchanged.
 
+## A second, shorter wording of the text: `prompts/system_compact.txt`
+
+`prompts/system.txt` is the text a host reads, and it did not change. Beside it,
+`system_compact.txt` says the same rules once, one per line, and each line names the tool it is
+about, so a host that leaves out the lines of the tools a role does not have leaves out whole rules.
+**It is off until a host asks for it**, with
+`load_prompt(prompts_dir, "system.txt", version="compact")`: `system_meta.json` gives it that label
+([HOST_INTEGRATION.md](HOST_INTEGRATION.md), section 3).
+
+**A deployment whose executor is a local model keeps `system.txt`.** Measured on `qwen3:8b`, shorter
+texts lost cases both times.
+
+What the short text does not repeat is said elsewhere:
+
+- the arguments of each tool, and what they accept: the tool's own schema and text. That is where a
+  month in English («September») is.
+
+An annotation of a tool (`readOnlyHint`, `destructiveHint`) says nothing to a model: the host's gate
+reads it, and the model is offered a name, a text and a schema. So what a rule needs is in the text,
+and the word that decides it is in both (`DECIDES`, in the test below).
+
+One sentence breaks its line in the middle («não encontrei aulas / em nome de …»), and has to:
+`contact_wording.WORDINGS` finds its sentences by their exact text, the line break included, and a
+host that puts the contact's name by reference swaps them in this file too. The two deadline lines
+above are the same bytes in both texts.
+
+`tests/unit/test_compact_persona_texts.py` checks what a host relies on (the placeholders, the names
+of the tools, the lines that name none, the label), and the phrase tests of the coordinator's text run
+over both wordings.
+
 ## A `discipline` that names nothing is dropped and said (M6-c, 2026-09-30)
 
 `get_professor_schedule(discipline=…)` filters by subject, typo-tolerant

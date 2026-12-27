@@ -134,6 +134,12 @@ IN_LINE = {
     ("narrator", "system"): 1,
 }
 
+#: The second text of a slot, ``(vertical, slot, file stem)`` → how many of the SLOT's sentences it
+#: carries. A host swaps it as that slot (``by_reference("scheduler", "system", text)``), so it has no
+#: entry of its own in the table and every mention of the contact is a sentence the table has.
+SECOND_TEXTS = {("scheduler", "system", "system_compact"): 2,
+                ("coordinator", "system", "system_compact"): 3}
+
 PORTUGUESE = {"closer", "interviewer", "sdr", "seller", "aftersales", "narrator"}
 KEYS = sorted(AT_MAIN)
 
@@ -176,9 +182,12 @@ def test_control_the_template_is_byte_for_byte_the_one_of_main(key):
 
 
 def test_control_the_templates_that_name_the_contact_are_these_eighteen():
-    """…and the count per file is the declared table: 28 occurrences."""
+    """…and the count per file is the declared table: 28 occurrences. The second texts are counted
+    apart: each is another wording of one of these eighteen."""
     found = {(p.parent.parent.name, p.stem): p.read_text(encoding="utf-8").count(LABEL)
              for p in PKG.glob("*/prompts/*.txt")}
+    second = {(vertical, stem): found.pop((vertical, stem)) for vertical, _, stem in SECOND_TEXTS}
+    assert second == {(vertical, stem): n for (vertical, _, stem), n in SECOND_TEXTS.items()}
     naming = {k: n for k, n in found.items() if n}
     assert naming == IN_LINE
     assert sum(naming.values()) == 28 and len(naming) == 18
@@ -228,6 +237,25 @@ def test_by_reference_changes_the_paired_sentences_and_nothing_else(key):
         assert text.count(wording) == 1, wording
         text = text.replace(wording, today)
     assert hashlib.sha256(text.encode("utf-8")).hexdigest() == AT_MAIN[key]
+
+
+@pytest.mark.parametrize("key", sorted(SECOND_TEXTS), ids=lambda k: f"{k[0]}/{k[2]}")
+def test_the_second_text_of_a_slot_is_swapped_by_the_sentences_of_that_slot(key):
+    """Every mention of the contact sits in a sentence of the slot's table, written there exactly:
+    the swap leaves none in line, points at the name once, and taken back out gives the file."""
+    vertical, slot, stem = key
+    cw, text = _cw(), _text(vertical, stem)
+    carried = [pair for pair in cw.WORDINGS[(vertical, slot)] if pair.today in text]
+    assert [text.count(pair.today) for pair in carried] == [1] * SECOND_TEXTS[key]
+    assert text.count(LABEL) == SECOND_TEXTS[key]
+    swapped = cw.by_reference(vertical, slot, text)
+    assert swapped.count(LABEL) == 0 and swapped.count(REF) == 1
+    if cw.NAME_MARKER in swapped:
+        assert f"{cw.NAME_MARKER} stands for the contact's name" in swapped
+    for pair in carried:
+        assert swapped.count(pair.by_reference) == 1, pair.by_reference
+        swapped = swapped.replace(pair.by_reference, pair.today)
+    assert swapped == text
 
 
 def test_a_new_sentence_with_no_pair_is_seen():

@@ -23,7 +23,9 @@ module keeping that rule is one module away from breaking it. So every vertical 
 * its annotations are the ``ToolAnnotations(...)`` keywords written as literals;
 * its input schema is what the signature says without running it: the parameter names, which are
   required (no default), the literal defaults, the annotation AS WRITTEN, and the JSON type for the
-  four scalar annotations (``str``, ``int``, ``float``, ``bool``). FastMCP's own schema (pydantic)
+  four scalar annotations (``str``, ``int``, ``float``, ``bool``). An argument that carries its own
+  text, ``Annotated[X, Field(description=…)]``, is read as ``X`` with that ``description``, resolved
+  like a tool's; one that cannot be resolved is left out. FastMCP's own schema (pydantic)
   is richer for the composite ones; ``tests/unit/test_admin_service.py`` compares this reading
   with a real build of every vertical whose server can be built in-process, so the two cannot drift
   silently.
@@ -196,7 +198,30 @@ def _annotations(call: Optional[ast.Call]) -> "dict[str, Any]":
     return {}
 
 
-def _input_schema(fn: "ast.FunctionDef | ast.AsyncFunctionDef") -> "dict[str, Any]":
+def _unwrapped(node: ast.expr) -> "tuple[ast.expr, list[ast.expr]]":
+    """``Annotated[X, ...]`` as ``X`` and what follows it; any other annotation is itself."""
+    if isinstance(node, ast.Subscript) and isinstance(node.slice, ast.Tuple) and node.slice.elts:
+        head = node.value
+        name = head.id if isinstance(head, ast.Name) else (
+            head.attr if isinstance(head, ast.Attribute) else None)
+        if name == "Annotated":
+            return node.slice.elts[0], node.slice.elts[1:]
+    return node, []
+
+
+def _argument_text(metadata: "list[ast.expr]", strings: _StaticStrings, path: Path) -> Optional[str]:
+    """The ``description=`` an ``Annotated`` carries, or None: there is none, or it cannot be read
+    without running it. Of two, the last one, which is the one pydantic publishes."""
+    text: Optional[str] = None
+    for item in metadata:
+        for kw in item.keywords if isinstance(item, ast.Call) else []:
+            if kw.arg == "description":
+                text = strings.resolve(kw.value, path)
+    return text
+
+
+def _input_schema(fn: "ast.FunctionDef | ast.AsyncFunctionDef", strings: _StaticStrings,
+                  path: Path) -> "dict[str, Any]":
     args = fn.args
     positional = list(args.posonlyargs) + list(args.args)
     defaults: "dict[str, ast.expr]" = {}
@@ -210,12 +235,16 @@ def _input_schema(fn: "ast.FunctionDef | ast.AsyncFunctionDef") -> "dict[str, An
     for arg in positional + list(args.kwonlyargs):
         prop: "dict[str, Any]" = {}
         if arg.annotation is not None:
+            annotation, metadata = _unwrapped(arg.annotation)
             # A quoted annotation (a forward reference) is the same annotation, as written.
-            written = (arg.annotation.value if isinstance(arg.annotation, ast.Constant)
-                       and isinstance(arg.annotation.value, str) else ast.unparse(arg.annotation))
+            written = (annotation.value if isinstance(annotation, ast.Constant)
+                       and isinstance(annotation.value, str) else ast.unparse(annotation))
             prop["annotation"] = written
             if written in _SCALAR_TYPES:
                 prop["type"] = _SCALAR_TYPES[written]
+            text = _argument_text(metadata, strings, path)
+            if text is not None:
+                prop["description"] = text
         if arg.arg in defaults:
             value = _literal(defaults[arg.arg])
             if value is not _UNSET:
@@ -264,7 +293,8 @@ def read_tool_surface(server_path: Path, package_root: Path = PACKAGE_ROOT) -> "
         found.append((node.lineno, ToolInfo(name=name, description=description,
                                             description_resolved=resolved,
                                             annotations=_annotations(call),
-                                            input_schema=_input_schema(node))))
+                                            input_schema=_input_schema(node, strings,
+                                                                       server_path))))
     return tuple(tool for _, tool in sorted(found, key=lambda pair: pair[0]))
 
 

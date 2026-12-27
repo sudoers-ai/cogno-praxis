@@ -17,12 +17,16 @@ The Docker image builds from the same pinned wheels, so this shipped a persona w
 prompt was the empty string.
 
 This test derives the expectation from the FILESYSTEM rather than restating the list, so a new
-vertical is covered the day it is added instead of the day someone remembers.
+vertical is covered the day it is added instead of the day someone remembers. It compares every FILE
+of a ``prompts/`` directory with the patterns declared for it, not only the texts: a version map
+(``system_meta.json``) left out of the wheel is a second text nobody can ask for, with the same
+silence.
 """
 
 from __future__ import annotations
 
 import re
+from fnmatch import fnmatch
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent.parent
@@ -34,24 +38,33 @@ PKG = ROOT / "cogno_praxis"
 _ENTRY = re.compile(r'^"cogno_praxis\.(?P<name>[a-z_]+)"\s*=\s*\[(?P<globs>[^\]]*)\]', re.M)
 
 
-def _declared() -> set[str]:
+def _declared() -> "dict[str, list[str]]":
+    """vertical → the ``prompts/`` patterns of its entry."""
     text = (ROOT / "pyproject.toml").read_text()
     section = text.split("[tool.setuptools.package-data]", 1)
     assert len(section) == 2, "package-data section vanished — this test guards it"
     body = section[1].split("\n[", 1)[0]
-    return {m.group("name") for m in _ENTRY.finditer(body) if "prompts/" in m.group("globs")}
+    return {m.group("name"): re.findall(r'"(prompts/[^"]+)"', m.group("globs"))
+            for m in _ENTRY.finditer(body)}
 
 
-def _on_disk() -> set[str]:
-    return {p.parent.name for p in PKG.glob("*/prompts") if any(p.glob("*.txt"))}
+def _on_disk() -> "dict[str, list[str]]":
+    """vertical → the files of its ``prompts/`` directory, written the way a pattern names them."""
+    found: "dict[str, list[str]]" = {}
+    for path in sorted(PKG.glob("*/prompts/*")):
+        if path.is_file():
+            found.setdefault(path.parent.parent.name, []).append(f"prompts/{path.name}")
+    return found
 
 
 def test_every_vertical_with_prompts_declares_them_as_package_data():
     on_disk, declared = _on_disk(), _declared()
-    missing = on_disk - declared
+    assert any(f.endswith(".json") for files in on_disk.values() for f in files), "the control"
+    missing = [f"{vertical}/{f}" for vertical, files in on_disk.items() for f in files
+               if not any(fnmatch(f, glob) for glob in declared.get(vertical, []))]
     assert not missing, (
-        f"{sorted(missing)} ship prompt files that would NOT be installed from a wheel — add "
-        f'\'"cogno_praxis.<name>" = ["prompts/*.txt"]\' to [tool.setuptools.package-data]. '
+        f"{missing} would NOT be installed from a wheel — add the pattern to "
+        f'\'"cogno_praxis.<name>" = ["prompts/*.txt"]\' in [tool.setuptools.package-data]. '
         f"An editable install hides this; the wheel the image builds from does not."
     )
 
@@ -59,8 +72,10 @@ def test_every_vertical_with_prompts_declares_them_as_package_data():
 def test_no_stale_package_data_entry():
     """The mirror: an entry for a vertical that no longer ships prompts is dead config, and dead
     config is what makes the live entries easy to stop reading."""
-    stale = _declared() - _on_disk()
-    assert not stale, f"{sorted(stale)} declare prompts/*.txt but ship none"
+    on_disk = _on_disk()
+    stale = [f"{vertical}: {glob}" for vertical, globs in _declared().items() for glob in globs
+             if not any(fnmatch(f, glob) for f in on_disk.get(vertical, []))]
+    assert not stale, f"{stale} match no file on disk"
 
 
 #: Modules that shadow a stdlib name and are STILL HERE, each with the reason it has not bitten.

@@ -373,6 +373,16 @@ zero config. A company that needs a richer receptionist adds its **own** persona
 host-side (via cogno-persona), targeting this same `scheduler` capability and composing
 extra tool sources with `CompositeDispatcher` — **without** touching the scheduler.
 
+The SECRETARY's `system` text has a second, shorter wording beside the first,
+`system_compact.txt`: the same rules, each said once, one per line, and each line naming the tool it
+is about, so a host that leaves out the lines of the tools a role does not have leaves out whole
+rules. **It is off until a host asks for it** with
+`load_prompt(prompts_dir, "system.txt", version="compact")`; without `version`, `system.txt` is read
+as before. **A deployment whose executor is a local model keeps `system.txt`**: on `qwen3:8b`, shorter
+texts lost cases both times they were measured. See
+[`docs/HOST_INTEGRATION.md`](docs/HOST_INTEGRATION.md), section 3. The coordinator has one too, under
+the same label ([`docs/COORDINATOR.md`](docs/COORDINATOR.md)).
+
 ## Administrative changes awaiting a decision (no server, imported in process)
 
 **The charter of `cogno_praxis.admin` is wider than its two read-only tools.** The package also owns
@@ -1208,8 +1218,9 @@ so the EGO holds it for confirmation.
 > change is the storage owner's job (e.g. the host writes its own tenant config and re-injects
 > it on the next turn).
 - `prompts/` — the bundled **SECRETARY** persona slots (system / scope / limits / voice),
-  loaded by the host via `cogno-persona`. The capability is persona-agnostic; SECRETARY
-  is simply its default face.
+  loaded by the host via `cogno-persona`, and a second wording of the first
+  (`system_compact.txt`, labelled `compact` by `system_meta.json`), read only by a host that asks
+  for it. The capability is persona-agnostic; SECRETARY is simply its default face.
 
 A vertical's tool **wins the name** over a host builtin (the dispatcher is first-wins and
 module sources come first) — if a vertical ships a tool, it is because that tool matters to

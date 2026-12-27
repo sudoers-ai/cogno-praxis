@@ -25,16 +25,19 @@ import pytest
 
 PROMPTS = Path(__import__("cogno_praxis").__file__).resolve().parent / "coordinator" / "prompts"
 SLOTS = ("system", "scope", "limits", "voice")
+#: The two wordings of the executor's text: the one every host reads, and the shorter one a host asks
+#: for (``system_compact.txt``). What is pinned about the first is pinned about both.
+EXECUTOR = ("system", "system_compact")
 
 
-@pytest.mark.parametrize("slot", SLOTS)
+@pytest.mark.parametrize("slot", SLOTS + EXECUTOR[1:])
 def test_every_slot_the_host_loads_exists_and_is_not_empty(slot):
     f = PROMPTS / f"{slot}.txt"
     assert f.exists(), f"the host loads {slot}.txt and an absent one degrades silently"
     assert len(f.read_text(encoding="utf-8").strip()) > 80
 
 
-@pytest.mark.parametrize("slot", SLOTS)
+@pytest.mark.parametrize("slot", SLOTS + EXECUTOR[1:])
 def test_no_slot_uses_a_placeholder_the_host_does_not_fill(slot):
     """A ``{slot}`` the host has no value for is a KeyError at format time — the whole turn.
     The coordinator persona is rendered with exactly these two."""
@@ -43,16 +46,18 @@ def test_no_slot_uses_a_placeholder_the_host_does_not_fill(slot):
     assert set(re.findall(r"\{([a-z_]+)\}", text)) <= {"tenant_name", "identity_label"}
 
 
-def test_the_executor_is_told_the_contact_is_already_identified():
-    system = (PROMPTS / "system.txt").read_text(encoding="utf-8")
+@pytest.mark.parametrize("executor", EXECUTOR)
+def test_the_executor_is_told_the_contact_is_already_identified(executor):
+    system = (PROMPTS / f"{executor}.txt").read_text(encoding="utf-8")
     assert "ALREADY IDENTIFIED" in system
     assert "NEVER ask the contact for their name" in system
     # and it is told the seam that makes it possible: an empty `professor` resolves to the caller
     assert "`professor` EMPTY" in system
 
 
-def test_the_past_is_opt_in_and_the_prompt_says_when():
-    system = (PROMPTS / "system.txt").read_text(encoding="utf-8")
+@pytest.mark.parametrize("executor", EXECUTOR)
+def test_the_past_is_opt_in_and_the_prompt_says_when(executor):
+    system = (PROMPTS / f"{executor}.txt").read_text(encoding="utf-8")
     assert "include_past=true" in system
     assert "ONLY when the user explicitly asks about the past" in system
     assert "already\nENDED" in system or "already ENDED" in system.replace("\n", " ")
@@ -90,8 +95,9 @@ def _flat(slot: str) -> str:
     return " ".join((PROMPTS / f"{slot}.txt").read_text(encoding="utf-8").split())
 
 
-def test_the_executor_is_told_that_only_a_SENT_line_means_an_email_left():
-    system = _flat("system")
+@pytest.mark.parametrize("executor", EXECUTOR)
+def test_the_executor_is_told_that_only_a_SENT_line_means_an_email_left(executor):
+    system = _flat(executor)
     assert "send_schedule_to_calendar" in system
     assert 'starts with "SENT:"' in system
     assert "NOTHING was sent" in system
@@ -100,8 +106,9 @@ def test_the_executor_is_told_that_only_a_SENT_line_means_an_email_left():
         assert phrase in system, phrase
 
 
-def test_the_executor_is_told_to_propose_the_send_before_making_it():
-    system = _flat("system")
+@pytest.mark.parametrize("executor", EXECUTOR)
+def test_the_executor_is_told_to_propose_the_send_before_making_it(executor):
+    system = _flat(executor)
     assert "an e-mail cannot be unsent" in system
     assert "PROPOSE first" in system
     assert "only after an explicit yes" in system
@@ -125,10 +132,11 @@ def test_the_voicer_is_told_not_to_announce_a_send_it_did_not_make():
     assert "never as a system fault" in voice
 
 
-def test_the_executor_is_told_it_does_not_choose_the_recipient():
+@pytest.mark.parametrize("executor", EXECUTOR)
+def test_the_executor_is_told_it_does_not_choose_the_recipient(executor):
     """The rule the code already enforces, said in the prompt too — because a model that
     believes it can pick an address spends the turn asking for one it will never use."""
-    system = _flat("system")
+    system = _flat(executor)
     assert "You do NOT choose the recipient" in system
     assert "no argument for it" in system
 
@@ -153,21 +161,23 @@ def test_the_scope_guard_lets_the_request_in_at_all():
 # in silence. Whether the model obeys is a live measurement on the running box; this file's
 # own header says the same thing about the two rules above it.
 
-def test_the_executor_is_told_to_read_back_its_own_listing():
-    system = _flat("system")
+@pytest.mark.parametrize("executor", EXECUTOR)
+def test_the_executor_is_told_to_read_back_its_own_listing(executor):
+    system = _flat(executor)
     assert "Never ask for what you just printed" in system
     assert "Qual turma é essa?" in system
     assert "question about YOUR OWN LAST ANSWER" in system
     assert "already on the screen" in system
 
 
-def test_the_rule_carries_its_NEGATIVE_arm():
+@pytest.mark.parametrize("executor", EXECUTOR)
+def test_the_rule_carries_its_NEGATIVE_arm(executor):
     """The twin that keeps the rule from becoming "never ask".
 
     Without it the instruction is a licence to guess: a contact who opens the conversation with
     «qual turma é essa?» and no listing behind it must still be asked. The rule is about a list
     that EXISTS, and both prompts that carry it say so."""
-    system, voice = _flat("system"), _flat("voice")
+    system, voice = _flat(executor), _flat("voice")
     assert "If there is genuinely NO previous listing in this conversation, then asking IS right" \
         in system
     assert "Only when no listing was given is a question the right reply." in voice
@@ -198,8 +208,9 @@ def test_the_judge_reads_a_question_about_a_given_listing_as_INCOMPLETE():
 # executor is told to make that read, that the voicer is told to take its numbers from THIS
 # turn, and that the judge is told a proposal is a finished answer rather than a half-done send.
 
-def test_the_executor_is_told_to_ground_the_proposal_in_a_read_not_in_memory():
-    system = _flat("system")
+@pytest.mark.parametrize("executor", EXECUTOR)
+def test_the_executor_is_told_to_ground_the_proposal_in_a_read_not_in_memory(executor):
+    system = _flat(executor)
     assert "preview_schedule_to_calendar" in system
     assert "Do NOT compose that proposal from memory" in system
     # the three facts travel TOGETHER, because a rewrite that re-pairs them can re-pair them wrong
@@ -224,7 +235,8 @@ def test_the_judge_is_told_a_proposal_is_a_complete_answer():
     assert "asking IS the goal of such a turn" in limits
 
 
-def test_the_executor_is_told_a_bare_yes_is_not_an_answer_to_an_invitation():
+@pytest.mark.parametrize("executor", EXECUTOR)
+def test_the_executor_is_told_a_bare_yes_is_not_an_answer_to_an_invitation(executor):
     """The one rule the tool cannot enforce for itself, and the reason it is here.
 
     ``record_class_response`` refuses a call with no date — but it never sees the message, so
@@ -233,7 +245,7 @@ def test_the_executor_is_told_a_bare_yes_is_not_an_answer_to_an_invitation():
     unrelated question, then "sim", and the yes belonged to the question in the middle. The
     instruction is the only lever there is, and a presence assertion is what keeps it from being
     deleted silently."""
-    system = _flat("system")
+    system = _flat(executor)
     assert "record_class_response(class_date, answer, turma?)" in system
     assert 'A bare "sim" is NOT an answer to this' in system
     assert "Never supply a date the contact did not give in this message" in system
@@ -241,10 +253,11 @@ def test_the_executor_is_told_a_bare_yes_is_not_an_answer_to_an_invitation():
     assert "exactly ACCEPTED or DECLINED" in system
 
 
-def test_the_executor_is_told_that_answering_twice_is_one_answer():
+@pytest.mark.parametrize("executor", EXECUTOR)
+def test_the_executor_is_told_that_answering_twice_is_one_answer(executor):
     """The other half of the idempotency, on the side the code cannot reach: the tool reports
     "already recorded", and a model that reads that as a failure retries it into a loop."""
-    system = _flat("system")
+    system = _flat(executor)
     assert "Two identical answers are ONE answer" in system
     assert "no change was made and none is needed" in system
 

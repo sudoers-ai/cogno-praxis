@@ -839,18 +839,20 @@ def test_the_intake_still_blocks_the_finance_that_did_NOT_open():
         assert still_out in scope, still_out
 
 
-def test_the_executor_is_told_never_to_do_the_arithmetic_itself():
+@pytest.mark.parametrize("executor", ["system", "system_compact"])
+def test_the_executor_is_told_never_to_do_the_arithmetic_itself(executor):
     """Turn 65's own draft counted classes and reached for a total; the numbers it needed were
     in the sheet and nothing was reading them. The tool reads them now, and the prompt has to
     say that multiplying a listing is not a substitute."""
-    system = _prompt("system")
+    system = _prompt(executor)
     assert "estimate_professor_pay" in system
     assert "Never compute pay yourself" in system
     assert "Leave `professor` EMPTY" in system
 
 
-def test_the_executor_is_told_the_three_sentences_that_must_survive_into_the_reply():
-    system = _prompt("system")
+@pytest.mark.parametrize("executor", ["system", "system_compact"])
+def test_the_executor_is_told_the_three_sentences_that_must_survive_into_the_reply(executor):
+    system = _prompt(executor)
     assert "RESULTADO NÃO ENCONTRADO" in system and "Relay ALL of them" in system
     assert "Carga horária total das disciplinas" in system   # context, never the month's amount
     assert "never present one as the month's amount" in system
