@@ -873,13 +873,33 @@ every date of a sentence, and «dia 10» alone as the next 10th. In the three la
 | «1º de abril», «7th April», «vinte e quatro de novembro», «terça, dia 14 do mês que vem», «third Friday in July», «every Friday», «dia 3 de dez pessoas» | no date: the text names a day that these rules cannot tell |
 | «sexta, 17/04 ou 18», «segunda 16 a 20», «lunes 16, 17 y 18» | no date: the number alone is one more day. An hour or a count is none: «sexta, 17/04 às 10 ou 11, 4 pessoas» is the 17th |
 
-`resolve_date` is for one expression. It refuses a text with two days («5 de abr o el lunes», «hoje não dá, marca
-sexta»); `date_mentions` returns both. A day that cannot be told, one of the last three rows, leaves the whole text
-unread: with «quarta, 1º de abril» both refuse, because the next Wednesday alone would be another day.
+`resolve_date` is for one expression. It refuses a text in which two days are read («5 de abr o el lunes», «hoje não
+dá, marca sexta»); `date_mentions` returns both. A day that cannot be told, one of the last three rows, leaves the
+whole text unread: with «quarta, 1º de abril» both refuse, because the next Wednesday alone would be another day.
 
 A short weekday («seg», «mon», «lun») is not read. The rule behind the table: a date that is not read is a
 question to the person, and a date read wrong is a booking on another day. The description of
 `resolve_date` that a model reads (`RESOLVE_DATE_DESCRIPTION`) names the Portuguese forms only.
+
+**Known limits.** The two functions are not complete. The table above is what they read, and what they do not read
+with certainty they refuse. The forms below are the known exceptions: a day comes back, and it is not the one that
+was said, or not the only one. They were found with generated sentences, so there may be others. When a text may hold
+one of them, ask the person.
+
+| Written | Read as | Said |
+|---|---|---|
+| «quarta da semana passada», «last week on Friday», «this past Friday», «el pasado sábado», «sexta anterior», «a segunda-feira que passou» | the next one of that weekday | one that is over. «sexta passada», «last Friday» and «el lunes pasado» are no day |
+| «ano que vem, 7 de maio», «next year, July 27», «ano passado, 15 de abril» | the next one | that day of another year. After the date the words are read: «7 de maio do ano que vem» |
+| «15/04 ou 16», «15/04, 16 e 17», «1 de abril o 2», «April 15 to 20», «sexta ou 21», «amanhã ou depois», «de hoy hasta mañana» | the first day alone | two days or more. Beside a weekday or an hour, «sexta, 17/04 ou 18» is refused |
+| «15 ou 16/04», «15, 16 de abril» | the last day alone | two days. «15 ou 16 de abril» has both |
+| «antes de sexta», «after Friday», «não posso sexta», «any day except Friday», «a week from Friday» | the next Friday | a limit, a refusal, or another Friday |
+| «2 Oct 2027 convidados», «April 15, 2027 guests» | that day of 2027 | 2027 guests. Right after a date, four digits from last year to two years ahead are its year |
+| «2 Oct, 2019 clases», «abril 15. 2031 vendas» | the next one | that day of 2019 or of 2031. After a comma or a dot, a year further away is taken for a count |
+| «segunda (16)», «segunda 16/17», «20 ou 21, sexta» | the next one of that weekday | the one with that number |
+| «dia 15 e 16», «dia 15 do mês passado» | `date_mentions`: the next 15th. `resolve_date` refuses | two days, and a day that is over |
+| «daqui a duas semanas, dia 25» | `resolve_date`: the day in two weeks. `date_mentions`: the 25th | the 25th |
+| «a segunda opção», «la segunda vez» | `resolve_date`: Monday. `date_mentions`: no day | the second one |
+| «la segunda opción», «a quinta turma», «a segunda reunião» | the next one of that weekday | the second or the fifth one, or that weekday. Only before some words is it no weekday: «consulta», «sessão», «aula», «semana» |
 
 `same_person(a, b)` and `host_id_for_name(directory, name)` compare whole names without accent or case:
 «João da Silva» is «Joao da Silva», and «Ana» is still not «Ana Beatriz». Two professionals whose names

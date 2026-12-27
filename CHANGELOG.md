@@ -450,9 +450,10 @@ already has.
   the next Monday. A weekday that is not for certain the next one is no day: «na outra terça» and, on a Monday,
   «semana que vem, na terça», which was the day after. A text that names a day no rule can tell is not read at
   all: «quarta, 1º de abril», «terça, dia 14 do mês que vem», «sexta, 17/04 ou 18» and «third Friday in July» were
-  the next one of that weekday. «às 9.10» is an hour, no 9 October. `resolve_date` refuses an expression with two days, where it
-  answered with the first form it found. In all of these the person is asked. `docs/HOST_INTEGRATION.md`, §10.1,
-  has the table.
+  the next one of that weekday. «às 9.10» is an hour, no 9 October. `resolve_date` refuses an expression in which two
+  days are read, where it answered with the first form it found. In all of these the person is asked. The readers are
+  not complete: `docs/HOST_INTEGRATION.md`, §10.1, has the table of what they read and the forms that still come back
+  as another day («15/04 ou 16», «quarta da semana passada»). `docs/BOOKKEEPER.md` has the ones of the amounts.
 - **`format_date`** writes Spanish and English under every spelling of the language (`es_MX`, `en_US`). It
   fell back to Portuguese.
 - **`same_person` and `host_id_for_name`** compare two names without their accents: the booking of «Joao da

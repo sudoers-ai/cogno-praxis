@@ -104,6 +104,17 @@ two, and hands the one it finds to `value_of`:
 The figure is read as it is written beside any other word: «45 kits» is 45, and «US$ 150» is 150 of the unit of
 the ledger.
 
+**Known limits.** The reader is not complete: what it does not read with certainty it refuses, and the forms below
+are the known exceptions. The figure is recorded, and it is not the amount. They were found with generated texts, so
+there may be others. When a text may hold one of them, ask for the amount as a single number.
+
+| Written | Recorded |
+|---|---|
+| «2½» | 2 |
+| «2 (mil) reais», «R$ 2.000,00 (mil reais)», «150 (duas parcelas)» | 2, 2000 and 150: a parenthesis with no digits is not compared with the figure |
+| «dos 50», «150, doce», «once pesos o 20 pesos» | 50, 150 and 20: «dos», «doce» and «once» are other words in Portuguese and in English, so they are read as no number |
+| «one grand 250» | 250 |
+
 `cogno_praxis.declared_values` (next section) reads the separators the same way, except that «1,250» is 1250 there: the
 rules of a business may be written in either grammar, and the value is only compared. An amount a tool prints
 is always in the Portuguese grammar, `R$ 1.250,00`.
