@@ -856,21 +856,24 @@ every date of a sentence, and «dia 10» alone as the next 10th. In the three la
 | «15 de abr», «dia 15 de enero», «enero 15», «15 abr. 2028», «15 de enero del 2028» | that day of that month. With no year, the next one |
 | «15 de out» | October. «ago», «set», «out» and «dez» are everyday words, so they are months only after «de» or «del»: «dia 10 dez pessoas» is the 10th |
 | «3 de julio» | July. Without «de» it may be a person called Júlio, and no month is read |
-| «15 o 16 de enero», «mañana o pasado» | both days for `date_mentions`; `resolve_date` refuses, because they are no single day. Before a full Portuguese name or an English one («15 e 16 de abril») `date_mentions` reads only the last day of the list |
+| «15 o 16 de enero», «15 e 16 de abril», «mañana o pasado» | both days for `date_mentions`; `resolve_date` refuses, because they are no single day |
 | «hoy», «mañana», «pasado mañana», «el lunes» | the day, each as a whole word |
 | «a las 9 de la mañana», «¿mañana o tarde?», «el turno mañana» | no day: it is the morning, or may be |
 | «los lunes», «el lunes pasado», «lunes 16», «después del lunes», «el viernes de la próxima semana» | no day: it is not simply the next one |
 | «segunda 16», «sexta passada», «na outra terça», «primeira segunda de abril», «minha segunda consulta», «todas as segundas» | no day either |
 | «semana que vem, na terça», «terça da semana que vem», «esta semana, quinta» | the next one, when it is of that week whether a week begins on Sunday or on Monday. If not, no day: said on a Monday, the first was the day after |
-| «segunda, 16 de março», «sexta dia 20» | the 16th, the 20th: the weekday beside a date that falls on it is that date. On another weekday they are two days |
-| «15 de abril às 9.10», «April 15 9-10 am» | 15 April: the rest is its hour |
+| «segunda, 16 de março», «sexta dia 20» | the 16th, the 20th: a weekday right beside a date that falls on it is that date |
+| «quarta ou 15/04», «segunda, 17 de março», «quinta, 8-10» | two days: another word stands between them, the date falls on another weekday, or its digits may be the hours of that weekday |
+| «15 de abril às 9.10», «15 de abril 10:00», «April 15 9-10 am» | 15 April: the rest is its hour |
 | «lunes o martes 10 am», «el viernes 3 de la tarde» | the weekday: the number is its hour |
-| «15 de abril, 2027», «15 de abr/2027», «15 de abril, 2050 reais» | the year from 2020 to 2099, unless it counts something: money, people, hours and, from 2040 on, whatever a plural names («2050 convidados»). Up to two years ahead it is the year before any other word: «15 de abril, 2027 convidados» is a day of 2027 |
+| «15 de abril, 2027», «15 de abr/2027», «15 de abril, 2050 reais» | the year from 2020 to 2099, unless it counts something: money, people, hours and, from 2040 on, whatever a plural names («2050 convidados») |
 | «15 de abril de 2027,15 pessoas», «15/04 de 2027», «15 de abril do ano que vem» | that day of that year |
-| «15 de abril, 2030 convidados», «15/04, 2027», «15 de abril de 27» | no date: two years are possible. The other days of the same text are not read either |
+| «15 de abril, 2027 convidados», «15/04, 2027», «15 de abril de 27» | no date: two years are possible |
+| «1º de abril», «7th April», «vinte e quatro de novembro», «terça, dia 14 do mês que vem», «third Friday in July», «every Friday», «dia 3 de dez pessoas» | no date: the text names a day that these rules cannot tell |
 
 `resolve_date` is for one expression. It refuses a text with two days («5 de abr o el lunes», «hoje não dá, marca
-sexta»); `date_mentions` returns both.
+sexta»); `date_mentions` returns both. A day that cannot be told, one of the last two rows, leaves the whole text
+unread: with «quarta, 1º de abril» both refuse, because the next Wednesday alone would be another day.
 
 A short weekday («seg», «mon», «lun») is not read. The rule behind the table: a date that is not read is a
 question to the person, and a date read wrong is a booking on another day. The description of

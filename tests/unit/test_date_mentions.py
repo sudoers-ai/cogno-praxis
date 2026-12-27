@@ -328,10 +328,10 @@ def test_one_day_of_several_is_never_read_alone(sentence, expected):
     assert date_mentions(sentence, _MARCH_6) == [date.fromisoformat(d) for d in expected]
 
 
-def test_a_list_before_a_full_name_reads_its_last_day():
-    """What these names always read. Only a month that was not read before brings the first day too."""
-    assert date_mentions("15 e 16 de abril", _MARCH_6) == [date(2026, 4, 16)]
-    assert date_mentions("15 e 16 de abr", _MARCH_6) == [date(2026, 4, 15), date(2026, 4, 16)]
+@pytest.mark.parametrize("sentence", ["15 e 16 de abril", "15 e 16 de abr", "15 y 16 de abril", "15 to 16 April"])
+def test_a_list_before_a_month_reads_its_first_day_too(sentence):
+    """Before a full name it was the last day alone, and the 16th was booked for «15 e 16 de abril»."""
+    assert date_mentions(sentence, _MARCH_6) == [date(2026, 4, 15), date(2026, 4, 16)]
 
 
 def test_a_weekday_of_another_day_is_a_second_day():
@@ -436,7 +436,6 @@ def test_a_label_does_not_turn_a_day_of_the_month_into_an_hour(sentence):
     ("15 de abril, 2050 convidados", "2026-04-15"), ("15 de abril. 2050 convidados", "2026-04-15"),
     ("15 de abril 2050 convidados", "2026-04-15"), ("15 abr. 2045 invitados", "2026-04-15"),
     ("April 15, 2060 guests", "2026-04-15"), ("enero 15, 2050 invitados", "2027-01-15"),
-    ("15 de abril, 2027 férias", "2027-04-15"),       # a year that can be booked is one before a plural too
     ("15 de abril, 2050", "2050-04-15"), ("15 de abril, 2050 às 10h", "2050-04-15"),
     ("15 de abril, 2050 das 9 às 10", "2050-04-15"), ("15 de abril, 2050\nTemos vagas?", "2050-04-15"),
     ("15 de abril, 2050 Convidados: 4", "2050-04-15"),
@@ -557,3 +556,60 @@ def test_an_hour_with_a_dot_or_a_dash_is_no_day_and_month(sentence, expected):
 @pytest.mark.parametrize("sentence", ["dia 15 ago", "dia 15 ago 2027", "dia 15 set às 10h", "dia 15 julio"])
 def test_a_day_before_a_month_without_de_is_no_day_of_this_month(sentence):
     assert date_mentions(sentence, _MARCH_6) == []
+
+
+# ── one day out of two, and a day that disagrees with the words beside it ─────────────────
+@pytest.mark.parametrize("sentence,named", [
+    ("from 8.10 to 9.10", ["2026-10-08", "2026-10-09"]),
+    ("quarta ou 15/04", ["2026-03-11", "2026-04-15"]),                     # 15 April is a Wednesday, and not that one
+    ("quarta não posso, 15/04 sim", ["2026-03-11", "2026-04-15"]), ("8/7 a quarta", ["2026-03-11", "2026-07-08"]),
+    ("quinta, 8-10", ["2026-03-12", "2026-10-08"]), ("segunda 11.05", ["2026-03-09", "2026-05-11"]),   # or its hours
+    ("7 a 8 de novembro 10:00", ["2026-11-07", "2026-11-08"]), ("31/3 e 15 de abril", ["2026-03-31", "2026-04-15"]),
+    ("April 9 to 11 May", ["2026-04-09", "2026-05-11"]), ("¿tienen turno mañana o el martes?", ["2026-03-07", "2026-03-10"]),
+])
+def test_a_second_day_is_never_left_out(sentence, named):
+    """A date beside a weekday took its place, whatever stood between them, and one of the two days was booked."""
+    assert date_mentions(sentence, _MARCH_6) == [date.fromisoformat(d) for d in named]
+    with pytest.raises(SchedulerError):
+        _svc(_MARCH_6).resolve_date(sentence)
+
+
+@pytest.mark.parametrize("sentence", [
+    "terça, dia 14 do mês que vem", "Wednesday the 14th of next month",    # that day is another weekday
+    "third Friday in July", "the second Monday", "a terceira sexta de julho",
+    "Saturday, 7th April", "Monday, the 29th of June", "Thursday, the first of October",
+    "quarta, 1º de abril", "terça, vinte e quatro de novembro", "siete de marzo o 17 de abril 10 am",
+    "última quinta ou 22/10", "sexta passada ou 9/10", "última sexta 8.10",
+    "every Friday from 9-11", "toda sexta das 9-11",
+    "dia 3 de dez pessoas",                                                # December, or ten people
+])
+def test_a_day_that_cannot_be_told_hides_no_other(sentence):
+    """The word that could be read was read alone: the next Wednesday for «quarta, 1º de abril»."""
+    assert date_mentions(sentence, _MARCH_6) == []
+    with pytest.raises(SchedulerError):
+        _svc(_MARCH_6).resolve_date(sentence)
+
+
+@pytest.mark.parametrize("sentence", [
+    "15 de abril, 2027 convidados", "15 de abril, 2027 férias", "15 de abril, 2027 new guests", "15 de abril, 2027 kg",
+    "15 de abril, 2027 por pessoa", "15 abr. 2027 pessoas",
+    "15 de abril de 2031 Dollars Club", "15 de abril 2031 Horas Extras", "15 de abril 2031 people will come",
+    "15 de abril 2031,10",
+])
+def test_a_year_that_may_count_something_is_a_question(sentence):
+    """After a comma a near year was the year whatever came after it, and before a name a far one was none."""
+    assert date_mentions(sentence, _MARCH_6) == []
+    with pytest.raises(SchedulerError):
+        _svc(_MARCH_6).resolve_date(sentence)
+
+
+@pytest.mark.parametrize("sentence,expected", [
+    ("tomorrow from 9-11", "2026-03-07"), ("15 de abril 10:00", "2026-04-15"), ("15 de abril 10-11h", "2026-04-15"),
+    ("sexta-feira (17/04)", "2026-04-17"), ("sexta de manhã, dia 17/04", "2026-04-17"),
+    ("17/04 às 10h, na sexta", "2026-04-17"), ("a primeira segunda, dia 6/7", "2026-07-06"),
+    ("dia 5 do mês que vem, domingo", "2026-04-05"), ("April 15, 2027 guests", "2027-04-15"),
+    ("15 de abril, 2027 às 10h", "2027-04-15"), ("15 de abril de 2027 com 2 pessoas", "2027-04-15"),
+])
+def test_one_day_said_with_its_hours_or_its_weekday_is_still_read(sentence, expected):
+    assert date_mentions(sentence, _MARCH_6) == [date.fromisoformat(expected)]
+    assert _svc(_MARCH_6).resolve_date(sentence) == expected

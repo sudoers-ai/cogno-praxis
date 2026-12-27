@@ -442,13 +442,15 @@ already has.
   morning («por la mañana»). The year is read after «del» and, from 2020 to 2099, after a comma, a slash
   or the dot of a short name: «15 de abril del 2027» was the next 15 April. Four digits that count something
   are no year: «15 de abril 2000 reais» was the year 2000, and «15 de abril 2050 convidados» the year 2050.
-  When two years are possible («15 de abril, 2030 convidados», «15/04, 2027», «15 de abril de 27») no date is
-  read. A weekday beside a date is that date: «segunda, 16 de março» was the next Monday. A weekday that is not for
-  certain the next one is no day: «segunda 16», «na outra terça» and, on a Monday, «semana que vem, na terça»,
-  which was the day after. «às 9.10» is an hour, no 9 October. `resolve_date` refuses an expression with two
-  days, where it answered with the first form it found. In all of these the person is asked. A date that was
-  read right is read the same or asked about, with two exceptions: «dia 3 de dez pessoas» is 3 December, and
-  «15 de abril, 2027 convidados» is a day of 2027, because up to two years ahead the digits are the year. `docs/HOST_INTEGRATION.md`, §10.1, has the table.
+  When two years are possible («15 de abril, 2027 convidados», «15/04, 2027», «15 de abril de 27») no date is
+  read. A weekday right beside a date is that date: «segunda, 16 de março» was the next Monday. With another word
+  between them they are two days, «quarta ou 15/04», and a list has both of its days: «15 e 16 de abril» was the
+  16th. A weekday that is not for certain the next one is no day: «segunda 16», «na outra terça» and, on a Monday,
+  «semana que vem, na terça», which was the day after. A text that names a day no rule can tell is not read at
+  all: «quarta, 1º de abril», «terça, dia 14 do mês que vem» and «third Friday in July» were the next one of that
+  weekday. «às 9.10» is an hour, no 9 October. `resolve_date` refuses an expression with two days, where it
+  answered with the first form it found. In all of these the person is asked. `docs/HOST_INTEGRATION.md`, §10.1,
+  has the table.
 - **`format_date`** writes Spanish and English under every spelling of the language (`es_MX`, `en_US`). It
   fell back to Portuguese.
 - **`same_person` and `host_id_for_name`** compare two names without their accents: the booking of «Joao da
