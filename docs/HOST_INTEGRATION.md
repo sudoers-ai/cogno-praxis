@@ -51,7 +51,8 @@ departments) when it renders the persona — the vertical knows none of it.
 ### A shorter `system` text, on request (`version="compact"`)
 
 A persona may ship a second wording of its `system` text: `system_compact.txt`, which
-`system_meta.json` labels `compact`. `scheduler` has one. cogno-persona's loader resolves the label:
+`system_meta.json` labels `compact`. `scheduler` and `coordinator` have one. cogno-persona's loader
+resolves the label:
 
 ```python
 from cogno_persona.loader import list_versions, load_prompt

@@ -380,7 +380,8 @@ rules. **It is off until a host asks for it** with
 `load_prompt(prompts_dir, "system.txt", version="compact")`; without `version`, `system.txt` is read
 as before. **A deployment whose executor is a local model keeps `system.txt`**: on `qwen3:8b`, shorter
 texts lost cases both times they were measured. See
-[`docs/HOST_INTEGRATION.md`](docs/HOST_INTEGRATION.md), section 3.
+[`docs/HOST_INTEGRATION.md`](docs/HOST_INTEGRATION.md), section 3. The coordinator has one too, under
+the same label ([`docs/COORDINATOR.md`](docs/COORDINATOR.md)).
 
 ## Administrative changes awaiting a decision (no server, imported in process)
 

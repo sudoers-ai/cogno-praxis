@@ -1,0 +1,10 @@
+{
+  "current": "system.txt",
+  "versions": {
+    "compact": {
+      "file": "system_compact.txt",
+      "date": "2026-12-27",
+      "note": "same rules, one per line"
+    }
+  }
+}

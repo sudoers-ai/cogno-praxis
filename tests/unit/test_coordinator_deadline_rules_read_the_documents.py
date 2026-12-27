@@ -65,6 +65,9 @@ back in silence, and that the change was THESE two lines and nothing else:
   pinned), so not a comma of the rest moved;
 * the NEIGHBOURS: every other prompt of every vertical is byte for byte what it was.
 
+The twin runs over both wordings of the persona's text: ``system_compact.txt``, the shorter one a host
+asks for, carries the same two lines, byte for byte and in the same place.
+
 The pinned digests are a LANDING proof, made to age: a deliberate edit of one of those files
 changes its digest with reason, and the digest is then regenerated in the SAME PR that changed the
 text (``sha256`` of the file at the new base), never edited to silence a red.
@@ -94,7 +97,9 @@ import pytest
 #: The package the HOST reads the prompt from, the installed package and never a path relative to
 #: this checkout, so the file under test is the one a host would load.
 PKG = Path(__import__("cogno_praxis").__file__).resolve().parent
-SYSTEM_PATH = PKG / "coordinator" / "prompts" / "system.txt"
+PROMPTS = PKG / "coordinator" / "prompts"
+#: The text every host reads and the shorter one a host asks for.
+SYSTEMS = ("system.txt", "system_compact.txt")
 
 #: The line the two replace, byte for byte as it was at ``origin/main`` 6d1ca3a.
 OLD = "- Grade/attendance deadlines             → check_deadlines(professor?)"
@@ -170,8 +175,8 @@ def _sha(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
-def _system() -> str:
-    return SYSTEM_PATH.read_text(encoding="utf-8")
+def _system(name: str = "system.txt") -> str:
+    return (PROMPTS / name).read_text(encoding="utf-8")
 
 
 def _flat(text: str) -> str:
@@ -188,10 +193,11 @@ def _mapping(system: str) -> list[str]:
 
 
 # ── the twin ─────────────────────────────────────────────────────────────────────────────────
-def test_the_two_lines_replace_the_one_in_the_file_the_host_loads() -> None:
+@pytest.mark.parametrize("name", SYSTEMS)
+def test_the_two_lines_replace_the_one_in_the_file_the_host_loads(name: str) -> None:
     """THE TWIN. The file the host hands the executor carries the two lines, once each, one right
     after the other, and the old line is gone, under any column."""
-    system = _system()
+    system = _system(name)
     assert system.count(OPEN) == 1
     assert system.count(RULES) == 1
     assert OPEN + "\n" + RULES in system, "the two lines must be adjacent, OPEN first, as measured"
@@ -199,12 +205,13 @@ def test_the_two_lines_replace_the_one_in_the_file_the_host_loads() -> None:
     assert _flat(OLD) not in _flat(system)
 
 
-def test_the_two_lines_sit_in_the_mapping_where_the_old_one_sat() -> None:
+@pytest.mark.parametrize("name", SYSTEMS)
+def test_the_two_lines_sit_in_the_mapping_where_the_old_one_sat(name: str) -> None:
     """In the MAPPING, in the old line's place: after the schedule entry and its continuation,
     before the week-ahead entry. Each tool is routed by exactly one line of the file, so the
     deadlines open now and the deadline rules cannot both land on one tool while a search over
     the whole file still passes."""
-    system = _system()
+    system = _system(name)
     block = _mapping(system)
     assert OPEN in block and RULES in block
     i = block.index(OPEN)
@@ -215,12 +222,13 @@ def test_the_two_lines_sit_in_the_mapping_where_the_old_one_sat() -> None:
     assert system.count("consult_documents") == 1 and "→ consult_documents(" in RULES
 
 
-def test_the_rules_line_ends_with_its_condition() -> None:
+@pytest.mark.parametrize("name", SYSTEMS)
+def test_the_rules_line_ends_with_its_condition(name: str) -> None:
     """The RULES line sends the question to ``consult_documents`` only when the tool is on this
     turn's table, and the condition CLOSES the line, after the arrow, where it was measured. One
     line of the mapping routes to the tool, and the condition appears once in the whole file, so
     it cannot drift onto another line while the route stays."""
-    system = _system()
+    system = _system(name)
     routes = [line for line in _mapping(system) if "→ consult_documents(" in line]
     assert routes == [RULES]
     assert routes[0].endswith("→ consult_documents(query)" + CONDITION)

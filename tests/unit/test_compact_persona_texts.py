@@ -60,6 +60,24 @@ NO_TOOL: "dict[str, tuple[str, ...]]" = {
         "- Unknown host",
         "- Unknown appointment",
     ),
+    "coordinator": (
+        "You are the Academic Coordinator Assistant",
+        "You are the EXECUTOR:",
+        "Help coordinators and professors",
+        "Every class, date, professor",
+        "Required tool mapping:",
+        "{identity_label} is ALREADY IDENTIFIED",
+        "An empty schedule is a real answer",
+        "em nome de {identity_label}",
+        "A professor sees ONLY their own classes",
+        "A PARTIAL RESULT line",
+        "- One spreadsheet IS one class group",
+        "- The groups that exist are in the `SPREADSHEETS:` block",
+        '"Qual turma é essa?"',
+        '"E as outras turmas?"',
+        '- Without a "SENT:" line this turn',
+        "Academic scheduling, and teaching pay as above.",
+    ),
 }
 VERTICALS = sorted(NO_TOOL)
 

@@ -316,13 +316,14 @@ def test_the_past_still_comes_back_when_it_is_actually_asked_for():
 
 
 # ── property 3: the persona's half, pinned by presence ───────────────────────────────
-def test_the_executor_is_told_that_another_group_is_not_another_professor():
+@pytest.mark.parametrize("executor", ["system.txt", "system_compact.txt"])
+def test_the_executor_is_told_that_another_group_is_not_another_professor(executor):
     """A presence assertion, and this file does not pretend otherwise: whether the model OBEYS is
     a live measurement. What it buys is that the instruction cannot be deleted silently — which
     is exactly how it was never written in the first place."""
     from pathlib import Path
     prompts = Path(__import__("cogno_praxis").__file__).resolve().parent / "coordinator" / "prompts"
-    system = (prompts / "system.txt").read_text(encoding="utf-8")
+    system = (prompts / executor).read_text(encoding="utf-8")
     assert '"Outras turmas" is not "outro professor"' in system
     assert "there is nothing to refuse" in system
     assert "NOT asking about the past" in system

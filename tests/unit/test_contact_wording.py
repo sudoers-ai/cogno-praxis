@@ -137,7 +137,8 @@ IN_LINE = {
 #: The second text of a slot, ``(vertical, slot, file stem)`` → how many of the SLOT's sentences it
 #: carries. A host swaps it as that slot (``by_reference("scheduler", "system", text)``), so it has no
 #: entry of its own in the table and every mention of the contact is a sentence the table has.
-SECOND_TEXTS = {("scheduler", "system", "system_compact"): 2}
+SECOND_TEXTS = {("scheduler", "system", "system_compact"): 2,
+                ("coordinator", "system", "system_compact"): 3}
 
 PORTUGUESE = {"closer", "interviewer", "sdr", "seller", "aftersales", "narrator"}
 KEYS = sorted(AT_MAIN)

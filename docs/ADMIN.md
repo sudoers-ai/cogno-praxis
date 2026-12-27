@@ -46,9 +46,10 @@ every call and is never hand-written. Today that is `admin`, `bookkeeper`, `clos
 server, and `companies` ships only a `scope.txt`. `admin` lists itself, flagged `is_self`.
 
 `prompt_slots` lists every `prompts/*.txt`: the four slots a host loads (`system`, `scope`, `limits`,
-`voice`), then any other. `scheduler` has a fifth, `system_compact`, the second wording of its
-`system` ([HOST_INTEGRATION.md](HOST_INTEGRATION.md), section 3): both texts are shown, because both
-ship. Which one a host loads is the host's setting, and this reading does not know it.
+`voice`), then any other. `scheduler` and `coordinator` have a fifth, `system_compact`, the second
+wording of their `system` ([HOST_INTEGRATION.md](HOST_INTEGRATION.md), section 3): both texts are
+shown, because both ship. Which one a host loads is the host's setting, and this reading does not
+know it.
 
 ### Why the tool surface is read from the source, not from a built server
 

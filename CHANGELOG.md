@@ -356,6 +356,9 @@ already has.
   the host's blocks are the same, `contact_wording.by_reference` swaps it as the slot `system`, and
   the JSON file is package data. A deployment whose executor is a local model keeps `system.txt`.
   `tests/unit/test_compact_persona_texts.py`, `docs/HOST_INTEGRATION.md`.
+- **`coordinator/prompts/system_compact.txt`**: the same for the COORDINATOR, under the same label.
+  Its phrase tests run over both texts. `docs/COORDINATOR.md` says what is not repeated there and
+  where it is said instead.
 - **`admin`: `get_vertical_config` reads an argument that carries its own text.**
   `Annotated[X, Field(description=…)]` was reported as its source, with no `type`. The row now says
   `X`, its `type`, and the text as `description`, resolved from literals and constants like a tool's.

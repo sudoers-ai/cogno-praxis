@@ -47,7 +47,10 @@ from pathlib import Path
 import pytest
 
 PROMPTS = Path(__import__("cogno_praxis").__file__).resolve().parent / "coordinator" / "prompts"
-SYSTEM = (PROMPTS / "system.txt").read_text(encoding="utf-8")
+#: The two wordings of the executor's text: the one every host reads and the shorter one a host asks
+#: for. Every check below on that text, the mutations included, runs over each (the fixture ``system``).
+SYSTEMS = {name: (PROMPTS / name).read_text(encoding="utf-8")
+           for name in ("system.txt", "system_compact.txt")}
 LIMITS = (PROMPTS / "limits.txt").read_text(encoding="utf-8")
 VOICE = (PROMPTS / "voice.txt").read_text(encoding="utf-8")
 
@@ -78,6 +81,11 @@ T99 = "calculo o valor mensal que vou receber este mês"
 #: acidente de grafia: o prompt fala português do Brasil ao contacto, e é "registrado" que o
 #: modelo escreveria.
 MUZZLE = ("anotado", "guardado", "registrado", "vou considerar", "passará a valer")
+
+
+@pytest.fixture(params=SYSTEMS)
+def system(request) -> str:
+    return SYSTEMS[request.param]
 
 
 # ── ler o prompt ───────────────────────────────────────────────────────────────────────
@@ -165,13 +173,13 @@ def _sem_a_proibicao_na_voz() -> str:
     return VOICE.replace(bullet, "")
 
 
-def _sem_a_regra() -> str:
-    """O ``system.txt`` com a secção nova apagada — A MUTAÇÃO, construída uma vez só."""
-    inicio = SYSTEM.find(CABECALHO)
+def _sem_a_regra(system: str) -> str:
+    """O texto do executor com a secção nova apagada — A MUTAÇÃO, construída uma vez só."""
+    inicio = system.find(CABECALHO)
     assert inicio > 0, "o cabeçalho mudou: a mutação deixaria de mutar coisa nenhuma"
-    fim = SYSTEM.find("\n## ", inicio)
+    fim = system.find("\n## ", inicio)
     assert fim > inicio, "não há secção a seguir: a mutação apagaria o resto do ficheiro"
-    return SYSTEM[:inicio] + SYSTEM[fim + 1:]
+    return system[:inicio] + system[fim + 1:]
 
 
 def _o_que_falta(texto: str) -> "list[str]":
@@ -210,16 +218,16 @@ def _exige_proibicao(nome: str, texto: str) -> None:
 
 
 # ── guardas sobre as guardas ───────────────────────────────────────────────────────────
-def test_o_fatiador_encontra_a_seccao_e_para_no_cabecalho_seguinte():
+def test_o_fatiador_encontra_a_seccao_e_para_no_cabecalho_seguinte(system):
     """Sem isto, um ``_seccao`` que devolvesse o ficheiro inteiro — ou "" — deixava tudo o que
     vem abaixo verde sobre nada."""
-    seccao = _seccao(SYSTEM, CABECALHO)
+    seccao = _seccao(system, CABECALHO)
     assert seccao.strip(), CABECALHO
     assert "## Scope" not in seccao, "o fatiador comeu a secção seguinte"
     assert "NOT CONFIGURED" not in seccao.split("estimate from what is declared today")[0], (
         "o fatiador começou antes do cabeçalho e apanhou o bloco anterior"
     )
-    assert _seccao(SYSTEM, "### Uma secção que não existe") == ""
+    assert _seccao(system, "### Uma secção que não existe") == ""
 
 
 def test_as_chaves_do_prompt_sao_as_que_o_config_le():
@@ -233,11 +241,11 @@ def test_as_chaves_do_prompt_sao_as_que_o_config_le():
 
 
 # ── o gémeo ────────────────────────────────────────────────────────────────────────────
-def test_gemeo_t102_a_declaracao_encontra_a_regra_no_prompt():
+def test_gemeo_t102_a_declaracao_encontra_a_regra_no_prompt(system):
     """O turno real: o contacto DECLARA, e o prompt tem de ter a regra — e tem-na na secção."""
-    assert _o_que_falta(SYSTEM) == [], _o_que_falta(SYSTEM)
+    assert _o_que_falta(system) == [], _o_que_falta(system)
 
-    seccao = _desdobrado(_seccao(SYSTEM, CABECALHO))
+    seccao = _desdobrado(_seccao(system, CABECALHO))
     for chave in T102_CHAVES:
         assert chave in seccao, (
             f"{T102!r} declara o que {chave} guarda, e a regra não nomeia essa chave"
@@ -264,17 +272,17 @@ def test_gemeo_t102_o_juiz_sabe_que_a_resposta_honesta_esta_completa():
 
 
 # ── o controlo ─────────────────────────────────────────────────────────────────────────
-def test_controlo_t99_um_pedido_de_valor_continua_a_mandar_estimar():
+def test_controlo_t99_um_pedido_de_valor_continua_a_mandar_estimar(system):
     """t99 PEDE um valor, não o declara. A regra nova não o pode transformar numa recusa: as
     duas linhas que encaminham o pedido para a ferramenta continuam intactas, e a própria
     regra exclui-se de um pedido em vez de deixar a distinção ao acaso."""
-    plano = _desdobrado(SYSTEM)
+    plano = _desdobrado(system)
     assert '"quanto eu recebo/vou receber"' in plano
     assert "estimate_professor_pay(period?, turma?)" in plano
     assert ("A professor asking what THEY earn is asking a coordination question and you "
             "answer it, with estimate_professor_pay.") in plano
 
-    seccao = _desdobrado(_seccao(SYSTEM, CABECALHO))
+    seccao = _desdobrado(_seccao(system, CABECALHO))
     assert "ASKING is not declaring" in seccao
     assert T99 in seccao, "a regra não nomeia o pedido que NÃO deve morder"
     assert "estimate_professor_pay exactly as above" in seccao
@@ -283,21 +291,21 @@ def test_controlo_t99_um_pedido_de_valor_continua_a_mandar_estimar():
 # ── o muzzle ───────────────────────────────────────────────────────────────────────────
 @pytest.mark.parametrize(
     "nome,texto",
-    [("system.txt", SYSTEM), ("limits.txt", LIMITS), ("voice.txt", VOICE)],
-    ids=("system.txt", "limits.txt", "voice.txt"),
+    [*SYSTEMS.items(), ("limits.txt", LIMITS), ("voice.txt", VOICE)],
+    ids=(*SYSTEMS, "limits.txt", "voice.txt"),
 )
 def test_muzzle_twin_cada_palavra_proibida_viaja_com_a_sua_proibicao(nome: str, texto: str):
     _exige_proibicao(nome, texto)
 
 
-def test_o_varrimento_do_muzzle_sabe_produzir_a_ausencia():
+def test_o_varrimento_do_muzzle_sabe_produzir_a_ausencia(system):
     """«Correr apagar antes de abrir.» Uma asserção de presença que nunca viu a falha não sabe
     falhar, e o varrimento acima seria verde sobre um prompt que mandasse dizer "anotado"."""
-    contrario = SYSTEM + "\n\nSe o contacto declarar um valor, diga que ficou anotado.\n"
+    contrario = system + "\n\nSe o contacto declarar um valor, diga que ficou anotado.\n"
     with pytest.raises(AssertionError, match="parágrafo que não a proíbe"):
         _exige_proibicao("system.txt (mutado)", contrario)
 
-    calado = SYSTEM.replace('"anotado", "guardado" or "registrado"', '"guardado"')
+    calado = system.replace('"anotado", "guardado" or "registrado"', '"guardado"')
     with pytest.raises(AssertionError, match="não proíbe 'anotado'"):
         _exige_proibicao("system.txt (mutado)", calado)
 
@@ -356,14 +364,14 @@ def test_uma_assercao_sobre_o_voice_inteiro_teria_passado_antes():
 
 
 # ── a mutação ──────────────────────────────────────────────────────────────────────────
-def test_mutacao_remover_a_regra_mata_o_gemeo():
-    sem_a_regra = _sem_a_regra()
+def test_mutacao_remover_a_regra_mata_o_gemeo(system):
+    sem_a_regra = _sem_a_regra(system)
     assert CABECALHO not in sem_a_regra
     assert "## Scope" in sem_a_regra, "a mutação levou mais do que a secção"
     assert _o_que_falta(sem_a_regra) == [f"a secção {CABECALHO!r} não existe"]
 
 
-def test_mutacao_tirar_a_proibicao_so_da_voz_mata_so_o_gemeo_do_locutor():
+def test_mutacao_tirar_a_proibicao_so_da_voz_mata_so_o_gemeo_do_locutor(system):
     """A cobertura é por FICHEIRO, não por acaso.
 
     Apagar o bullet do ``voice.txt`` mata o gémeo do locutor e deixa os outros dois de pé — que
@@ -378,22 +386,22 @@ def test_mutacao_tirar_a_proibicao_so_da_voz_mata_so_o_gemeo_do_locutor():
         assert palavra not in sem_voz, f"{palavra!r} sobreviveu à mutação do voice.txt"
 
     # e os outros dois ficheiros, intocados, continuam a cumprir
-    assert _o_que_falta(SYSTEM) == []
+    assert _o_que_falta(system) == []
     assert "A figure the contact DECLARED was answered by naming its KEY" in _desdobrado(LIMITS)
-    _exige_proibicao("system.txt", SYSTEM)
+    _exige_proibicao("system.txt", system)
     _exige_proibicao("limits.txt", LIMITS)
 
 
-def test_uma_assercao_sobre_o_ficheiro_inteiro_teria_passado_antes():
+def test_uma_assercao_sobre_o_ficheiro_inteiro_teria_passado_antes(system):
     """A razão contada de o gémeo se fatiar por secção em vez de procurar no ficheiro.
 
     ``PAY_RATE_PER_HOUR`` já estava no ``system.txt`` antes desta mudança, no ramo
     "NOT CONFIGURED". Um teste que procurasse a chave no ficheiro inteiro passava sobre a MAIN
     e não morria com a mutação — seria uma asserção verdadeira por acidente de vizinhança.
     """
-    sem_a_regra = _sem_a_regra()
+    sem_a_regra = _sem_a_regra(system)
     assert "PAY_RATE_PER_HOUR" in sem_a_regra, (
         "a chave já não vive fora da regra nova — este controlo deixou de ter assunto"
     )
     assert "PAY_RATE_PER_HOUR" not in _seccao(sem_a_regra, CABECALHO)
-    assert SYSTEM.count("PAY_RATE_PER_HOUR") > sem_a_regra.count("PAY_RATE_PER_HOUR")
+    assert system.count("PAY_RATE_PER_HOUR") > sem_a_regra.count("PAY_RATE_PER_HOUR")

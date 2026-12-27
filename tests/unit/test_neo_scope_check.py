@@ -200,7 +200,8 @@ def test_a_file_type_a_skill_is_not_made_of_is_refused(path):
 #: Files of the package whose type NEO may not touch, by PATH: the version map of a persona's second
 #: text says which file a host loads, and that is a person's to change. The list is the decision the
 #: test below asks for; another JSON file, or another type, still fails it.
-HELD_AND_REFUSED = ("cogno_praxis/scheduler/prompts/system_meta.json",)
+HELD_AND_REFUSED = ("cogno_praxis/coordinator/prompts/system_meta.json",
+                    "cogno_praxis/scheduler/prompts/system_meta.json")
 
 
 def test_the_version_maps_are_in_the_package_and_refused_to_neo():

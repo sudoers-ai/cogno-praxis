@@ -20,6 +20,8 @@ from __future__ import annotations
 import asyncio
 from datetime import date
 
+import pytest
+
 from cogno_praxis.coordinator import (
     CoordinatorConfig,
     CoordinatorService,
@@ -309,7 +311,8 @@ def _flaky(*, broken: tuple[str, ...], today=date(2026, 9, 6)):
     return CoordinatorService(store, CoordinatorConfig(rules), today=lambda: today)
 
 
-def test_the_prompts_ask_for_the_window_and_not_for_a_shortfall():
+@pytest.mark.parametrize("executor", ["system.txt", "system_compact.txt"])
+def test_the_prompts_ask_for_the_window_and_not_for_a_shortfall(executor):
     """The prompt half, pinned by PRESENCE — and this test does not pretend that is obedience.
 
     It is worth pinning anyway, and the live measurement says why. The judge prompt of the
@@ -324,7 +327,7 @@ def test_the_prompts_ask_for_the_window_and_not_for_a_shortfall():
     from pathlib import Path
     prompts = Path(__import__("cogno_praxis").__file__).resolve().parent / "coordinator" / "prompts"
     voice = (prompts / "voice.txt").read_text(encoding="utf-8")
-    system = (prompts / "system.txt").read_text(encoding="utf-8")
+    system = (prompts / executor).read_text(encoding="utf-8")
 
     # the window is said, the deficit is not
     assert "Say the WINDOW, never a deficit" in voice
