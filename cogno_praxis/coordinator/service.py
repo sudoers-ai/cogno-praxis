@@ -38,7 +38,7 @@ from cogno_praxis.coordinator.pay import (
     PayEstimate,
     PayGroup,
     PayLine,
-    parse_money,
+    parse_quantity,
 )
 from cogno_praxis.coordinator.rsvp import (
     RSVP_DECLINED,
@@ -2203,7 +2203,7 @@ class CoordinatorService:
         out: dict[str, float] = {}
         for number, row in enumerate(rows[1:], start=2):
             subject = self._cell(row, s_idx)
-            hours = parse_money(self._cell(row, h_idx))
+            hours = parse_quantity(self._cell(row, h_idx))
             if subject and hours is not None and hours > 0:
                 out.setdefault(_norm(subject), hours)
             elif subject:
@@ -2261,7 +2261,7 @@ class CoordinatorService:
             if v_idx is None or p_idx is None:
                 continue
             for row in rows[1:]:
-                pct = parse_money(self._cell(row, v_idx).rstrip("%"))
+                pct = parse_quantity(self._cell(row, v_idx).rstrip("%"))
                 if pct is not None:
                     read.append((self._cell(row, p_idx), pct))
         mine = _own_spellings(identity_label, [cell for cell, _ in read] + list(universe))

@@ -48,8 +48,10 @@ disagreements — each one a value the extractor read WRONG, not a source it lac
 from __future__ import annotations
 
 import re
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal
 from typing import Iterable, Optional, Sequence, Tuple
+
+from cogno_praxis.money import value_of
 
 #: Upper bound on how many declared values one persona configuration hands on. Past it the
 #: remaining values are simply NOT declared — the strict direction: an undeclared value is
@@ -129,27 +131,19 @@ Key = Tuple[object, ...]
 
 
 def _amount(num: str) -> Optional[Decimal]:
-    """A written number onto its value, whichever grammar wrote it.
+    """A written number onto its value, whichever grammar wrote it: the reading of
+    :func:`cogno_praxis.money.value_of`, where a comma before three digits groups thousands too.
 
-    Both separators present → the LAST one is the decimal point. One separator kind → it is a
-    thousands separator when it repeats or is followed by exactly three digits, else a decimal
-    point. So ``1.440,00`` = ``1,440.00`` = ``1440``, ``R$ 1.440`` is one thousand four hundred
-    and forty (never 1.44), and ``12,5`` is twelve and a half."""
-    s = num
-    if "," in s and "." in s:
-        dec = "," if s.rfind(",") > s.rfind(".") else "."
-        s = s.replace("." if dec == "," else ",", "").replace(dec, ".")
-    elif "," in s or "." in s:
-        sep = "," if "," in s else "."
-        parts = s.split(sep)
-        if len(parts) > 2 or len(parts[-1]) == 3:
-            s = "".join(parts)
-        else:
-            s = parts[0] + "." + parts[1]
-    try:
-        return Decimal(s)
-    except InvalidOperation:
-        return None
+    So ``1.440,00`` = ``1,440.00`` = ``1440``, ``R$ 1.440`` is one thousand four hundred and forty
+    (never 1.44), and ``12,5`` is twelve and a half.
+
+    A value read here is only compared with another one, so groups that nobody writes still have a
+    value, the one of their digits: a separator that repeats (``1.2.3``), or one before the last three
+    digits of a longer number (``1250.000``)."""
+    value = value_of(num, lone_comma="thousands")
+    if not ("," in num and "." in num) and (value is None or re.fullmatch(r"\d{4,}[.,]\d{3}", num)):
+        return value_of(re.sub(r"[.,]", "", num), lone_comma="thousands")
+    return value
 
 
 def _key_parts(key: str) -> "list[str]":

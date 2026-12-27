@@ -213,6 +213,7 @@ for each problem of a package, never a value in it.
 - `cogno_praxis.league.workers.room_batch`
 - `cogno_praxis.league.workers.waiting_list`
 - `cogno_praxis.logsafe`
+- `cogno_praxis.money`
 - `cogno_praxis.narrator`
 - `cogno_praxis.render`
 - `cogno_praxis.scheduler`

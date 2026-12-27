@@ -553,6 +553,26 @@ with no hour column lists the same bytes as before: both are pinned by digests t
 tree (`tests/unit/test_the_tools_print_what_an_email_copies.py`, with a control that the corpus
 reaches every bonus state).
 
+## The numbers the pay rules declare
+
+Two readers, because a dot means two things (`cogno_praxis/coordinator/pay.py`; the separators are read by
+`cogno_praxis.money.value_of`):
+
+| Declared | Reader | «1.250» | «87.125» |
+|---|---|---|---|
+| `PAY_RATE_PER_HOUR`, the amount of an `IBOPE_BONUS` band | `parse_money` | 1250 | 87125 |
+| `HOURS_PER_CLASS`, `IBOPE_MIN_RESPONSE_PCT`, the ends of a band, the hours and the survey result of the sheet | `parse_quantity` | 1.25 | 87.125 |
+
+An amount has two decimals, so in money dots in groups of three are thousands. A percentage or a number of
+hours may have three, so there a dot is always the decimal point. The rest is the same in both: «120,00»,
+«120.00» and «1.920,00» are read as they look, «1,250» is 1.25 because the comma is the decimal point in
+Portuguese, and a number that opens with a zero («0.500») has no thousands.
+
+Anything else is not read. When that is the rate, the hours per class or a band, the estimate refuses and
+names the key. A response rate that cannot be read is no condition, and a cell of the sheet that cannot be
+read is skipped. `fmt_money`, which writes the figures of the block, is the package's one writer,
+`cogno_praxis.money.money_brl`.
+
 ## A blank row is nothing to list, and the discipline's LAST class is marked
 
 Two fixes to what `get_professor_schedule` prints

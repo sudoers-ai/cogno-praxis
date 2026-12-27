@@ -94,6 +94,10 @@ by which a privileged change waits for the administrator's decision. No tool rea
   and Spanish. `MONTHS`, `MONTHS_AFTER_DE` and `WEEKDAYS` are the words a reader looks up, `MONTH_NAMES`
   and `WEEKDAY_NAMES` the names as they are written, and `language` takes any spelling of a language code.
   The scheduler and the coordinator use it, and a test refuses a second table.
+- **`cogno_praxis.money`**: `value_of(number, lone_comma=…)`, the one reader of the dots and commas of an
+  amount, and `money_brl`, the one writer. The ledger, the pay rules and the declared values read with it;
+  `render.money_brl` and `coordinator.fmt_money` are that writer. No answer of the ledger or of the
+  declared values changed.
 
 ### Added — `league`: what the engine asks of the application, and the rules around its codes
 
@@ -417,6 +421,12 @@ already has.
 
 ### Fixed
 
+- **`coordinator.parse_money`** reads «R$ 1.250» as 1250. It read 1.25, so a `PAY_RATE_PER_HOUR` or the
+  amount of an `IBOPE_BONUS` band written with a dot between the thousands was paid a thousand times too
+  small, and «1.250.000» was not read at all. Hours and percentages have their own reader,
+  `pay.parse_quantity`, where a dot stays the decimal point («87.125%»). No other text is read
+  differently. **If your rules hold an amount written that way, the estimate changes: read it before you
+  upgrade.** `docs/COORDINATOR.md`, «The numbers the pay rules declare».
 - **`date_mentions` and `resolve_date`** read the short Portuguese months («15 de abr») and Spanish: its
   months, its weekdays, «hoy», «mañana» and «pasado mañana». «dia 15 de abr» was the 15th of the current
   month, a wrong date and not a missing one. «ago», «set», «out» and «dez» are months only after «de» or

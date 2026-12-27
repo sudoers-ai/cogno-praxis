@@ -14,7 +14,7 @@ opaque strings the host resolves/authorizes.
 
 | File | Role |
 |---|---|
-| `engine.py` | Pure rules — amount/date validation, defaults, summary aggregation. No I/O. |
+| `engine.py` | Pure rules — amount/date validation, defaults, summary aggregation. No I/O. The dots and commas of an amount are read by `cogno_praxis.money.value_of` («An amount, read and written» below). |
 | `store.py` | Domain types (`Client`, `Transaction`) + the `BookkeeperStore` Protocol + `InMemoryBookkeeperStore`. `Transaction` carries `unit`/`account` for the ledger (below). |
 | `ledger.py` | The generic double-entry ledger (`Ledger`, `Leg`, `Posting`) — balanced postings, idempotency by key, account floors. No money semantics, no tool, no logging. |
 | `stores/postgres.py` | `PgBookkeeperStore` (the cash-book adapter) + `AsyncPgLedger` (the ledger over the host's async pool) + the additive schema migration. |
@@ -83,6 +83,23 @@ flag: its dispatcher maps `_meta["cogno-mcp/needs_confirmation"]` onto
 `ToolResult.needs_confirmation`. It did not when this section was first written (measured
 2026-09-02, `grep -rn needs_confirmation` in that repo: zero hits), and the proposal travelled as
 ordinary tool text; the two-step is what protects the ledger either way.
+
+## An amount, read and written
+
+`cogno_praxis.money` holds the one reader of the separators, `value_of(number, lone_comma=…)`, and the one
+writer, `money_brl`. `parse_amount`, the reader of the tools here, refuses a text with no number or with
+two, and hands the one it finds to `value_of`:
+
+| Written | Recorded |
+|---|---|
+| «R$ 1.500,50», «1,500.50» | 1500.50: with both separators, the last one is the decimal point |
+| «R$ 1.250», «1.250.000» | 1250 and 1250000: dots in groups of three are thousands |
+| «1,250» | 1.25: a comma alone is the decimal point, as in Portuguese |
+| «150 ou 200», «1.2.3» | nothing. The tool says to ask for the amount |
+
+`cogno_praxis.declared_values` (next section) reads the same way, except that «1,250» is 1250 there: the
+rules of a business may be written in either grammar, and the value is only compared. An amount a tool prints
+is always in the Portuguese grammar, `R$ 1.250,00`.
 
 ## Values the business declared are a source
 

@@ -1,4 +1,4 @@
-"""One money grammar in this repo, pinned across the two files that spell it.
+"""One money grammar in this repo, and one function that writes it.
 
 ``bookkeeper`` #116 established the rule and paid for it: of the 19 money tokens contacts typed
 at that vertical, 18 carried a comma decimal; of the 160 the tools answered with, 159 carried a
@@ -6,11 +6,9 @@ dot. The two halves of one conversation in two grammars, with nothing downstream
 them — the voice prompt forbids the voicer from trying, and the preserved-term backstop flags it
 if it does.
 
-:func:`cogno_praxis.render.money_brl` is the shared renderer's copy of those three lines. It is
-a copy because the canonical one lives in a file another author holds; what makes a copy safe is
-a pin in BOTH directions, the same treatment this repo gives the duplicated ``cogno-mcp`` meta
-keys. Collapse the two into one the day one author holds both files — this test survives the
-collapse and keeps meaning something.
+The writer is :func:`cogno_praxis.money.money_brl`. The ledger, the pay block and the shared
+renderer each had a copy of it, and each keeps the name it is called by: the names are pinned here
+as ONE object, so a copy cannot come back.
 
 The values are the ones #116 was written for: the thousands separator is where the en-US reading
 turns ``R$ 1.250`` into one and twenty-five.
@@ -20,8 +18,10 @@ from __future__ import annotations
 
 import pytest
 
+from cogno_praxis import render
 from cogno_praxis.bookkeeper.server import _brl
-from cogno_praxis.render import money_brl
+from cogno_praxis.coordinator import fmt_money
+from cogno_praxis.money import money_brl
 
 _TABLE = [
     (0.0, "R$ 0,00"),
@@ -39,11 +39,10 @@ _TABLE = [
 
 
 @pytest.mark.parametrize("value,expected", _TABLE)
-def test_the_shared_renderer_writes_pt_br_money(value, expected):
+def test_the_writer_writes_pt_br_money(value, expected):
     assert money_brl(value) == expected
 
 
-@pytest.mark.parametrize("value,_expected", _TABLE)
-def test_the_two_copies_agree_byte_for_byte(value, _expected):
-    """The pin. A change to either file that the other does not follow is RED here."""
-    assert money_brl(value) == _brl(value)
+def test_the_ledger_the_pay_block_and_the_renderer_have_the_one_writer():
+    assert _brl is money_brl and fmt_money is money_brl and render.money_brl is money_brl
+    assert "money_brl" in render.__all__

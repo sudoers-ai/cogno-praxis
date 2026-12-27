@@ -34,6 +34,8 @@ import re
 from dataclasses import dataclass, field
 from typing import Optional
 
+from cogno_praxis.money import money_brl, value_of
+
 _log = logging.getLogger(__name__)
 
 #: Every rendered block opens with a bold header in this shape. WhatsApp-style ``*bold*``,
@@ -43,39 +45,40 @@ _H = "*{}*"
 
 # ── money, as this tenant's people write it ──────────────────────────────────────────
 def parse_money(raw: str) -> Optional[float]:
-    """``"120,00"`` / ``"R$ 1.920,00"`` / ``"120.00"`` / ``"120"`` → a float; junk → ``None``.
+    """An amount: ``"120,00"`` / ``"R$ 1.920,00"`` / ``"120.00"`` / ``"R$ 1.250"`` → a float (the last
+    one is 1250.0); junk → ``None``.
 
     Both separators are accepted because both are written: a rules file typed by a Brazilian
-    coordinator says ``120,00`` and a spreadsheet exported from a US locale says ``120.00``.
-    What is NOT accepted is anything else at all — the return is ``None`` and the caller
-    refuses. There is deliberately no "best effort" branch: a rate read wrong by a factor of a
-    thousand is worse than no rate.
+    coordinator says ``120,00`` and a spreadsheet exported from a US locale says ``120.00``. How they
+    are read is :func:`cogno_praxis.money.value_of`. What is NOT accepted is anything else at all — the
+    return is ``None`` and the caller refuses. There is deliberately no "best effort" branch: a rate
+    read wrong by a factor of a thousand is worse than no rate.
+
+    Only somebody who WRITES an amount groups its thousands. A value that is no text (a float) and one
+    that opens with a zero (``"0.500"``) have none, so they are read as a quantity is.
     """
-    if raw is None:
-        return None
-    text = str(raw).strip()
-    if not text:
-        return None
-    text = re.sub(r"(?i)^r\$\s*", "", text).strip()
-    # 1.234,56 (pt-BR) → 1234.56 ; 1,234.56 (en-US) → 1234.56 ; 120,00 → 120.00
-    if "," in text and "." in text:
-        text = (text.replace(".", "").replace(",", ".")
-                if text.rfind(",") > text.rfind(".") else text.replace(",", ""))
-    elif "," in text:
-        text = text.replace(",", ".")
-    if not re.fullmatch(r"-?\d+(\.\d+)?", text):
-        return None
-    try:
-        return float(text)
-    except ValueError:                      # pragma: no cover — the regex already refused it
-        return None
+    text = _without_symbol(raw)
+    if not isinstance(raw, str) or text.removeprefix("-").startswith("0"):
+        return parse_quantity(raw)
+    value = value_of(text, lone_comma="decimal")
+    return None if value is None else float(value)
 
 
-def fmt_money(value: float) -> str:
-    """A float as ``R$ 1.920,00`` — pt-BR, because the professor reading it is Brazilian."""
-    s = f"{value:,.2f}"                     # 1,920.00
-    s = s.replace(",", "\x00").replace(".", ",").replace("\x00", ".")
-    return f"R$ {s}"
+def parse_quantity(raw: str) -> Optional[float]:
+    """A number that is no amount of money: hours, or a percentage. As :func:`parse_money`, and a dot
+    is the decimal point whatever follows it: ``"87.125"`` is 87.125 percent, never 87125."""
+    text = _without_symbol(raw)
+    # The same digits with a comma: a lone one is never read as thousands.
+    value = value_of(text if "," in text else text.replace(".", ","), lone_comma="decimal")
+    return None if value is None else float(value)
+
+
+def _without_symbol(raw: object) -> str:
+    return re.sub(r"(?i)^r\$\s*", "", "" if raw is None else str(raw).strip()).strip()
+
+
+#: ``R$ 1.920,00``: the package's one writer, under the name this vertical has for it.
+fmt_money = money_brl
 
 
 def fmt_hours(value: float) -> str:
@@ -150,11 +153,11 @@ def parse_bonus_tiers(raw: str) -> "tuple[tuple[BonusTier, ...], tuple[str, ...]
             continue
         m = _TIER.match(chunk)
         amount = parse_money(m.group("amount")) if m else None
-        low = parse_money(m.group("low")) if m else None
+        low = parse_quantity(m.group("low")) if m else None
         if m is None or amount is None or low is None:
             bad.append(chunk.strip())
             continue
-        high = parse_money(m.group("high")) if m.group("high") else None
+        high = parse_quantity(m.group("high")) if m.group("high") else None
         out.append(BonusTier(low=low, high=high, per_hour=amount))
     return tuple(sorted(out, key=lambda t: t.low)), tuple(bad)
 

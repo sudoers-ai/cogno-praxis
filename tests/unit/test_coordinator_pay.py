@@ -752,7 +752,8 @@ def test_a_period_with_no_classes_answers_emptily_instead_of_estimating_zero():
 # ── the two pure parsers the money rides on ─────────────────────────────────────────
 @pytest.mark.parametrize("raw,expected", [
     ("120,00", 120.0), ("120.00", 120.0), ("120", 120.0), ("R$ 1.920,00", 1920.0),
-    ("1,920.00", 1920.0), ("", None), ("  ", None), ("abc", None), ("R$", None),
+    ("1,920.00", 1920.0), ("R$ 1.250", 1250.0), ("12.500", 12500.0), ("1.250.000", 1250000.0),
+    ("", None), ("  ", None), ("abc", None), ("R$", None),
     ("12,3,4", None), (None, None),
 ])
 def test_money_is_read_in_both_locales_and_refuses_everything_else(raw, expected):
@@ -874,3 +875,18 @@ def test_the_voicer_is_told_to_relay_the_block_and_to_refuse_a_third_partys_pay_
     assert "keep that sentence AND every hypothesis under it" in voice
     assert "só posso falar da sua própria remuneração" in voice
     assert "never as a system fault" in voice
+
+
+def test_a_rate_over_a_thousand_is_paid_whole_and_the_dots_of_the_sheet_stay_decimal():
+    """«R$ 1.250» an hour was read as R$ 1,25, and a class paid a thousandth. The hours and the
+    survey result of the sheet are no money: a dot there is the decimal point, as it was."""
+    svc = _svc(_BASE_RULES + 'COLUMN_HOURS: "Total de Horas"\nHOURS_PER_CLASS: 4\n'
+               'PAY_RATE_PER_HOUR: R$ 1.250\nIBOPE_BONUS: 80-89 = 1.500; 90+ = 2.000\n'
+               'TAB_IBOPE: "Resultados IBOPE"\nCOLUMN_IBOPE: "Resultado"\n',
+               ibope=[["Professor", "Resultado"], [ME, "87.125%"]])
+    svc.store.put(AA, "Informacoes Adicionais", [["Disciplina", "Total de Horas"], ["Bancos NoSQL", "4.125"]])
+    est = svc.estimate_professor_pay(role="EMPLOYEE", identity_label=ME, period="2026-09", turma="AA_01")
+    assert (est.rate, est.hours, est.base) == (1250.0, 8.0, 10000.0)      # 2 classes, 4 h, R$ 1.250,00
+    assert est.ibope_pct == 87.125 and est.matched_tier is not None and est.matched_tier.per_hour == 1500.0
+    assert est.groups[0].lines[0].workload == 4.125
+    assert "8 h · R$ 10.000,00" in render_pay_block(est)

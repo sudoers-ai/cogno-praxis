@@ -830,6 +830,7 @@ library does not know.
 |---|---|
 | `scheduler.catalog.service_id_by_said(sid, items, said, names_written_in=…)`: the catalog id of the ONE service the contact named, when the `service_id` an executor passed resolves nothing | the contact's own words, and its reader of names in a text: `names_written_in(text, names)` answers the members of `names` written in `text` |
 | `scheduler.date_mentions(text, today)`: every date a sentence names; `scheduler.same_person`, `scheduler.host_id_for_name`: whether two written names are one (§10.1) | the contact's own words and the day it is for them; the directory of professionals |
+| `money.value_of(number, lone_comma=…)`: the value of one written number; `money.money_brl(value)`: an amount as a person reads it, `R$ 1.250,00` ([`docs/BOOKKEEPER.md`](BOOKKEEPER.md)) | what a comma alone means in its texts: `"decimal"` or `"thousands"` |
 | `seller.orders`, `seller.receipts`, `seller.receipt_store`, `seller.item_images` ([`docs/SELLER.md`](SELLER.md)) | the persistent adapters, the cipher, and the three sentences about a receipt (`ReceiptPhrases`) |
 | `email_templates`, `email_preview` ([`docs/EMAIL_TEMPLATES.md`](EMAIL_TEMPLATES.md)) | the stored column and the settings, the persona the template is of, its registry of personas, and its sentences (`TemplateTexts`, `PreviewTexts`) |
 
