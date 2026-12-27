@@ -98,6 +98,10 @@ def _any_of(words: "Iterable[str]") -> str:
 _ISO_RE = re.compile(r"\b(\d{4})-(\d{2})-(\d{2})\b")
 # Numeric, DAY-FIRST (pt-BR locale): 09/07, 09-07-2026, 9.7.26 → day, month, [year].
 _NUMERIC_RE = re.compile(r"\b(\d{1,2})[/.\-](\d{1,2})(?:[/.\-](\d{2,4}))?\b")
+#: «às 9.10», «das 8-10», «9-10h»: hours, and no day and month. They are taken out before the numeric dates are read.
+_A_CLOCK_RE = re.compile(
+    r"\b(?:d?as|(?:a|de)\s+las|at|from)\s+\d{1,2}[.\-]\d{1,2}\b(?![/.\-]\d)"
+    r"|\b\d{1,2}[.\-]\d{1,2}\s*(?:hs?|hrs?|horas|am|pm)\b")
 # Named, DAY-FIRST: "9 de julho", "09 julho de 2026", "9 July 2026", "9 jul", "15 de enero del 2027".
 # The year is optional and takes it with or without "de" so the English "9 July 2026" keeps its year.
 # After a comma, the dot of a short name ("15 abr. 2027") or a slash ("15 de dez/2027") it is a year only
@@ -125,6 +129,27 @@ _NAMED_RE = re.compile(
 _NAMED_MONTH_FIRST_RE = re.compile(
     r"\b(?P<word>" + _any_of(_WITHOUT_DE) + r")\.?\s+(?P<day>\d{1,2})(?:st|nd|rd|th)?"
     r"(?:(?:,?\s+|\s+del?\s+|(?:,\s+del?\s+|\s*/\s*)" + _OF_THIS_CENTURY + r")" + _A_YEAR + r")?\b")
+
+#: What stands beside a day and a month and may be their year, in any form: «de 2027,15 pessoas», «(2027)», «, 27»,
+#: «do ano que vem». After «de», a slash or an apostrophe (``of``) the digits of a near year are it, unless they are money.
+_THAT_COMES = r"(?:q(?:ue)?\s+v(?:em|iene)|seguinte|siguiente|proxim[ao]|entrante)"
+_A_YEAR_BESIDE_RE = re.compile(
+    r"(?:st|nd|rd|th)?(?:(?P<of>\s+del?\s+|\s*[/'’]\s*)|\W*(?:(?:d[eo]|del|e[lmn]|in|no|of)\s+(?:ano\s+(?:de\s+)?)?)?)"
+    r"(?:(?P<four>(?:19|20)\d\d)(?!\d)|(?P<two>\d\d)(?!\d|[/:.,\-]\d)"
+    r"|(?P<this>[dn]?es[st]e\s+ano|ano\s+(?:corrente|atual|actual)|this\s+year)\b"
+    r"|(?P<next>ano\s+" + _THAT_COMES + r"|prox(?:imo)?\.?\s+ano|next\s+year)\b"
+    r"|(?P<last>ano\s+pass?ado|last\s+year)\b)")
+_MONEY = r"[ \t]*(?:[$€](?![ \t]*\d)|(?:reais|pesos?|euros?|dolares|dollars?|hs?|hrs?|horas)\b(?![ \t]*[:\d]))"
+#: They are no year for certain: money or an hour («2030h»), cents, and what counts a plural («27 pessoas»). A label
+#: («Pessoas 4») and a small word («para 2 pessoas») leave them in doubt.
+_NO_YEAR_RE = re.compile(
+    r"(?P<money>" + _MONEY + r")|[.,]\d{2}(?:" + _MONEY + r"|\b(?![ \t]*[a-z]))"
+    r"|[ \t]+(?:mil|people|(?!(?:[dn][ao]s|mas|mais|apos|pois|antes|depois|despues|[a-z]+mos|gracias|thanks"
+    r"|(?:lun|mart|miercol|juev|viern)es)\b)[a-z]{2,}s)\b(?![ \t]*[:\d])")
+#: They may count any word that comes after them on their line, but an hour («às 10») or a label («Hora: 10»).
+_COUNTED_RE = re.compile(
+    r"[.,]\d{2}\b(?!" + _AN_HOUR + r")|[ \t]*[$€](?![ \t]*\d)"
+    r"|[ \t]+(?!(?:as|a\s+las|at|das|de|from)\s+\d|[a-z]+[ \t]*:)[a-z]")
 
 _ANY_MONTH = _any_of({**MONTHS, **MONTHS_AFTER_DE})
 #: What stands between two days of a list or of a range.
@@ -323,7 +348,7 @@ def _parse_calendar_date(e: str, today: date) -> Optional[date]:
             return date(int(m.group(1)), int(m.group(2)), int(m.group(3)))
         except ValueError:
             return None
-    m = _NUMERIC_RE.search(e)
+    m = _NUMERIC_RE.search(_A_CLOCK_RE.sub(" ", e))
     if m:
         day, month = int(m.group(1)), int(m.group(2))
         if m.group(3):                      # explicit year (2- or 4-digit)
@@ -333,7 +358,7 @@ def _parse_calendar_date(e: str, today: date) -> Optional[date]:
                 return date(y, month, day)
             except ValueError:
                 return None
-        return _year_for(day, month, today)
+        return _dated(m, day, month, today)
     # A RANGE or a list names more than one day ("July 7th to July 8th, 2026") — the contract is
     # «it names no single day»: refuse, never resolve it silently to its first date.
     month_first = _months_first(e)
@@ -344,13 +369,46 @@ def _parse_calendar_date(e: str, today: date) -> Optional[date]:
     m = _NAMED_RE.search(e)
     named_month = _month_of(m) if m else None
     if m and named_month:
-        return _named_date(int(m["day"]), named_month, m["year"], today)
+        return _dated(m, int(m["day"]), named_month, today)
     # Month-FIRST ("July 7", "July 7th, 2026", "Jul 7", "enero 15") — tried after the day-first
     # form so a phrase that fits both is read day-first (pt-BR), as the numeric branch is.
     if month_first:
         m = month_first[0]
-        return _named_date(int(m["day"]), MONTHS[m["word"]], m["year"], today)
+        return _dated(m, int(m["day"]), MONTHS[m["word"]], today)
     return None
+
+
+def _dated(m: "re.Match[str]", day: int, month: int, today: date) -> Optional[date]:
+    """The date of a match of the patterns above, or ``None`` when the text beside it leaves two years possible.
+
+    The digits its pattern took for the year may count what comes after them («15 de abril, 2030 convidados»), or
+    another year is said in a form no pattern takes («15/04, 2027», «15 de abril de 27»). A date that is not read
+    is a question to the person. One with the wrong year is a booking on another day."""
+    said = m.groupdict()
+    word, year = said.get("word"), said.get("year")
+    if year and not "1900" <= year < "2100":                 # «15 de abril 2500 usd»
+        year = None
+    end = max(m.end("word"), m.end("day")) if word else m.end()
+    read, beside = _named_date(day, month, year, today), _A_YEAR_BESIDE_RE.match(m.string, end)
+    if beside is None:
+        return read
+    if not (beside["four"] or beside["two"]):
+        there = today.year + (1 if beside["next"] else -1 if beside["last"] else 0)
+        return _named_date(day, month, str(there), today)
+    there = int(beside["four"] or f"20{beside['two']}")
+    near = today.year - 1 <= there <= today.year + 2         # a year someone books in
+    counted, certain = (rx.match(m.string, beside.end()) for rx in (_COUNTED_RE, _NO_YEAR_RE))
+    money = bool(certain and certain["money"])
+    no_year = money or bool(certain and not beside["of"])
+    if beside["four"] and beside["of"] and (near or not counted) and not money:
+        return _named_date(day, month, beside["four"], today)
+    if year:
+        return read if near and not money or not counted or beside["of"] and not certain else None
+    if beside["two"]:
+        no_year = no_year or not near                        # «15 de abril, 27 pessoas», «15 de abril, 10»
+    elif near:
+        no_year = False                                      # «15 de abril, 2027 pessoas» may be either
+    return read if no_year or (read and read.year == there) else None
 
 
 def _named_date(day: int, month: int, year: Optional[str], today: date) -> Optional[date]:
@@ -384,19 +442,38 @@ def _named_date(day: int, month: int, year: Optional[str], today: date) -> Optio
 #: Relative days, longest alternative first so "depois de amanhã" is never read as "amanhã".
 _MENTION_REL_RE = re.compile(
     r"\bdepois de amanha\b|\bday after tomorrow\b|\bamanha\b|\btomorrow\b|\bhoje\b|\btoday\b")
-#: A weekday word, optionally with "-feira", and the pt collision guard captured right after it.
+#: What follows a weekday that is not simply the next one: «sexta passada», «sexta-feira santa», «Friday after next»,
+#: «primeira segunda de abril». Before another weekday, «semana» or «consulta» it is the second one, and no weekday.
+_ANOTHER_DAY = (
+    r"(?:semanas?|quinzena|metade|consulta|sessao|dose|aula|etapa|fase|parcela"
+    r"|(?:" + "|".join(_WEEKDAYS) + r")(?:[-\s]feira)?\s+d[eo]|passad[ao]|retrasad[ao]|sant[ao]"
+    r"|d[eo]\s+mes|after\s+next|of\s+the\s+month|(?:de|of)\s+(?:" + _any_of(MONTHS) + r"))\b")
+#: A weekday word, optionally with "-feira", and the pt collision guard captured right after it. It is not the next one
+#: before ``other`` or after ``gone`` («última sexta», «na outra sexta»), nor certainly before a ``number``: «segunda 16»
+#: is a day of the month or an hour.
 _MENTION_WEEKDAY_RE = re.compile(
-    r"\b(" + "|".join(_WEEKDAYS) + r")(?:[-\s]feira)?\b"
-    r"(?:\s+(?P<coll>vez|vezes|opcao|opcoes|via|vias|chance|chances|parte|partes))?")
+    r"\b(?:(?P<join>(?:and|e|o|or|ou)\s+(?:n[ao]\s+|on\s+)?)|(?P<today>hoje|today)\W+|(?P<gone>ultim[ao]|outr[ao]|last)\s+)?"
+    r"\b(?P<word>" + "|".join(_WEEKDAYS) + r")(?:[-\s]feira)?\b"
+    r"(?:\s+(?P<coll>vez|vezes|opcao|opcoes|via|vias|chance|chances|parte|partes)|\s+(?P<other>" + _ANOTHER_DAY + r")"
+    r"|,?\s+(?:the\s+)?(?P<number>\d{1,2})(?:st|nd|rd|th)?\b(?!" + _AN_HOUR
+    + r"|[/.,\-]\d|\s+(?!(?:as|a\s+las|at|com|with|para|pra|por|for)\b)[a-z]))?")
+_SEVERAL_WEEKDAYS_RE = re.compile(r"\b(?:" + "|".join(_WEEKDAYS) + r")s\b")
+#: The week or the month a text names, in any place of it: «semana que vem, na terça», «terça da outra semana»,
+#: «esta semana, quinta», «dia 5 do mês que vem».
+_WEEK_RE = re.compile(
+    r"\b(?:(?P<next>semana\s+" + _THAT_COMES + r"|prox(?:ima)?\.?\s+semana|next\s+week)"
+    r"|(?P<this>(?:[dn]?es[st]a\s+semana|this\s+week)(?!\s+" + _THAT_COMES + r"))|ou?tra\s+semana|week\s+after)\b")
+_NEXT_MONTH_RE = re.compile(r"\b(?:mes\s+" + _THAT_COMES + r"|prox(?:imo)?\.?\s+mes|next\s+month)\b")
 #: Only the five weekday words that double as ordinals carry the guard (sábado/domingo do not).
 _WEEKDAY_COLLIDERS = frozenset({"segunda", "terca", "quarta", "quinta", "sexta"})
 #: "dia N" — a bare day-of-month. NOT when it opens a slash date ("dia 30/09" is that date), and
 #: NOT when a month name follows ("dia 9 de julho", "dia 15 de out" are the named form), so neither is
-#: read twice. Without «de», «dez» is a number: "dia 10 dez pessoas" is the 10th.
+#: read twice. Without «de», «dez» is a number: "dia 10 dez pessoas" is the 10th; "dia 15 ago" is not read.
 _MENTION_DIA_N_RE = re.compile(
     r"\bdia\s+(\d{1,2})\b(?![/.\-]\d)"
     r"(?!\s+del?\s+(?:" + _ANY_MONTH + r")\b)"
-    r"(?!\s+(?:" + _any_of(_WITHOUT_DE) + r")\b)")
+    r"(?!\s+(?:" + _any_of(_WITHOUT_DE) + r")\b)"
+    r"(?!\s+(?:" + _ANY_MONTH + r")\b(?!\s+(?!(?:del?|as|a\s+las|at|com|con|with)\b)[a-z]))")
 #: "hoy", "mañana", "pasado mañana" ("mañana o pasado" names it too). «mañana» is the morning as well:
 #: after a determiner ("por la mañana"), after a day or a month ("el lunes mañana") and before «o tarde».
 #: After «de», «hasta» and «turno» it can be either, or a limit ("antes de mañana"), so it is not read. Nor
@@ -423,6 +500,18 @@ def _next_weekday(weekday: int, today: date) -> date:
     return today + timedelta(days=(weekday - today.weekday()) % 7 or 7)
 
 
+def _coming_weekdays(e: str, today: date) -> "dict[int, date]":
+    """The next day of each weekday, strictly after ``today``, but for the ones that are not of the week the text
+    ``e`` names: on a Monday «semana que vem, na terça» is not the day after."""
+    coming = {weekday: _next_weekday(weekday, today) for weekday in range(7)}
+    # A week begins on Sunday or on Monday, so the next one is certain from the later of the two.
+    next_week, counted = max(coming[6], coming[0]), _parse_numeric_relative(e, today)
+    for week in _WEEK_RE.finditer(e):
+        coming = {weekday: day for weekday, day in coming.items()
+                  if (day >= next_week if week["next"] else week["this"] and day < next_week)}
+    return {weekday: day for weekday, day in coming.items() if counted in (None, day)}
+
+
 def _spanish_days(e: str, today: date, read: "Iterable[date]" = ()) -> "list[date]":
     """The days a folded text names with the words only Spanish has, each read as a whole word.
 
@@ -431,9 +520,9 @@ def _spanish_days(e: str, today: date, read: "Iterable[date]" = ()) -> "list[dat
     ("7 de abril o el martes")."""
     found = [today + timedelta(days=0 if m[0] == "hoy" else 2 if m["after"] else 1)
              for m in _SPANISH_RELATIVE_RE.finditer(e) if not m["other"]]
-    taken = {day.weekday() for day in (*read, *found)}
-    found += [_next_weekday(WEEKDAYS[m["word"]], today) for m in _SPANISH_WEEKDAY_RE.finditer(e)
-              if not m["other"] and (m["join"] or WEEKDAYS[m["word"]] not in taken)]
+    taken, coming = {day.weekday() for day in (*read, *found)}, _coming_weekdays(e, today)
+    named = [(m, WEEKDAYS[m["word"]]) for m in _SPANISH_WEEKDAY_RE.finditer(e) if not m["other"]]
+    found += [coming[weekday] for m, weekday in named if weekday in coming and (m["join"] or weekday not in taken)]
     return found
 
 
@@ -479,12 +568,7 @@ def date_mentions(text: str, today: date) -> "list[date]":
             found.append(today + timedelta(days=1))
         else:
             found.append(today)
-    # Weekday names → the NEXT occurrence strictly after today, unless the guard fires.
-    for m in _MENTION_WEEKDAY_RE.finditer(e):
-        word = m.group(1)
-        if word in _WEEKDAY_COLLIDERS and m.group("coll"):
-            continue
-        found.append(_next_weekday(_WEEKDAYS[word], today))
+    relative = len(found)
     # Explicit ISO dates first; then blank them so the numeric pass does not re-read their digits
     # ("2026-07-11" must not also parse as "07-11").
     for m in _ISO_RE.finditer(e):
@@ -492,7 +576,7 @@ def date_mentions(text: str, today: date) -> "list[date]":
             found.append(date(int(m.group(1)), int(m.group(2)), int(m.group(3))))
         except ValueError:
             pass
-    for m in _NUMERIC_RE.finditer(_ISO_RE.sub(" ", e)):
+    for m in _NUMERIC_RE.finditer(_A_CLOCK_RE.sub(" ", _ISO_RE.sub(" ", e))):
         day, month = int(m.group(1)), int(m.group(2))
         if m.group(3):
             year = int(m.group(3))
@@ -502,9 +586,11 @@ def date_mentions(text: str, today: date) -> "list[date]":
             except ValueError:
                 pass
         else:
-            rolled = _year_for(day, month, today)
+            rolled = _dated(m, day, month, today)
             if rolled is not None:
                 found.append(rolled)
+            elif 1 <= day <= 31 and 1 <= month <= 12:
+                return []       # A date that is not certain. One read out of two is worse than none.
     # Written months: "N de <mês>" (day-first) and "<Month> N" (month-first).
     written = [(m, _month_of(m)) for m in _NAMED_RE.finditer(e)]
     written += [(m, MONTHS[m["word"]]) for m in _months_first(e)]
@@ -515,18 +601,31 @@ def date_mentions(text: str, today: date) -> "list[date]":
         if m["word"] not in _EITHER_SIDE:
             named_days += _FIRST_DAY_RE.findall(e, max(0, m.start() - 20), m.start())
         for named_day in named_days:
-            named = _named_date(int(named_day), named_month, m["year"], today)
+            named = _dated(m, int(named_day), named_month, today)
             if named is not None:
                 found.append(named)
-    # "dia N" — a bare day-of-month 1–31; out of range is not a day.
+            elif 1 <= int(named_day) <= 31:
+                return []
+    # "dia N" — a bare day-of-month 1–31; out of range is not a day, and one of this month is not «do mês que vem».
+    next_month = _NEXT_MONTH_RE.search(e)
     for m in _MENTION_DIA_N_RE.finditer(e):
         n = int(m.group(1))
         if 1 <= n <= 31:
             dom = _next_day_of_month(n, today)
-            if dom is not None:
+            if dom is not None and not (dom.month == today.month and next_month):
                 found.append(dom)
-    # Last, because a Spanish weekday may belong to one of the dates above.
+    # The weekdays are last, because one beside a date that falls on it («segunda, 16 de março») belongs to that date.
+    # Any other is the NEXT one, strictly after today, unless a guard of its pattern fires.
+    dates, coming = found[relative:], _coming_weekdays(e, today)
     found += _spanish_days(e, today, found)
+    for m in _MENTION_WEEKDAY_RE.finditer(e):
+        weekday = _WEEKDAYS[m["word"]]
+        if weekday in coming and not (
+                m["gone"] or m["other"] or m["coll"] and m["word"] in _WEEKDAY_COLLIDERS
+                or m["number"] and int(m["number"]) != coming[weekday].day
+                or m["today"] and weekday == today.weekday()
+                or not m["join"] and any(d.weekday() == weekday for d in dates)):
+            found.append(coming[weekday])
     return sorted(set(found))
 
 
@@ -1501,6 +1600,13 @@ class SchedulerService:
         """
         e = _fold(expression)
         today = self._today()
+        # «hoje não dá, marca 15 de abril» names two days, and «segunda 16» or «todas as segundas» none for certain.
+        # Neither is the first day word that is found in it.
+        days = date_mentions(e, today)
+        if len(days) > 1 or not days and (
+                _MENTION_REL_RE.search(e) or _SEVERAL_WEEKDAYS_RE.search(e)
+                or any(not m["coll"] for m in _MENTION_WEEKDAY_RE.finditer(e))):
+            raise SchedulerError(resolve_date_error(expression))
         if "depois de amanha" in e or "day after tomorrow" in e:
             return (today + timedelta(days=2)).isoformat()
         if "amanha" in e or "tomorrow" in e:
@@ -1513,16 +1619,15 @@ class SchedulerService:
         if rel is not None:
             return rel.isoformat()
         for word, wd in _WEEKDAYS.items():
-            if word in e:
-                return _next_weekday(wd, today).isoformat()
+            if word in e:           # «segunda, 16 de março» is the 16th; «sextafeira» no whole word names
+                return (days[0] if days else _next_weekday(wd, today)).isoformat()
         # Explicit calendar date (ISO / numeric dd/mm / named month) — deterministic,
         # so the model never has to interpret "09/07" itself (which made it flail).
         cal = _parse_calendar_date(e, today)
         if cal is not None:
             return cal.isoformat()
         # The words only Spanish has, whole, and only when the text names no other date.
-        days = date_mentions(e, today)
-        if len(days) == 1 and days[0] in _spanish_days(e, today):
+        if days and days[0] in _spanish_days(e, today):
             return days[0].isoformat()
         # The message is read by a MODEL, not a developer, and it is the SAME message the
         # host's builtin returns — one text, defined once (`resolve_date_error`). It used to

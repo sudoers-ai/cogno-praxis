@@ -429,9 +429,11 @@ already has.
   upgrade.** `docs/COORDINATOR.md`, «The numbers the pay rules declare».
 - **`scheduler`**: the total of `list_services` has a dot between its thousands, as every other amount of the
   package: «R$ 1.250,00», where it was «R$ 1250,00». Under a thousand it has the same bytes.
-- **`bookkeeper.parse_amount`** refuses an amount whose figure a word multiplies («2 mil», «1,5k», «3 milhões»),
-  and the tool says to ask for it as one number. It recorded the figure alone, R$ 2,00 for «2 mil», and a search
-  or a removal by «2 mil» found that entry.
+- **`bookkeeper.parse_amount`** refuses an amount whose figure is only a part of it, and the tool says to ask for
+  it as one number: a word multiplies it («2 mil», «1,5k», «1 bilhão»), a number stands beside it in words («mil e
+  500», «150 ou vinte»), or a word makes it something else («50 centavos», «10%», «metade de 150»). It recorded the
+  figure alone, R$ 2,00 for «2 mil», and a search or a removal by «2 mil» found that entry. «1,250» and «0.500» are
+  refused too: they were R$ 1,25 and R$ 500,00, and no amount has three decimals.
 - **`date_mentions` and `resolve_date`** read the short Portuguese months («15 de abr») and Spanish: its
   months, its weekdays, «hoy», «mañana» and «pasado mañana». «dia 15 de abr» was the 15th of the current
   month, a wrong date and not a missing one. «ago», «set», «out» and «dez» are months only after «de» or
@@ -439,9 +441,13 @@ already has.
   morning («por la mañana»). The year is read after «del» and, from 2020 to 2099, after a comma, a slash
   or the dot of a short name: «15 de abril del 2027» was the next 15 April. Four digits that count something
   are no year: «15 de abril 2000 reais» was the year 2000, and «15 de abril 2050 convidados» the year 2050.
-  A date that was read right is read the same, unless its text now holds something else: «dia 3 de dez
-  pessoas» is 3 December, and in «15 de abril de 2027,50» there is an amount. `docs/HOST_INTEGRATION.md`,
-  §10.1, has the table.
+  When two years are possible («15 de abril, 2030 convidados», «15/04, 2027», «15 de abril de 27») no date is
+  read. A weekday beside a date is that date: «segunda, 16 de março» was the next Monday. A weekday that is not for
+  certain the next one is no day: «segunda 16», «na outra terça» and, on a Monday, «semana que vem, na terça»,
+  which was the day after. «às 9.10» is an hour, no 9 October. `resolve_date` refuses an expression with two
+  days, where it answered with the first form it found. In all of these the person is asked. A date that was
+  read right is read the same or asked about, with two exceptions: «dia 3 de dez pessoas» is 3 December, and
+  «15 de abril, 2027 convidados» is a day of 2027, because up to two years ahead the digits are the year. `docs/HOST_INTEGRATION.md`, §10.1, has the table.
 - **`format_date`** writes Spanish and English under every spelling of the language (`es_MX`, `en_US`). It
   fell back to Portuguese.
 - **`same_person` and `host_id_for_name`** compare two names without their accents: the booking of «Joao da

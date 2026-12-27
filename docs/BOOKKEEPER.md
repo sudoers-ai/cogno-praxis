@@ -94,14 +94,16 @@ two, and hands the one it finds to `value_of`:
 |---|---|
 | «R$ 1.500,50», «1,500.50» | 1500.50: with both separators, the last one is the decimal point |
 | «R$ 1.250», «1.250.000» | 1250 and 1250000: dots in groups of three are thousands |
-| «1,250» | 1.25: a comma alone is the decimal point, as in Portuguese |
+| «R$ 2.000,00 (dois mil reais)» | 2000: the parenthesis says it again |
 | «150 ou 200», «1.2.3» | nothing. The tool says to ask for the amount |
-| «2 mil», «1,5k», «3 milhões» | nothing either: the word multiplies the figure, and the figure alone is another amount |
+| «2 mil», «1,5k», «1 bilhão», «mil e 500», «150 ou vinte» | nothing either: a word multiplies the figure, or a number stands beside it in words, and the figure alone is another amount |
+| «50 centavos», «10%», «2 dúzias», «3 vezes», «metade de 150» | nothing: the word makes the figure something else |
+| «1,250», «0.500» | nothing: no amount has three decimals. The first is a thousand in English and in Mexico |
 
-**Known limits:** an amount that begins in words is read by its figure alone, so «mil e 500» is recorded as 500.
-So is a figure beside a multiple that is not in the list of the reader: «1 bilhão» is recorded as 1.
+The figure is read as it is written beside any other word: «45 kits» is 45, and «US$ 150» is 150 of the unit of
+the ledger.
 
-`cogno_praxis.declared_values` (next section) reads the same way, except that «1,250» is 1250 there: the
+`cogno_praxis.declared_values` (next section) reads the separators the same way, except that «1,250» is 1250 there: the
 rules of a business may be written in either grammar, and the value is only compared. An amount a tool prints
 is always in the Portuguese grammar, `R$ 1.250,00`.
 

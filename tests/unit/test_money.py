@@ -68,10 +68,10 @@ _READERS = [
     ("120.00", 120.0, 120.0, 120.0, 120),
     ("1.920,00", 1920.0, 1920.0, 1920.0, 1920),
     ("1,920.00", 1920.0, 1920.0, 1920.0, 1920),
-    ("1,250", 1.25, 1.25, 1.25, 1250),              # in Portuguese the comma is the decimal point
+    ("1,250", None, 1.25, 1.25, 1250),              # in Portuguese the comma is the decimal point; the ledger asks
     ("1,250,000", None, None, None, 1250000),
-    ("0.500", 500.0, 0.5, 0.5, 500),                # a rate that opens with a zero has no thousands
-    ("050.000", 50000.0, 50.0, 50.0, 50000),
+    ("0.500", None, 0.5, 0.5, 500),                 # a rate that opens with a zero has no thousands
+    ("050.000", None, 50.0, 50.0, 50000),
     ("1250,000", 1250.0, 1250.0, 1250.0, 1250000),
     ("1250.000", 1250.0, 1250.0, 1250.0, 1250000),
     ("1.2.3", None, None, None, 123),

@@ -860,11 +860,17 @@ every date of a sentence, and «dia 10» alone as the next 10th. In the three la
 | «hoy», «mañana», «pasado mañana», «el lunes» | the day, each as a whole word |
 | «a las 9 de la mañana», «¿mañana o tarde?», «el turno mañana» | no day: it is the morning, or may be |
 | «los lunes», «el lunes pasado», «lunes 16», «después del lunes», «el viernes de la próxima semana» | no day: it is not simply the next one |
+| «segunda 16», «sexta passada», «na outra terça», «primeira segunda de abril», «minha segunda consulta», «todas as segundas» | no day either |
+| «semana que vem, na terça», «terça da semana que vem», «esta semana, quinta» | the next one, when it is of that week whether a week begins on Sunday or on Monday. If not, no day: said on a Monday, the first was the day after |
+| «segunda, 16 de março», «sexta dia 20» | the 16th, the 20th: the weekday beside a date that falls on it is that date. On another weekday they are two days |
+| «15 de abril às 9.10», «April 15 9-10 am» | 15 April: the rest is its hour |
 | «lunes o martes 10 am», «el viernes 3 de la tarde» | the weekday: the number is its hour |
-| «15 de abril, 2027», «15 de abr/2027», «15 de abril, 2050 reais» | the year from 2020 to 2099, unless it counts something: money, people, hours and, from 2040 on, whatever a plural names («2050 convidados») |
+| «15 de abril, 2027», «15 de abr/2027», «15 de abril, 2050 reais» | the year from 2020 to 2099, unless it counts something: money, people, hours and, from 2040 on, whatever a plural names («2050 convidados»). Up to two years ahead it is the year before any other word: «15 de abril, 2027 convidados» is a day of 2027 |
+| «15 de abril de 2027,15 pessoas», «15/04 de 2027», «15 de abril do ano que vem» | that day of that year |
+| «15 de abril, 2030 convidados», «15/04, 2027», «15 de abril de 27» | no date: two years are possible. The other days of the same text are not read either |
 
-`resolve_date` is for one expression. In a text with two of different forms («5 de abr o el lunes») it answers
-with the form it looks for first, as it always did; `date_mentions` returns both.
+`resolve_date` is for one expression. It refuses a text with two days («5 de abr o el lunes», «hoje não dá, marca
+sexta»); `date_mentions` returns both.
 
 A short weekday («seg», «mon», «lun») is not read. The rule behind the table: a date that is not read is a
 question to the person, and a date read wrong is a booking on another day. The description of

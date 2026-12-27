@@ -48,8 +48,43 @@ UNIT_DEFAULT = "BRL"
 # error in ``server.py``); what the model must do here is ASK, because the missing fact is the
 # user's and nobody else has it.
 _NUMBER_RUN = re.compile(r"\d(?:[\d.,]*\d)?")
-#: «2 mil», «1,5k»: the word multiplies the figure, and the figure alone would be recorded.
-_A_MULTIPLE = re.compile(r"\d\s*(?:k|mil|mi|milhao|milhoes|thousand|millions?|millon|millones)\b")
+#: A figure that is a part of the amount, and would be recorded alone: a word multiplies it («2 mil», «1,5k»,
+#: «1 bilhão», «2 dúzias», «3 vezes»), is joined to it («500 e vinte»), or makes it something else («50 centavos»,
+#: «10%», «metade de 150»).
+_A_PART = re.compile(
+    r"\d\s*(?:kk?|mm?|mil|mi|bi|tri|(?:mi|bi|tri)lh(?:ao|oes)|(?:mi|bi|tri)llon(?:es)?|(?:mi|bi|tri)llions?"
+    r"|milhar(?:es)?|milhas?|millar(?:es)?|cent[oa]s|cientos|centenas?|centenar(?:es)?|dezenas?|decenas?|duzias?"
+    r"|docenas?|dozens?|[bm]n|g|hundreds?|thousands?|grand|paus?|barao|baroes|lucas?|palos?|oncas?|galos?"
+    r"|x|vezes|veces|times|percent)\b|\d\s*%"
+    r"|(?<![\d.,])\d+\s*(?:(?:centavos?|centimos?|ctvs?|cents?)\b|¢)"
+    r"|[a-z]\s+(?:e|y|and)\s+\d|\d\s+(?:e|y|and)\s+[a-z]|\b(?:e|y|and)\s+(?:mei[oa]|medi[oa]|(?:a\s+)?half)\b"
+    r"|\b(?:metade|mitad|half|dobro|doble|double|triplo|triple)\b")
+#: A number in words is one more part of the amount, or another amount, wherever it stands: «mil e 500», «mil + 50»,
+#: «two hundred 5», «150 ou vinte». Not here: «um», «one», «dos», «doce» and «once», which are other words as well.
+_NUMBER_WORDS = frozenset((
+    "dois duas tres quatro cinco seis sete oito nove dez onze doze treze catorze quatorze quinze dezesseis dezasseis "
+    "dezessete dezassete dezoito dezenove dezanove vinte trinta quarenta cinquenta sessenta setenta oitenta noventa "
+    "cem cento mil duzentos duzentas trezentos trezentas quatrocentos quatrocentas quinhentos quinhentas seiscentos "
+    "seiscentas setecentos setecentas oitocentos oitocentas novecentos novecentas "
+    "cuatro siete ocho nueve diez trece catorce quince dieciseis diecisiete dieciocho diecinueve veinte veintiun "
+    "veintiuno veintidos veintitres veinticuatro veinticinco veintiseis veintisiete veintiocho veintinueve treinta "
+    "cuarenta cincuenta sesenta ochenta cien ciento doscientos doscientas trescientos trescientas cuatrocientos "
+    "cuatrocientas quinientos quinientas seiscientos seiscientas setecientos setecientas ochocientos ochocientas "
+    "novecientos novecientas "
+    "two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen "
+    "nineteen twenty thirty forty fifty sixty seventy eighty ninety hundred thousand").split())
+#: The amount said again, as a contract does: «R$ 2.000,00 (dois mil reais)».
+_SAID_AGAIN = re.compile(r"\([^()\d]*\)")
+#: «1,250», «0.500»: no amount has three decimals, and these group no thousands in Portuguese (see below).
+_THREE_DECIMALS = re.compile(r"\d{1,3},\d{3}|0\d{0,2}\.\d{3}")
+
+
+def _reads_whole(text: str, figure: str) -> bool:
+    """Whether ``figure``, the one written in digits, is all of the amount that ``text`` names."""
+    said = _SAID_AGAIN.sub(" ", _fold(text))
+    return not (_A_PART.search(said) or _NUMBER_WORDS.intersection(re.findall(r"[a-z]+", said))
+                or _THREE_DECIMALS.fullmatch(figure))
+
 
 #: Tail of every refusal on the recording path — the model's next move is a QUESTION.
 _ASK_DONT_GUESS = (
@@ -62,9 +97,8 @@ _ASK_DONT_GUESS = (
 # there: read as a decimal point, that dot understated an amount by a factor of 1000, silently, in a
 # ledger.
 #
-# Deliberately NOT the comma twin (``"1,250"``): a comma is the pt-BR DECIMAL separator, that
-# form is genuinely ambiguous, and this vertical's contact writes pt-BR. Guessing there would
-# trade a measured defect for an unmeasured one.
+# Deliberately NOT the comma twin (``"1,250"``): a comma is the pt-BR DECIMAL separator, and that
+# form is genuinely ambiguous. It is not guessed either way: an amount written so is refused.
 
 
 class BookkeeperError(ValueError):
@@ -101,7 +135,7 @@ def parse_amount(raw: object) -> float:
             raise BookkeeperError(
                 f"{raw!r} names {len(runs)} numbers ({', '.join(runs)}), so there is no single "
                 "amount to record." + _ASK_DONT_GUESS)
-        value = None if _A_MULTIPLE.search(_fold(text)) else value_of(runs[0], lone_comma="decimal")
+        value = value_of(runs[0], lone_comma="decimal") if _reads_whole(text, runs[0]) else None
         if value is None:
             raise BookkeeperError(f"invalid amount: {raw!r}." + _ASK_DONT_GUESS)
         amount = -float(value) if negative else float(value)
