@@ -126,8 +126,8 @@ def _without_hours(e: str) -> str:
 _OF_THIS_CENTURY = r"(?=20[2-9]\d)"
 #: What shows that a number is an hour, and no day of the month: "lunes o martes 10 am". A label after it
 #: does not: "lunes 16 Hora: 10:00".
-_AN_HOUR = (r"(?::|[ \t]*(?:am|pm|hs?|hrs?|horas)\b(?![ \t]*:)|\s+(?:(?:da|de\s+la)\s+"
-            r"(?:manha|manana|tarde|noite|noche|madrugada)|del\s+mediodia)\b)")
+_OF_THE_DAY = r"\s+(?:(?:da|de\s+la)\s+(?:manha|manana|tarde|noite|noche|madrugada)|del\s+mediodia)\b"
+_AN_HOUR = r"(?::|[ \t]*(?:am|pm|hs?|hrs?|horas)\b(?![ \t]*:)|" + _OF_THE_DAY + r")"
 #: Four digits that count nothing: «15 de abril, 2050 reais», «2050,00» and «2030 pessoas» are no year. What
 #: they count is on their line, and it is no label: «15 de abril de 2027 Hora: 10:00» keeps its year. Two
 #: digits that are an hour are no cents: «15 de abril de 2027,10 horas». From 2040 on, too far to be booked,
@@ -513,8 +513,9 @@ _GOES_ON = (r"(?!por\s+(?:pessoa|persona|mes)\b)"
             r"|d[aeo]l?\b(?!\s+(?:" + _ANY_MONTH + r")\b)"
             r"|(?!(?:" + _JOINS + r")\b)[a-z]+[ \t]*[:\d])")
 #: What the number beside a weekday is, when it is no day of the month: an hour («segunda 10h», «segunda 10 e meia»,
-#: «sexta, 4 ou 5 da tarde»), a date («segunda 16/03») or a count («segunda 4 pessoas», «segunda 4 ou 5 pessoas»).
-_NO_DAY_NUMBER = (r"(?!(?:\s+(?:o|or|ou)\s+\d{1,2})?" + _AN_HOUR
+#: «sexta, 4 ou 5 da tarde», «Monday 10 to 11 am»), a date («segunda 16/03») or a count («segunda 4 pessoas», «segunda 4
+#: ou 5 pessoas»).
+_NO_DAY_NUMBER = (r"(?!(?:\s+(?:o|or|ou|to)\s+\d{1,2})?" + _AN_HOUR
                   + r"|\s+(?:e\s+(?:mei[oa]|quinze|vinte|trinta)|y\s+(?:medi[oa]|cuarto|veinte|treinta))\b"
                   r"|[/.,\-]\d|\s+(?:(?:del?|of)\s+)?(?:" + _ANY_MONTH + r")\b"
                   r"|(?![ \t]+" + _GOES_ON + r")(?:\s+(?:" + _JOINS + r")\s+\d{1,2})?"
@@ -536,7 +537,7 @@ _MENTION_WEEKDAY_RE = re.compile(
     r"(?:\s+(?P<coll>vez|vezes|opcao|opcoes|via|vias|chance|chances|parte|partes)"
     r"|\s+(?(feira)(?!)|(?P<ordinal>" + _AN_ORDINAL + r"))"
     r"|\s+(?P<past>passad[ao]|retrasad[ao])\b|\s+(?P<other>" + _ANOTHER_DAY + r")|" + _ITS_NUMBER
-    + r"|(?P<digits>,?\s+(?:the\s+)?\d{1,2}(?:(?:st|nd|rd|th)\b|\b" + _NO_DAY_NUMBER + r")))?")
+    + r"|(?P<digits>(?:,?\s+(?:the\s+)?|\s*/\s*)\d{1,2}(?:(?:st|nd|rd|th)\b|\b" + _NO_DAY_NUMBER + r")))?")
 _A_WEEKDAY_RE = re.compile(r"\b(?:" + _any_of(WEEKDAYS) + r")\b")
 _SEVERAL_WEEKDAYS_RE = re.compile(r"\b(?:" + "|".join(_WEEKDAYS) + r")s\b")
 #: The week or the month a text names, in any place of it: «semana que vem, na terça», «terça da outra semana»,
@@ -574,7 +575,9 @@ _SPANISH_WEEKDAY_RE = re.compile(
     r"|(?P<which>primer|segundo|tercer|cuarto|del|al|desde\s+el|hasta\s+el)\s+)?"
     r"(?P<word>" + "|".join(_SPANISH_WEEKDAYS) + r")\b"
     r"(?:\s+(?P<past>pasado)\b|\s+(?P<other>santo|de\s+la)\b|" + _ITS_NUMBER
-    + r"|(?P<digits>,?\s+\d{1,2}\b(?!" + _AN_HOUR + r")))?")
+    + r"|(?P<digits>(?:,?\s+|\s*/\s*)\d{1,2}\b(?!" + _AN_HOUR + r")))?")
+#: Those digits are a day of the month: «sexta 27 à tarde», and not «viernes 2 personas» nor «sexta, 1 corte».
+_ITS_OWN_DAY_RE = re.compile(r"\D*(?!1[ \t]+[a-z])(\d{1,2})(?:(?:st|nd|rd|th)\b|\b" + _NO_DAY_NUMBER + r")")
 #: What leaves that number in doubt: it may begin the hours of the weekday («segunda 8 às 10h»), or the text names a
 #: year or a month («sexta 5, ano que vem»).
 _UNTIL_RE = re.compile(r"\s*(?:a|as|a\s+las|ate|hasta|para|pra|to|until|till|-)\s*(\d{1,2})(?!\d)")
@@ -605,7 +608,8 @@ _ONE_DAY_BEFORE_RE = re.compile(
 #: The hour that ends right before that number, or the last one of a list: «às 10 ou 11», «from 9 to 10», «10h30 ou 11».
 _HOUR_BEFORE_RE = re.compile(
     r"(?:\b(?:d?as|at|las|de|from|(?P<between>entre|between))\s+(?:\d{1,2}(?:\s*,|\s+(?:" + _JOINS + r"))\s+)*"
-    r"|\b(?=\d{1,2}(?::|\s*(?:h|[ap]m\b))))(?P<hour>\d{1,2})(?:(?::|h|\s+[ey]\s+)[0-5]\d)?\s*(?:hs?|hrs?|horas|am|pm)?$")
+    r"|\b(?=\d{1,2}(?::|\s*(?:h|[ap]m\b)|" + _OF_THE_DAY + r")))(?P<hour>\d{1,2})(?:(?::|h|\s+[ey]\s+)[0-5]\d)?"
+    r"(?:\s*(?:hs?|hrs?|horas|am|pm)?|" + _OF_THE_DAY + r")$")
 #: A month that a small word names. With no day of its own in the text it leaves a weekday in doubt: «terça, vinte e
 #: quatro de novembro», «the third Saturday in July».
 _OF_A_MONTH_RE = re.compile(r"\b(?:del?|em|en|in|of)\s+(?P<word>" + _any_of(MONTHS) + r")\b")
@@ -690,7 +694,9 @@ def _weekdays_named(
                 return None
             continue
         number, after = int(said["nth"] or said["number"] or 0), bisect_left(places, m.start())
-        if any(day.weekday() == weekday and number in (0, day.day)
+        # «20/03, sexta 27 à tarde» has two days: the weekday has a number of its own.
+        own = _ITS_OWN_DAY_RE.match(e, m.start("digits")) if said["digits"] else None
+        if any(day.weekday() == weekday and (int(own[1]) if own else number) in (0, day.day)
                and (_is_beside(e, end, m.start("word")) if end <= m.start() else _is_beside(e, m.end("word"), start))
                for start, end, day in found[max(0, after - 1):after + 1]):
             continue

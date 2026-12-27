@@ -871,7 +871,7 @@ every date of a sentence, and «dia 10» alone as the next 10th. In the three la
 | «15 de abril de 2027,15 pessoas», «15/04 de 2027», «15 de abril do ano que vem» | that day of that year |
 | «15 de abril, 2027 convidados», «15/04, 2027», «15 de abril de 27» | no date: two years are possible |
 | «1º de abril», «7th April», «vinte e quatro de novembro», «terça, dia 14 do mês que vem», «third Friday in July», «every Friday», «dia 3 de dez pessoas» | no date: the text names a day that these rules cannot tell |
-| «sexta, 17/04 ou 18», «segunda 16 a 20», «lunes 16, 17 y 18» | no date: the number alone is one more day. An hour or a count is none: «sexta, 17/04 às 10 ou 11, 4 pessoas» is the 17th |
+| «sexta, 17/04 ou 18», «segunda 16 a 20», «lunes 16, 17 y 18», «sexta 20/03, sexta 27 à tarde» | no date: the number is one more day, with no month of its own. An hour or a count is none: «sexta, 17/04 às 10 ou 11, 4 pessoas» is the 17th |
 
 `resolve_date` is for one expression. It refuses a text in which two days are read («5 de abr o el lunes», «hoje não
 dá, marca sexta»); `date_mentions` returns both. A day that cannot be told, one of the last three rows, leaves the

@@ -678,3 +678,23 @@ def test_an_hour_or_a_count_after_the_day_is_no_second_day(sentence):
 def test_a_weekday_keeps_its_place_beside_another_word(sentence, expected):
     """«quarta consulta» may be the fourth one. «quarta-feira consulta» is a Wednesday."""
     assert date_mentions(sentence, _MARCH_6) == [date.fromisoformat(d) for d in expected]
+
+
+@pytest.mark.parametrize("sentence", [
+    "sexta 20/03, sexta 27 à tarde", "20/03, sexta 27 até as 18h", "sexta 27 à tarde, dia 20", "amanhã, sábado 14 à tarde",
+    "Friday 20 March, Friday 27 before noon", "el viernes 20/03, viernes 27 hasta las 18", "dia 20, sexta/27",
+])
+def test_a_weekday_with_a_number_of_its_own_is_not_the_date_beside_it(sentence):
+    """It falls on that date, and its number is another one: the 27th was left out, and the 20th was the only day."""
+    assert date_mentions(sentence, _MARCH_6) == []
+    with pytest.raises(SchedulerError, match="ASK"):
+        _svc(_MARCH_6).resolve_date(sentence)
+
+
+@pytest.mark.parametrize("sentence", [
+    "20/03, sexta 20 à tarde", "20/03, sexta, 1 corte", "20/03, sexta 2 pessoas", "el 20/03, viernes 2 personas",
+    "20/03, sexta 10 da manhã até 11", "Friday, March 20, Friday 10 to 11 am",
+])
+def test_a_weekday_with_the_number_of_its_date_an_hour_or_a_count_is_that_date(sentence):
+    assert date_mentions(sentence, _MARCH_6) == [date(2026, 3, 20)]
+    assert _svc(_MARCH_6).resolve_date(sentence) == "2026-03-20"
