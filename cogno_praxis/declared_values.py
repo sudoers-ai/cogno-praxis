@@ -48,7 +48,7 @@ disagreements — each one a value the extractor read WRONG, not a source it lac
 from __future__ import annotations
 
 import re
-from decimal import Decimal
+from decimal import MAX_EMAX, MAX_PREC, MIN_EMIN, Context, Decimal
 from typing import Iterable, Iterator, Optional, Sequence, Tuple
 
 from cogno_praxis.money import value_of
@@ -141,6 +141,10 @@ _DIGITS_RE = re.compile(_NUM)
 # ``("date", day, month, year-or-None)`` — the kind first, so two kinds never compare equal.
 Key = Tuple[object, ...]
 
+#: An amount is read whole, however long it is: the default context has 28 digits, and past them
+#: ``quantize`` raises and the minus sign rounds.
+_WHOLE = Context(prec=MAX_PREC, Emax=MAX_EMAX, Emin=MIN_EMIN)
+
 
 def _amount(num: str) -> Optional[Decimal]:
     """A written number onto its value, whichever grammar wrote it: the reading of
@@ -201,8 +205,8 @@ def _key(m: "re.Match[str]") -> Optional[Key]:
         return None
     if kind in ("money", "money_word", "bare"):
         if num is not None and _negative(text, num.start()):
-            value = -value
-        return ("money", value.quantize(Decimal("0.01")))
+            value = _WHOLE.minus(value)
+        return ("money", value.quantize(Decimal("0.01"), context=_WHOLE))
     if kind == "pct":
         return ("pct", value.normalize())
     if kind == "unit":
