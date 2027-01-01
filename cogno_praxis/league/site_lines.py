@@ -36,6 +36,7 @@ from typing import Any, Optional, Union
 
 from cogno_praxis.league.keys import LeagueKeyError, read_hero_code
 from cogno_praxis.league.ports import Events
+from cogno_praxis.league.profile_badge import login_form
 from cogno_praxis.league.records import Member
 from cogno_praxis.league.sponsor import (
     MAX_SPONSOR_HOPS,
@@ -104,11 +105,6 @@ class SiteLines:
     github: str = field(default="", repr=False)
 
 
-# 1 to 39 of ``[A-Za-z0-9-]``, with no hyphen at an end and no two together. A handle with its «@», an address
-# or «user/repository» is not a login, and neither is a letter that only looks like one of these.
-_LOGIN = re.compile(r"(?!-)(?!.*--)[A-Za-z0-9-]{1,39}(?<!-)", re.ASCII)
-
-
 def _value_of(line: str, label: str) -> "Optional[str]":
     found = re.match(re.escape(label) + ":", line, re.IGNORECASE)
     return line[found.end():].strip() if found else None
@@ -148,7 +144,7 @@ def read_site_lines(text: object, labels: SiteLabels) -> SiteLines:
     sponsor: "Union[SponsorLine, SponsorCodeLine, int]" = SponsorLine.ABSENT
     if sponsors:
         sponsor = sponsors.pop() if len(sponsors) == 1 else SponsorLine.INVALID
-    github = logins[0] if len(logins) == 1 and _LOGIN.fullmatch(logins[0]) else ""
+    github = logins[0] if len(logins) == 1 and login_form(logins[0]) else ""
     return SiteLines(sponsor=sponsor, github=github)
 
 

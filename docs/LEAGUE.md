@@ -379,6 +379,48 @@ Stored forms, which do not change: the open question and the mark that a missed 
 `ItemWords`; the event keys `t:<hero>:<course>:<level>:<total>`, `p:<hero>:<course>:<level>` and `i:<hero>:<badge>`;
 and `liga:privado`, the group of what is credited in private.
 
+## A link in a message
+
+| Module | What it does |
+|---|---|
+| `league.networks` | the link of a comment, or of the publication it is under: its site, what it points to, the address written back from it, the event of its badge, and whether the message claims one |
+| `league.profile_badge` | the link of a GitHub profile: what a message asks for, the hero codes written in a text, whether what the page shows earns the badge, and the one rule for the form of a login |
+
+A link is read by its letters, and nothing is opened. What is kept of it is what the site itself numbers. The address
+for whoever opens it is written back from that alone: it has no tracking, nobody's name to read, and no room for a
+sentence, because the one who opens it may be a machine. An address with credentials or with a port of its own is of no
+site. A link that does not say whose a publication is stays a publication: a doubt is not a refusal.
+
+One comment is one event, whoever sends its link, so it never gives the badge twice. The same publication may be sent by
+many, and is one event for each of them. `step` says whether the message claims the badge. It does with the code of the
+hero who wrote it, and does not with the code of somebody else, which in a room is talk about them. With no code the
+words decide, and the link of a comment says more than the link of a video, which people share for its own sake. The
+words it knows are Portuguese.
+
+A profile earns its badge with three things at once: it follows the account of the league, it stars the repository, and
+its bio has the code of the hero who asks. `asked` reads the message first, and answers the one login named there; links
+of the seven sites come back with what is said beside them, for `read_link` and `step`. Then `judge` says what the page
+is worth, with everything that is missing in one answer. A fact nobody could read is `None`, which is never a «no»: the
+verdict is `LATER`, and nothing is said about the person. The code of another member in the bio ends it, whatever else
+is there, and whoever shows a code of nobody known is told that it is not theirs, and not that one is missing.
+
+What the application supplies: the accounts of the league on each site, read with `handle_of` (`read_link`), and the one
+its members follow on GitHub (`own_account`); the words people call the assistant by, one word each (`own_words`), and
+`()` for an assistant with no name; which of the hero codes it was given are of its members (`registered`); what the page
+of a profile shows, which it reads itself (`Facts`); which badge each site gives, and every sentence that is said. The
+engine has none of these and no default for them, and a second league passes its own.
+
+A rule of the application that reads a message by the same words asks for them with `filler(own_words)`. There is no list
+to import without the name of the assistant, because a rule that forgot it would take «my account is Orion» for the
+account of whoever wrote it.
+
+A site whose accounts are not given has no page of the league. On X and on Medium, where an answer is a page of whoever
+wrote it, the league's own post is then read as the comment of a member. An application takes no link of a site until it
+has the accounts of the league there.
+
+Stored forms, which do not change: the event keys `i:<site>:c:<comment>` and `i:<site>:h:<hero>`, and the address that
+`networks.address` writes.
+
 ## An exam in conversation
 
 | Module | What it does |

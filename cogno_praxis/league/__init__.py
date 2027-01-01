@@ -64,6 +64,8 @@ re-exported here, because their verbs only say what they do next to the module's
 * :mod:`cogno_praxis.league.delivery` — a pasted delivery and the question it opens.
 * :mod:`cogno_praxis.league.answer` — the letter that closes a question, and what it is worth.
 * :mod:`cogno_praxis.league.awards` — a pasted certificate, and the badges of a conversation.
+* :mod:`cogno_praxis.league.networks` — the link of a comment: its site, its address and its event.
+* :mod:`cogno_praxis.league.profile_badge` — the badge a public profile earns, and the form of a login.
 * :mod:`cogno_praxis.league.path_chat` — what a reply gains when a level or a course opens.
 * :mod:`cogno_praxis.league.exam_chat` — an exam as a private conversation.
 * :mod:`cogno_praxis.league.grader` — the open answers of an exam, read by a model.
