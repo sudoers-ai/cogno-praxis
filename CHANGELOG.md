@@ -408,6 +408,8 @@ already has.
 - **`bookkeeper.server`: importing the module opens nothing.** The server is built only when the
   module is run (`python -m cogno_praxis.bookkeeper.server`), as the scheduler's and the companies
   vertical's already were. The module-level `mcp` is gone: `build_server(service)` is the way to one.
+- **The test that loads the real holidays of a country fixes the clock the engine reads.** It asked for a
+  holiday of 2026 and failed from the first day of 2027 on. The engine is unchanged.
 - **A server the integration tests spawn is given a closed environment.** It carries what a Python
   process needs to start and no address of a database, whatever the shell that runs the tests holds.
 - **The integration tests run only in `cogno_praxis_test`, on this machine.** The guard before the
