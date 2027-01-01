@@ -1,7 +1,7 @@
 """Unit tests for the AvailabilityEngine + SchedulerConfig (pure, no I/O)."""
 
 import sys
-from datetime import date
+from datetime import date, datetime
 
 import pytest
 
@@ -14,6 +14,7 @@ from cogno_praxis.scheduler import (
     SchedulerError,
     SchedulerService,
 )
+from cogno_praxis.scheduler import engine as scheduler_engine
 from cogno_praxis.scheduler.store import COMPLETED, Appointment
 
 # A fixed clock (2026-06-30 is a Tuesday) so weekday-derived dates below are deterministic.
@@ -65,8 +66,17 @@ def test_injected_holiday_blocks_the_day():
 # ── the REAL production path: country/state → the `holidays` lib (not an injected set) ──
 # This is the path the host actually uses (it passes the tenant's country/state, never a set),
 # so it must be exercised directly — the injected-set tests above bypass `import holidays`.
-def test_country_state_loads_real_holidays_from_the_lib():
+def test_country_state_loads_real_holidays_from_the_lib(monkeypatch):
     pytest.importorskip("holidays")  # skip LOUDLY if the extra is absent (never a silent pass)
+
+    class _In2026(datetime):
+        """The engine loads the holidays of this year and the next: here this year is 2026."""
+
+        @classmethod
+        def now(cls, tz=None):
+            return cls(2026, 6, 30, tzinfo=tz)
+
+    monkeypatch.setattr(scheduler_engine, "datetime", _In2026)
     eng = AvailabilityEngine(SchedulerConfig(), country="BR", state="SP")
     # 2026-09-07 is Brazil's Independence Day (a Monday — so weekends can't explain the block).
     working, reason = eng.is_working_day(date(2026, 9, 7))
