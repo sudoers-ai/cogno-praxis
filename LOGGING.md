@@ -174,6 +174,7 @@ for each problem of a package, never a value in it.
 - `cogno_praxis.league.memory`
 - `cogno_praxis.league.names`
 - `cogno_praxis.league.narration`
+- `cogno_praxis.league.networks`
 - `cogno_praxis.league.opening`
 - `cogno_praxis.league.pack`
 - `cogno_praxis.league.path`
@@ -183,6 +184,7 @@ for each problem of a package, never a value in it.
 - `cogno_praxis.league.ports`
 - `cogno_praxis.league.private_chat`
 - `cogno_praxis.league.private_link`
+- `cogno_praxis.league.profile_badge`
 - `cogno_praxis.league.promotion`
 - `cogno_praxis.league.promotion_chat`
 - `cogno_praxis.league.question_bank`

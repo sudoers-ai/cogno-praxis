@@ -182,6 +182,16 @@ already has.
 - **`league.awards`**: a pasted certificate looked up in the league's own records, whether it waits for a debt, and
   the badges a conversation gives, each of them once. A book that cannot answer is «unknown», never «they owe
   nothing».
+- **`league.networks`**: the link a member sends for a badge. Which of seven sites it is of, in one table, what it
+  points to there, and the address written back from what the site itself numbers. `event_key` is the event of the
+  badge: one comment never serves two members. `step` says whether the message claims one, and `filler` are the words
+  that say nothing in it; the accounts of the league and the words people call the assistant by (`own_words`) are the
+  caller's, and neither has a default.
+- **`league.profile_badge`**: the badge a public profile earns. `asked` reads the one GitHub profile a message names,
+  and gives back a link of the seven sites for `league.networks`; the account a member follows is the caller's
+  (`own_account`), and to name it is no claim. `judge` turns what the application read of the page into a verdict, with
+  everything that is missing: a fact nobody could read is `None`, and never a «no». `login_form` is the one rule for
+  the form of a login.
 - **`league.path_chat`**: what a reply gains when a level or a course opens. A room reads how to ask for the code
   and never the code; a company may have it sent in private to the person who spoke.
 - **`league.delivery`** and **`league.answer`**: a pasted delivery opens a question, and the letter that answers it
@@ -304,6 +314,8 @@ already has.
 
 - The bookkeeper's search and the scheduler's name checker fold through `cogno_praxis.textfold.fold`
   instead of a copy each. The answers are the same, and both modules still have the name `_fold`.
+- `league.site_lines` reads the login of its line with `league.profile_badge.login_form`, instead of a copy of that
+  rule. The answers are the same.
 - **`prompts/voice.txt` of `sdr`, `seller`, `closer`, `aftersales`, `scheduler` and `admin`**: the
   voice prompts no longer carry their own emoji clause; a host that wants one supplies it. In the four
   sales prompts the clause leaves the style bullet and the rest of the bullet stays; in

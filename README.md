@@ -435,6 +435,7 @@ and never a crash.
 | **`league.memory`** | the stores of a league in the memory of one process, for tests and for trying things out, and the rules of each row they keep, which a store over a database can use too. Imported by module path. See [`docs/LEAGUE.md`](docs/LEAGUE.md) |
 | **`league.enrollment`**, **`league.private_chat`**, **`league.site_lines`**, **`league.rooms`** | the entry of a member: what a certificate does for whoever sent it, in a room and in private; the private answer with the code, which is the same every time; the two lines a sign-up page writes; and the line about the room of a title. Imported by module path. See [`docs/LEAGUE.md`](docs/LEAGUE.md) |
 | **`league.delivery`**, **`league.answer`**, **`league.awards`**, **`league.path_chat`** | the work a member delivers: whose code it is and the question it opens, the letter that credits it once, the badges and the course certificates, and what a reply gains when a level or a course opens. A room reads how to ask for a code and never the code. Imported by module path. See [`docs/LEAGUE.md`](docs/LEAGUE.md) |
+| **`league.networks`**, **`league.profile_badge`** | the link a member sends for a badge: which of seven sites it is of, what it points to there, the address written back from it with no tracking and nobody's name, and whether the message claims the badge; and the link of a GitHub profile, with whether what its page shows earns one. One comment is one event, whoever sends it. A fact nobody could read is never a «no». Nothing is opened. Imported by module path. See [`docs/LEAGUE.md`](docs/LEAGUE.md) |
 | **`league.exam_chat`**, **`league.grader`** | an exam as a private conversation, each step stored before it is said; and its open answers read by a model of the application, one yes or no for each criterion, or no grade at all. Imported by module path. See [`docs/LEAGUE.md`](docs/LEAGUE.md) |
 | **`league.sponsorship`**, **`league.promotion_chat`** | a sponsor and a title: the word of a sponsor for their own protégés, with the loan that comes with it; the code of a hero, once; the rooms of the courses, the public registry and the invitation codes; and going up a title, granted once and never to a member whose loan is overdue. Imported by module path. See [`docs/LEAGUE.md`](docs/LEAGUE.md) |
 | **`league.economy_chat`**, **`league.workers.economy_tick`**, **`league.workers.deadline_tick`** | the token book in private, where a course is paid for once and what cannot be read is not said; and the two periodic runs over a company, the one that books what a conversation left out and the one that tells each step of a deadline once. Imported by module path. See [`docs/LEAGUE.md`](docs/LEAGUE.md) |
@@ -804,6 +805,44 @@ async def give():
 
 assert asyncio.run(give()).startswith("BRASAO-")
 assert asyncio.run(give()) is None
+```
+
+```python
+# league.networks: a comment is one event, whoever sends its link. The accounts of the league are yours
+from cogno_praxis.league import networks
+
+accounts = {"youtube": [networks.handle_of("youtube", "https://www.youtube.com/@Example-League")]}
+comment = networks.read_link("https://youtu.be/abcdefghijk?lc=Ug0123456789abcdefghijklmn&si=x", accounts)
+assert comment.points is networks.Points.COMMENT
+assert networks.address(comment) == "https://www.youtube.com/watch?v=abcdefghijk&lc=Ug0123456789abcdefghijklmn"
+assert networks.event_key(comment, hero=90417) == networks.event_key(comment, hero=7001)
+video = networks.read_link("https://youtu.be/abcdefghijk", accounts)
+assert networks.event_key(video, hero=90417) != networks.event_key(video, hero=7001)
+
+# A message with one link: is it a claim? The words people call your assistant by are yours too, and always given
+where = {"room": False, "called": False, "entry": False, "registered": ()}
+said = networks.step("pronto, Orion", (), (), 90417, video.points, own_words=["Orion"], **where)
+assert said is networks.Step.TAKE
+assert networks.step("pronto, Orion", (), (), 90417, video.points, own_words=(), **where) is networks.Step.LEAVE
+```
+
+```python
+# league.profile_badge: whoever follows your account, stars your repository and writes their code in the bio
+from cogno_praxis.league import networks, profile_badge
+
+claim = profile_badge.asked("here: github.com/Ana-Example", own_account="example-league")
+assert (claim.shape, claim.login) == (profile_badge.Shape.CLAIM, "ana-example")
+assert profile_badge.asked("github.com/example-league", own_account="example-league") is None      # your own page
+
+# Your application reads the page. A fact it could not read stays None, and nobody hears a «no» for it
+page = profile_badge.Facts(person=True, profile=7, bio="kites #LIGA002R9H", follows=False, starred=None)
+assert profile_badge.judge(page, hero=90417, registered=()).verdict is profile_badge.Verdict.LATER
+page = profile_badge.Facts(person=True, profile=7, bio="kites #LIGA002R9H", follows=False, starred=True)
+assert profile_badge.judge(page, hero=90417, registered=()).missing == ("follow",)
+
+# The link of another site in the same message goes on to league.networks
+other = profile_badge.asked("done! youtu.be/abcdefghijk", own_account="example-league")
+assert networks.read_link(other.link, {}).points is networks.Points.PUBLICATION
 ```
 
 ```python

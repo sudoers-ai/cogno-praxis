@@ -17,6 +17,14 @@ _WORD = re.compile(r"[^\W\d_]\w+")
 NOT_WORDING = {
     ("narration.py", "tuple[bytes, str]"),                              # a type
     ("scan.py", r"(?:@\d+ ?)?(?:(?:letra|alternativa|[ée] a) ?)?[(\[]? ?([abcd]) ?[)\].:]?"),   # a pattern
+    # Patterns: how people write the name of a site, and what they say when they hand a link in.
+    ("networks.py", "you ?tube|yt"),
+    ("networks.py", "twitter|tweets?|tuitei|(?:no|do|pelo|rede|insignia) x"),
+    ("networks.py", "facebook|fb|(?:no|do|pelo) face"),
+    ("networks.py", r"\b(?:insignias?|badges?|missao|missoes|comentei|comentarios?|comentad[oa]"
+                    r"|(?:meu|o|do|de|link) link|link (?:do|da|de|para|pra|aqui))\b"),
+    # A pattern: the code of a hero, however it is written.
+    ("profile_badge.py", "(?<![^\\W_])(?ai:LIGA[ \\-_.\u00b7\u2010-\u2015\u2212]?([A-Z0-9]{6}))(?![^\\W_])"),
 }
 
 
