@@ -327,6 +327,17 @@ already has.
 
 ### Changed
 
+- **The words and small functions several packages read are `cogno_homeo.vocabulary`**, and the package
+  depends on `cogno-homeo>=0.1.3,<0.2`, which imports nothing in its turn. `textfold.fold`,
+  `calendar_words` and `honorifics` keep their names and give what is there; the week of a play, the
+  counts in words and the titles of a name come from it too. Every table has the words it had:
+  `tests/unit/test_common_words.py` holds each by its digest. What changed in an answer:
+  - `grounding.normalize_lang` stops at the first character that is not a letter from a to z: «pt BR» is `pt`, as
+    it is for `calendar_words.language`. A code with «-» or «_» reads as it did;
+  - the status of a failed read is found on the error itself and in the error of an AWS SDK too, where it
+    was 0;
+  - a `textfold.fold` of something that is no text is `""`, where it raised `TypeError`, and a `timeout`
+    no float can hold is a `ValueError`, where it was an `OverflowError`.
 - The bookkeeper's search and the scheduler's name checker fold through `cogno_praxis.textfold.fold`
   instead of a copy each. The answers are the same, and both modules still have the name `_fold`.
 - `league.site_lines` reads the login of its line with `league.profile_badge.login_form`, instead of a copy of that

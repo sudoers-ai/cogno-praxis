@@ -10,23 +10,17 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from cogno_homeo.vocabulary.counting import NUMBER_WORDS
+
 from cogno_praxis.textfold import fold
 
 __all__ = ["HELP_STEPS", "read_rating", "summarize_lab"]
 
 #: The steps of help an assistant may declare for a difficulty, from the lightest, as they are stored.
 HELP_STEPS = ("dica", "explicacao", "pergunta", "demonstracao")
-# The number words a rating may be written in, in Portuguese and already folded. They are data: the
+# The number words a rating may be written in, 1 to 5, in Portuguese and already folded. They are data: the
 # language of the league's replies.
-_WORD_NUMBER = {
-    "um": 1,
-    "uma": 1,
-    "dois": 2,
-    "duas": 2,
-    "tres": 3,
-    "quatro": 4,
-    "cinco": 5,
-}
+_WORD_NUMBER = {word: number for word, number in NUMBER_WORDS["pt"].items() if 1 <= number <= 5}
 # The two star glyphs a rating may use.
 _STARS = "\u2605\u2b50"
 # A scale after the number, which is part of the rating: «/5», «de 5», «em 5», or spelled out.

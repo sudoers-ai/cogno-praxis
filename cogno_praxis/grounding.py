@@ -29,6 +29,8 @@ import re
 from dataclasses import dataclass, field
 from typing import Iterable, Optional, Sequence
 
+from cogno_homeo.vocabulary.language import language_family
+
 # The numeric date anchor: dd/mm(/yyyy) or ISO — shared. Each locale extends it with the
 # natural-language date/time forms a real voicer actually emits ("August 7th at 11:00",
 # "el 8 de julio a las 11h", "dia 8 às 11h"), which the numeric-only anchor misses — all
@@ -100,8 +102,9 @@ MONEY_RE = _PT.money
 
 
 def normalize_lang(lang: Optional[str]) -> str:
-    """A language tag/code onto its 2-letter family key ('pt-BR'→'pt', 'en_US'→'en')."""
-    return (lang or "").strip().lower().replace("_", "-").split("-")[0]
+    """A language tag/code onto its 2-letter family key ('pt-BR'→'pt', 'en_US'→'en'): the letters before
+    the first character that is none."""
+    return language_family(lang)
 
 
 def resolve_locale(lang: Optional[str]) -> Optional[Locale]:

@@ -27,11 +27,12 @@ caller's, through a :data:`Synth` of its own.
 
 from __future__ import annotations
 
-import math
 import re
 from collections.abc import Awaitable, Callable, Collection, Mapping
 from dataclasses import dataclass
 from typing import Any, Optional
+
+from cogno_homeo.vocabulary.figures import is_finite
 
 from cogno_praxis.league.errors import LeagueDataError
 
@@ -209,12 +210,7 @@ SEGMENTS_MAX = 12
 
 def _segment_speed(data: Any) -> "Optional[float]":
     """A segment's own speed, or ``None`` (the version's speed) for anything that is not a finite number."""
-    if isinstance(data, bool) or not isinstance(data, (int, float)):
-        return None
-    try:
-        return _speed(data) if math.isfinite(data) else None
-    except OverflowError:
-        return None
+    return _speed(data) if is_finite(data) else None
 
 
 def validate_segments(segments: Any) -> "tuple[Segment, ...]":

@@ -1265,8 +1265,10 @@ the bundled SECRETARY persona doing the talking:
 # 1. local models (the download dominates the 15 minutes)
 ollama pull qwen3:8b && ollama pull nomic-embed-text
 
-# 2. the Cogno chain, from PyPI
+# 2. the Cogno chain, from PyPI, and then cogno-homeo from git: this repo asks for its 0.1.3, which is
+#    not on PyPI yet
 pip install cogno-homeo cogno-synapse cogno-anima cogno-soma "cogno-mcp[mcp]"
+pip install "cogno-homeo @ git+https://github.com/sudoers-ai/cogno-homeo.git"
 
 # 3. this repo + the demo
 git clone https://github.com/sudoers-ai/cogno-praxis && cd cogno-praxis
@@ -1296,6 +1298,7 @@ approved, and the voice explained — all on a free 8B local model.
 ## Run a vertical
 
 ```bash
+pip install "cogno-homeo @ git+https://github.com/sudoers-ai/cogno-homeo.git"   # 0.1.3, not on PyPI yet
 pip install -e .                    # from a clone of this repo; pulls the mcp SDK
 python -m cogno_praxis.scheduler.server      # serves the demo over stdio
 ```

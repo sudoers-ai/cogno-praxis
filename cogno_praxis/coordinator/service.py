@@ -23,6 +23,8 @@ from datetime import date, datetime, timedelta
 from difflib import SequenceMatcher
 from typing import Any, Callable, Iterable, Mapping, Optional, Sequence
 
+from cogno_homeo.vocabulary.failures import http_status
+
 from cogno_praxis.calendar_words import MONTH_NAMES, MONTHS, MONTHS_AFTER_DE
 from cogno_praxis.coordinator.ics import (
     CalendarEvent,
@@ -59,6 +61,7 @@ from cogno_praxis.coordinator.types import (
     ReadReport,
     SheetReadError,
 )
+from cogno_praxis.textfold import fold
 
 _log = logging.getLogger(__name__)
 
@@ -212,11 +215,9 @@ _MONTH_NAMES: dict[str, int] = {**MONTHS, **MONTHS_AFTER_DE}
 def _norm(text: str) -> str:
     """Accent-stripped, case-folded — for label/name comparison ('Ciência'→'ciencia').
 
-    A replica of ``cogno_host.textfold.fold(text, strip=True)``, the ecosystem's one fold: NFKD →
-    combining marks removed → ``casefold`` (so «Straße» and «Strasse» compare equal), then the ends
-    stripped. ``cogno-host`` pins the two against each other over 100 000 strings."""
-    nfkd = unicodedata.normalize("NFKD", text or "")
-    return "".join(c for c in nfkd if not unicodedata.combining(c)).casefold().strip()
+    The package's one fold (:func:`cogno_praxis.textfold.fold`), so «Straße» and «Strasse» compare
+    equal, and then the ends stripped."""
+    return fold(text).strip()
 
 
 #: The separator a secretary writes between a discipline and the exception she is annotating it
@@ -989,9 +990,9 @@ def _read_error(sheet_key: str, sheet_id: str, exc: BaseException) -> SheetReadE
 
 def _http_status(exc: BaseException) -> int:
     """The HTTP status an adapter's exception carries, as a NUMBER for the log — ``0`` when it
-    carries none, or carries something that is not an integer."""
-    status = getattr(getattr(exc, "response", None), "status_code", None)
-    return status if isinstance(status, int) and not isinstance(status, bool) else 0
+    carries none, or carries something that is not an integer. It is read on the response, on the error
+    itself, and where an AWS SDK puts it (:func:`cogno_homeo.vocabulary.failures.http_status`)."""
+    return http_status(exc) or 0
 
 
 def _log_unreadable(tab: str, sheet_key: str, exc: BaseException) -> None:

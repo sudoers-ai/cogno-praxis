@@ -839,9 +839,10 @@ held call and a bare "yes" books it; and before a booking tool runs, for the cal
 
 ### 10.1 A date and a name, as a person writes them
 
-**One table of months and weekdays**, `cogno_praxis.calendar_words`: their names in Portuguese, English
-and Spanish, as they are read (`MONTHS`, `MONTHS_AFTER_DE`, `WEEKDAYS`, without accent or case) and as they
-are written (`MONTH_NAMES`, `WEEKDAY_NAMES`). The scheduler and the coordinator take their names from it.
+**One table of months and weekdays**, `cogno_praxis.calendar_words`, which is the one of
+`cogno_homeo.vocabulary.dates`: their names in Portuguese, English and Spanish, as they are read (`MONTHS`,
+`MONTHS_AFTER_DE`, `WEEKDAYS`, without accent or case) and as they are written (`MONTH_NAMES`,
+`WEEKDAY_NAMES`). The scheduler and the coordinator take their names from it.
 `email_fields` imports nothing of the package, so it keeps a copy of the Portuguese ones, and
 `tests/unit/test_calendar_words.py` compares the two. That file fails on any other table of full names, and
 says which literals of the package are not one, and why; a list of short weekdays («seg», «mon») is not

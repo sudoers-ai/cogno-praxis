@@ -51,9 +51,11 @@ jobs:
       - name: Install
         run: |
           python -m pip install --upgrade pip
-          # The same install as ci.yml: some unit tests drive the servers through these.
+          # The same install as ci.yml: cogno-homeo before the package, which depends on it, and then the
+          # ones some unit tests drive the servers through.
+          pip install "cogno-homeo @ git+https://github.com/$GITHUB_REPOSITORY_OWNER/cogno-homeo.git"
           pip install -e ".[dev]"
-          for lib in homeo synapse anima mcp herald; do
+          for lib in synapse anima mcp herald; do
             pip install "cogno-$lib @ git+https://github.com/$GITHUB_REPOSITORY_OWNER/cogno-$lib.git"
           done
       - name: Unit tests

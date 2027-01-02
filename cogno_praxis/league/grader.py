@@ -31,11 +31,12 @@ from __future__ import annotations
 
 import asyncio
 import json
-import math
 import re
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any, Optional, Protocol
+
+from cogno_homeo.vocabulary.figures import finite
 
 from cogno_praxis.league.errors import LeagueDataError
 from cogno_praxis.league.exam import ExamSheet, to_grade
@@ -226,8 +227,8 @@ async def read_one(backend: Backend, answer: OpenAnswer, *, compose_prompt: Comp
 
 
 def _check_timeout(timeout_s: object) -> None:
-    if (isinstance(timeout_s, bool) or not isinstance(timeout_s, (int, float))
-            or not math.isfinite(timeout_s) or timeout_s <= 0):
+    seconds = finite(timeout_s)
+    if seconds is None or seconds <= 0:
         raise ValueError("timeout_s is a number of seconds above 0")
 
 
