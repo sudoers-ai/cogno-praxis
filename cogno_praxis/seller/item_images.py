@@ -154,8 +154,10 @@ def reencode(data: bytes) -> "tuple[str, bytes]":
     if max(img.size) > MAX_SIDE_PX:
         img.thumbnail((MAX_SIDE_PX, MAX_SIDE_PX))
 
+    # a table of alphas is in `info`, or, as Pillow 13.1 reads it, in the palette itself
     has_alpha = (img.mode in ("RGBA", "LA")
-                 or (img.mode == "P" and "transparency" in img.info))
+                 or (img.mode == "P" and ("transparency" in img.info
+                                          or getattr(img, "has_transparency_data", False))))
     img = img.convert("RGBA" if has_alpha else "RGB")
     img.info.clear()                          # after the convert, which reads the transparency
     out = io.BytesIO()

@@ -515,6 +515,9 @@ already has.
   had, and a number has no longest length.
 - **An amount of any length** is read whole by `declared_values`, `value_keys` and `values_declared`: as it is
   written, to its last digit, and without an exception.
+- **`seller.item_images.reencode`** keeps the transparency of a palette PNG that has an alpha for each colour
+  with Pillow 13.1 too, which reads those alphas into the palette: it came out as a JPEG, without them. With a
+  Pillow that leaves them in `info`, every image has the same bytes.
 
 ## 0.1.20 — `league`: the `AFIL-` sponsor code
 

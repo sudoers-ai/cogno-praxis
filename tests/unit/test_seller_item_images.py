@@ -239,7 +239,8 @@ def test_a_palette_keeps_its_transparency(transparency, alphas):
     drawn.save(raw, "PNG", transparency=transparency)
     data = _dressed(raw.getvalue(), PNG_META)
     came = Image.open(io.BytesIO(data))
-    assert came.mode == "P" and {"transparency", "icc_profile"} <= set(came.info)   # the control
+    assert came.mode == "P" and "icc_profile" in came.info                  # the control, and that
+    assert came.convert("RGBA").getchannel("A").getextrema()[0] < 255      # it came transparent
     mime, out = reencode(data)
     stored = Image.open(io.BytesIO(out))
     assert (mime, stored.mode, stored.size) == ("image/png", "RGBA", (20, 16))
