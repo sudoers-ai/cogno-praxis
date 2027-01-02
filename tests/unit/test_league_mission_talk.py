@@ -80,7 +80,9 @@ def test_a_word_that_no_message_could_match_is_refused_and_not_repeated(field):
 @pytest.mark.parametrize("change, said", [
     ({"never_paid": ("lanterna", "farol")}, "never_paid: each is one of words"),
     *[({"team_roles": wrong}, "team_roles: each is a role in capitals")
-      for wrong in (("admin",), ("ADMIN ",), ("",), (None,), (7,), "ADMIN", None, iter(("ADMIN",)))],
+      for wrong in (("admin",), ("ADMIN ",), ("",), (None,), (7,), "ADMIN", None)],
+    pytest.param({"team_roles": iter(("ADMIN",))}, "team_roles: each is a role in capitals",
+                 id="{'team_roles': an iterator}-team_roles: each is a role in capitals"),
     *[({name: wrong}, "the minutes are whole and above zero, and the usual ones are within the limits")
       for name in ("every_minutes", "least_minutes", "most_minutes")
       for wrong in (0, -5, 45.0, "90", None, True, float("nan"), float("inf"))],
