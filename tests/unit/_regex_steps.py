@@ -9,6 +9,7 @@ never less than its work.
 from __future__ import annotations
 
 import re
+from collections.abc import Collection
 
 try:
     from re import _compiler, _constants, _parser
@@ -19,6 +20,9 @@ except ImportError:                                            # Python 3.10
 
 _CHARACTER = (_constants.LITERAL, _constants.NOT_LITERAL, _constants.IN, _constants.ANY)
 _ALPHABET = re.ASCII | re.UNICODE | re.LOCALE
+#: More tries than a text of a few hundred letters is worth. A pattern that can read each word of it in two ways takes
+#: twice as many with each word, and would be walked for ever.
+_MOST = 3_000_000
 
 
 class _Walk:
@@ -29,6 +33,7 @@ class _Walk:
     def _fits(self, node, at: int, flags: int) -> bool:
         """Whether ``node``, one character or one edge, is there at ``at``."""
         self.count += 1
+        assert self.count < _MOST, "it tries again and again"
         if (id(node), flags) not in self._asked:
             piece = _parser.SubPattern(_parser.State(), [node])
             self._asked[id(node), flags] = _compiler.compile(piece, flags)
@@ -64,6 +69,10 @@ class _Walk:
                 yield at
         elif op is _constants.MAX_REPEAT:
             yield from self._repeat(*arg, at, flags)
+        elif op is _constants.MIN_REPEAT:
+            yield from self._few(*arg, at, flags)
+        elif op is _constants.FAILURE:                         # `(?!)`, what no text fits
+            return
         else:
             raise NotImplementedError(f"this walk has no {op}")
 
@@ -81,6 +90,15 @@ class _Walk:
                 yield from self._repeat(max(least - 1, 0), most - 1, inner, end, flags)
         if not least:
             yield at
+
+    def _few(self, least: int, most: int, inner, at: int, flags: int):
+        """The same of a repeat that takes as little as it can: the shortest first."""
+        if not least:
+            self.count += 1
+            yield at
+        if most:
+            for end in self.ends(inner.data, at, flags):
+                yield from self._few(max(least - 1, 0), most - 1, inner, end, flags)
 
 
 def steps(pattern: "re.Pattern[str]", text: str) -> int:
@@ -113,9 +131,12 @@ _MADE_OF = (
     ("", "insignia", ""), ("Ug", "z", "."), ("pfbid", "Z", "/"), ("", "0123456789abcdef-", ""))
 
 
-def growth(pattern: "re.Pattern[str]", size: int = 120) -> "tuple[float, str]":
+def growth(pattern: "re.Pattern[str]", size: int = 120, also: "Collection[tuple[str, str, str]]" = ()
+           ) -> "tuple[float, str]":
     """How many times the work is when a hostile text is twice as long, at the worst, and what that text is made
-    of. A pattern that reads each letter a fixed number of times answers 2, and one that starts over from each, 4."""
+    of. A pattern that reads each letter a fixed number of times answers 2, and one that starts over from each, 4.
+    ``also`` are texts made for this pattern, as the ones of :data:`_MADE_OF`: with what it begins by, again and
+    again."""
     def work(head: str, unit: str, tail: str, n: int) -> int:
         return steps(pattern, head + (unit * n)[:n] + tail)
-    return max((work(*made, 2 * size) / work(*made, size), repr(made)) for made in _MADE_OF)
+    return max((work(*made, 2 * size) / work(*made, size), repr(made)) for made in (*_MADE_OF, *also))

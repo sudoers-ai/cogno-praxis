@@ -25,6 +25,61 @@ NOT_WORDING = {
                     r"|(?:meu|o|do|de|link) link|link (?:do|da|de|para|pra|aqui))\b"),
     # A pattern: the code of a hero, however it is written.
     ("profile_badge.py", "(?<![^\\W_])(?ai:LIGA[ \\-_.\u00b7\u2010-\u2015\u2212]?([A-Z0-9]{6}))(?![^\\W_])"),
+    # Patterns: what was done and where, and the words that may stand around a chapter.
+    ("proof_words.py", r"\b(?:inscrevi|inscrit[oa]|inscricao|(?:segui|sigo|seguindo)(?! (?:(?:os?|as?"
+                       "|uma?|ess[ea]|est[ea]|seu|sua) )*(?:passos?|tutoria(?:l|is)|videos?|aulas?"
+                       "|episodios?|guias?|exemplos?|dicas?|conselhos?|instruc(?:ao|oes)|roteiros?"
+                       r"|materia(?:l|is)|tudo|sem)\b))\b"),
+    ("proof_words.py", r"\b(?:telegram|whats ?app|zap|discord|twitch|spotify|cursos?|grupos?|newsletter"
+                       r"|site|aula|vagas?)\b"),
+    ("proof_words.py", r"\bperguntas? (?:(?:|) )*(?:||capitulos?|cap)\b(?: (?:|)\b)?"),
+    ("proof_words.py", r"\b(?:capitulos?|cap)(?:(?: e)? (?:\d+||))* (?:de|do|da|dos|das) (?!(?:historia"
+                       r"|novo|hoje||)\b)"),
+    # A pattern: how many parts of a story somebody read.
+    ("story_question.py", r"\b(?:cinco|seis|sete|oito|nove|dez|[5-9]|10) (?=(?:textos|capitulos)\b)"),
+    # Patterns: how people say, in three languages, that an account is theirs, or that it is not, and what they ask
+    # about it. In the ones with an `|` and nothing beside it, another pattern goes there.
+    ("member_accounts.py", "(?:git ?hub|git|you ?tube|yt|medium|linked ?in|twitter|x|facebook|face|fb"
+                           "|instagram|insta|ig|tik ?tok)"),
+    ("member_accounts.py", r"(?:(?:|) (?:do|da|no|na|de|of|del) |(?<!\bno )(?<!\bna )(?<!\bdo )(?<!\bda )"
+                           r"(?<!\bde )(?<!\bem )(?<!\bao )(?<!\bcom )(?<!\bon )(?<!\bin )(?<!\bto )"
+                           r"(?<!\ben )(?<!\bpelo )(?<!\bpela ))\b|(?: (?:|||||)){0,4}"),
+    ("member_accounts.py", r"(?<!\bdo )(?<!\bda )(?<!\bno )(?<!\bna )\b|(?: |)? |(?: |)?"),
+    ("member_accounts.py", "(?P<is>(?: (?:eh|e|is|es|esta|fica|em|agora|aqui|este|esse|o|a|at|now|here"
+                           "|ahora|[:=,>-])){0,5})"),
+    ("member_accounts.py", r"(?=\Z| [,>-]| (?:e|and|y|mas|but|pero|pra|para|obrigad[oa]|valeu|vlw|ok|blz"
+                           r"|beleza|viu|por favor|pf|abs|abracos?|aqui|tambem|tb|thanks|gracias)\b| |)"),
+    ("member_accounts.py", "(?:(?:tod[oa]s|all) )?(?:(?:o|a|os|as|the|el|la|mis?) )?|(?: (?:|||||))*? "),
+    ("member_accounts.py", "(?P<all>redes(?: sociais| sociales)?|perfis|perfiles|social networks|socials)"),
+    ("member_accounts.py", "(?: (?:que )?(?:voce|vc|tu|you|do you)?(?: ja)? ?(?:tem|tens|guardou|sabe"
+                           "|salvou|anotou|have|tienes)?(?: aqui| ai| guardad[oa]s?| salv[oa]s?| here)?)?"),
+    ("member_accounts.py", "(?:(?:eu )?(?:quero|queria)(?: que)? |(?:(?:voce|vc|tu) )?(?:pode|poderia"
+                           "|puedes) |quiero(?: que)? |(?:can|could) you |i want to )?"),
+    ("member_accounts.py", r" (?:eh|e|is|es|[:=>])(?: |\Z)"),
+    ("member_accounts.py", "(?<=|)(?: (?:e|ou|and|or|y|o|,))+ (|)"),
+    ("member_accounts.py", r"\b(?:nao|nunca|nem|era|foi|antig[oa]|velh[oa]|ex|old|was|not|isn|wasn|no es"
+                           "|ya no|diss?e|disseram|fal(?:ou|aram)|mand(?:ou|aram)|escreveu|pergunt(?:ou"
+                           "|aram)|said|wrote|told|dijo|escribio|apag(?:ue|a|ar)|esque(?:ca|ce|cer)"
+                           r"|remov[ae]|remover|exclu[ai]r?|tir[ae]|delete|forget|borra)\b"),
+    ("member_accounts.py", r"\b(?:segundo|conforme|de acordo com|according to|segun|por exemplo"
+                           r"|for example|por ejemplo)\b|(?:\A|[,:] )(?:[a-z]+ )*?(?:se|caso|quando|if"
+                           "|when|si|cuando|imagin[ae]|supo(?:nha|nhamos|ndo)|finj[ao]|suppose|dig[ae]"
+                           "|digite|escrev[ae]|escrever|responda|write|say|type|escrib[ae])(?: (?:que"
+                           r"|assim|o|a|that|the|el))* \Z"),
+    ("member_accounts.py", r"\A(?:[a-z]+ ){0,3}| (?:redes?|perfis|perfiles|contas?|links?|socials?)"
+                           r"(?: sociais| sociales)?(?: (?:sao|are|son))?(?: :)?(?: |\Z)"),
+    ("member_accounts.py", r"\A(?P<before>(?:[a-z]+ |, )*?)| (?P<is>eh|e|is|es|[:=]) name\Z"),
+    ("member_accounts.py", "(?:quais|qual|which|what|cuales|cual)(?: (?:sao|eh|e|are|is|son|es))? "),
+    ("member_accounts.py", "(?:voce|vc|tu)(?: ja)? (?:tem|sabe|guardou|salvou|anotou|tienes) "),
+    ("member_accounts.py", "(?:do you have|do you know) "),
+    ("member_accounts.py", "(?:apag(?:ue|a|ar)|delet(?:e|a|ar)|esque(?:ca|ce|cer)|remov(?:a|e|er)"
+                           "|exclu(?:a|i|ir)|tir(?:e|a|ar)|forget|borra|borrar|olvida) "),
+    ("member_accounts.py", "(?:ess[ea]|est[ea]|isso|this|that|ese)(?: (?:git ?hub|perfil|conta"
+                           "|insta(?:gram)?))? (?:nao eh|nao e|is not|isn t|no es)(?: mais)? |(?P<name>|)"
+                           "(?: mais| anymore)?"),
+    ("member_accounts.py", r"\A(?P<before>(?:[a-z]+ |[,:] )*)(?P<value>|)(?P<is>(?: (?:eh|is|es|[:=,-]))?)"
+                           " (?:(?:o|a|the|el) )?"),
+    ("member_accounts.py", r"(?:|)(?: por favor| pf| please)?\Z"),
 }
 
 

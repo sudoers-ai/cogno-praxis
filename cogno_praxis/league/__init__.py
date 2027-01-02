@@ -66,6 +66,11 @@ re-exported here, because their verbs only say what they do next to the module's
 * :mod:`cogno_praxis.league.awards` — a pasted certificate, and the badges of a conversation.
 * :mod:`cogno_praxis.league.networks` — the link of a comment: its site, its address and its event.
 * :mod:`cogno_praxis.league.profile_badge` — the badge a public profile earns, and the form of a login.
+* :mod:`cogno_praxis.league.proof_words` — what a message with no link says of a badge.
+* :mod:`cogno_praxis.league.member_accounts` — the accounts a member gives as their own.
+* :mod:`cogno_praxis.league.story_question` — which message asks for the question about a story, and when.
+* :mod:`cogno_praxis.league.mission_talk` — which message looks like something a member was told to send.
+* :mod:`cogno_praxis.league.claim_answers` — the answer of whoever runs a league to a claim that waits.
 * :mod:`cogno_praxis.league.path_chat` — what a reply gains when a level or a course opens.
 * :mod:`cogno_praxis.league.exam_chat` — an exam as a private conversation.
 * :mod:`cogno_praxis.league.grader` — the open answers of an exam, read by a model.

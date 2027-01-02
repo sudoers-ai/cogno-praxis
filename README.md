@@ -436,6 +436,7 @@ and never a crash.
 | **`league.enrollment`**, **`league.private_chat`**, **`league.site_lines`**, **`league.rooms`** | the entry of a member: what a certificate does for whoever sent it, in a room and in private; the private answer with the code, which is the same every time; the two lines a sign-up page writes; and the line about the room of a title. Imported by module path. See [`docs/LEAGUE.md`](docs/LEAGUE.md) |
 | **`league.delivery`**, **`league.answer`**, **`league.awards`**, **`league.path_chat`** | the work a member delivers: whose code it is and the question it opens, the letter that credits it once, the badges and the course certificates, and what a reply gains when a level or a course opens. A room reads how to ask for a code and never the code. Imported by module path. See [`docs/LEAGUE.md`](docs/LEAGUE.md) |
 | **`league.networks`**, **`league.profile_badge`** | the link a member sends for a badge: which of seven sites it is of, what it points to there, the address written back from it with no tracking and nobody's name, and whether the message claims the badge; and the link of a GitHub profile, with whether what its page shows earns one. One comment is one event, whoever sends it. A fact nobody could read is never a «no». Nothing is opened. Imported by module path. See [`docs/LEAGUE.md`](docs/LEAGUE.md) |
+| **`league.proof_words`**, **`league.member_accounts`**, **`league.story_question`**, **`league.mission_talk`**, **`league.claim_answers`** | what a member says with no link, read from closed lists of words: the badge they tell of or send a picture of, the accounts they give as their own, the question they ask for about a story, what looks like something they were told to send, and the answer of the team to a claim that waits. The names, titles, words and numbers of a community come in one object for each, with no default. Imported by module path. See [`docs/LEAGUE.md`](docs/LEAGUE.md) |
 | **`league.exam_chat`**, **`league.grader`** | an exam as a private conversation, each step stored before it is said; and its open answers read by a model of the application, one yes or no for each criterion, or no grade at all. Imported by module path. See [`docs/LEAGUE.md`](docs/LEAGUE.md) |
 | **`league.sponsorship`**, **`league.promotion_chat`** | a sponsor and a title: the word of a sponsor for their own protégés, with the loan that comes with it; the code of a hero, once; the rooms of the courses, the public registry and the invitation codes; and going up a title, granted once and never to a member whose loan is overdue. Imported by module path. See [`docs/LEAGUE.md`](docs/LEAGUE.md) |
 | **`league.economy_chat`**, **`league.workers.economy_tick`**, **`league.workers.deadline_tick`** | the token book in private, where a course is paid for once and what cannot be read is not said; and the two periodic runs over a company, the one that books what a conversation left out and the one that tells each step of a deadline once. Imported by module path. See [`docs/LEAGUE.md`](docs/LEAGUE.md) |
@@ -843,6 +844,92 @@ assert profile_badge.judge(page, hero=90417, registered=()).missing == ("follow"
 # The link of another site in the same message goes on to league.networks
 other = profile_badge.asked("done! youtu.be/abcdefghijk", own_account="example-league")
 assert networks.read_link(other.link, {}).points is networks.Points.PUBLICATION
+```
+
+```python
+# league.proof_words: a member writes that they did it, or sends a picture. The words of a community are yours
+from cogno_praxis.league import proof_words
+
+words = proof_words.ProofWords(
+    picture="[photo from the contact]", media=(), own_words=("orion",), community=("guilda",), wide=("lanterna",),
+    story=("cronica",), titles=("farol vazio",), chapter_numbers=("1", "2"), chapter_count=("3",), chapter_of=("guilda",))
+said = proof_words.told("Orion, me inscrevi no canal", words=words, names=())
+assert (said.about, said.network) == (proof_words.About.MISSION, "youtube")
+assert proof_words.told("me inscrevi numa vaga do LinkedIn", words=words, names=()) is None      # something else
+
+# What a model read in a picture is not what the person typed: a link there is nobody's claim
+message = "minha insígnia [photo from the contact] github.com/ana-example"
+assert proof_words.typed(message, words=words, picture=True) == "minha insígnia "
+assert proof_words.told(message, words=words, names=(), picture=True).network == "github"
+```
+
+```python
+# league.member_accounts: the accounts a member gives as their own, and never somebody else's
+from cogno_praxis.league import member_accounts
+
+words = member_accounts.AccountWords(
+    own_account="example-league", examples=("your-login",), own_words=("orion",), greeted=("orion",))
+said = member_accounts.given("Meu GitHub é github.com/Ana-Example", words=words, ours={})
+(mine,) = said.accounts
+assert (mine.site, mine.account, said.whole) == ("github", "ana-example", True)
+assert "ana" not in repr(said)                                           # an account is a person's
+assert not member_accounts.given("o GitHub da Bia é github.com/bia-example", words=words, ours={}).accounts
+assert member_accounts.asks("apague meu GitHub", words=words).what == member_accounts.FORGET
+
+# One account of each site is kept. Whether it may be is for your company to say
+seen = {"day": "2031-03-02", "how": member_accounts.PRIVATE}
+card = member_accounts.merged({}, mine, **seen, may_keep=lambda site: True)
+assert member_accounts.address("github", card["account"]) == "github.com/ana-example"
+assert member_accounts.merged({}, mine, **seen, may_keep=lambda site: False) is None
+```
+
+```python
+# league.story_question: who asks for the question about a story, and which question a letter answers
+from datetime import datetime, timedelta, timezone
+from cogno_praxis.league import proof_words, story_question
+
+proof = proof_words.ProofWords(
+    picture="[photo from the contact]", media=(), own_words=("orion",), community=("guilda",), wide=(),
+    story=("cronica",), titles=("farol vazio", "cronica da baia"), chapter_numbers=("1", "2"), chapter_count=("3",),
+    chapter_of=("guilda",))
+words = story_question.StoryWords(proof=proof, whole=("cronica da baia",), beside=("faroleiro",))
+asked = story_question.asks_for("terminei o capítulo 2, manda a pergunta da crônica", words=words)
+assert asked is story_question.Asks.STORY
+assert story_question.asks_for("quem acertou a pergunta da crônica?", words=words, alone=True) is None        # talk
+
+# How long a question lasts is yours. Its text, its options and its answer never come here
+kept = {"question": "q-7", "asked_at": "2031-03-02T20:00:00-03:00"}
+now = datetime(2031, 3, 3, 8, 0, tzinfo=timezone(timedelta(hours=-3)))
+assert story_question.open_question(kept, now, lasts=timedelta(hours=24)).question == "q-7"
+assert story_question.open_question(kept, now, lasts=timedelta(hours=2)) is None
+```
+
+```python
+# league.mission_talk: who sent what they were told to send, so that nobody is left without an answer
+from cogno_praxis.league import mission_talk
+
+words = mission_talk.MissionWords(
+    words=("lanterna",), never_paid=("lanterna",), tags=("guilda",), team_roles=("ADMIN",),
+    every_minutes=90, least_minutes=30, most_minutes=600)
+turn = {"words": words, "assistant": "Orion", "recent_word": False}
+assert mission_talk.looks_like_delivery("minha lanterna", with_media=True, **turn)
+assert mission_talk.looks_like_delivery("Orion, o que vem depois?", with_media=False, **turn)
+assert not mission_talk.looks_like_delivery("boa noite", with_media=True, **turn)
+assert mission_talk.counts("GUEST", {"hero": 90417}, words=words)
+assert not mission_talk.counts("ADMIN", {"hero": 90417}, words=words)                         # one of the team
+assert mission_talk.alert_settings({"student_alert": {"enabled": True}}, words=words).every_minutes == 90
+```
+
+```python
+# league.claim_answers: whoever runs a league answers a claim that waits, by its number
+from cogno_praxis.league import claim_answers
+
+words = claim_answers.AnswerWords(confirm="aceito", refuse="devolvo", listing="fila")
+answer = claim_answers.read_answer("Devolvo o pedido 7315, motivo 2", words=words)
+assert (answer.action, answer.number, answer.reason) == (claim_answers.REFUSE, 7315, 2)
+assert claim_answers.read_answer("aceito 7315 e 2064", words=words).action == claim_answers.LIST      # two: show the list
+assert claim_answers.read_answer("pode aceitar o 7315, ok?", words=words) is None
+assert claim_answers.numbers_said("pode aceitar o 7315, ok?", words=words) == {7315}       # and show how to answer
 ```
 
 ```python

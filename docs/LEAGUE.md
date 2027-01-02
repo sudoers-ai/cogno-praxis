@@ -421,6 +421,50 @@ has the accounts of the league there.
 Stored forms, which do not change: the event keys `i:<site>:c:<comment>` and `i:<site>:h:<hero>`, and the address that
 `networks.address` writes.
 
+## What a member says with no link
+
+| Module | What it does |
+|---|---|
+| `league.proof_words` | a message that tells of a badge: a picture sent as proof, or the thing told in words, and what of a text the person typed when a model read the rest in a picture |
+| `league.member_accounts` | the accounts a member gives as their own, on GitHub and on the seven sites, what they ask about them, and what stays when one is seen again |
+| `league.story_question` | which message asks for the question about a story, which question a letter answers, and when there is another |
+| `league.mission_talk` | which message looks like something a member was told to send, whose turns are looked at, and whether a company asked to be told |
+| `league.claim_answers` | the answer of whoever runs the league to a claim that waits, by its number |
+
+Each of them reads a message from closed lists of words, and answers nothing when it has none of their shapes, so that
+the message goes on. No model is asked, nothing is opened, and nothing is kept here. A turn may have, after a label,
+what a model read in a picture. It says what the picture shows, and it is never what the person typed: a link or a code
+there is nobody's claim. Whether a picture came is an argument, because anybody can type the label.
+
+An account is a person's: it is in no `repr`, no exception and no log line. What the first person is tied to was `said`
+(«my GitHub is …»). An address alone was only `sent`, and in a room only GitHub's counts so, because any other page is
+something people show one another. What is asked, denied, past, supposed, quoted or written after somebody's name and a
+colon gives nothing, and two accounts of one site are none. `merged` keeps one account of each site, with no history,
+and one that was forgotten comes back by the person's own word alone. Whether somebody may have an account of a site
+kept is for the company to say, by age or by anything else: `may_keep` is asked about the site, and nothing is kept
+unless it answers `True`.
+
+The question about a story is read from what the application kept of a member. A letter answers the question that was
+open when it arrived, and a time that cannot be read is a question nobody is asked. The text of a question, its options
+and the right letter never come here. An answer to a claim is the WHOLE message, in a closed grammar, because a claim
+that is confirmed gives a badge. One number a message: two claims, or a confirmation with something after it, decide
+nothing and are answered with the list. `numbers_said` finds the numbers of what only sounds like an answer, so that
+whoever wrote it is shown how to answer, and is never told that it is done.
+
+What the application supplies, in ONE object for each module: `ProofWords`, `AccountWords`, `StoryWords`,
+`MissionWords` and `AnswerWords`. They have the names, the titles, the words, the labels, the roles and the numbers of a
+community, none of them has a default, and a second community passes its own. A word is given as messages are compared,
+in small letters and with no accent. One that is not would never match, and nobody would know why, so it is refused when
+the object is built, with the name of its field and without the word. An empty collection is a community that has no such
+word. Beside the objects: the accounts the league publishes from (`ours`), and with `{}` its own page is taken for the
+account of whoever sends it; the time a question lasts (`lasts`) and the time in which one more letter is one more try
+(`within`); and how the assistant is called in the room (`names`, `assistant`), which has no default either.
+
+Stored forms, which do not change: the address that `member_accounts.address` writes; the keys of `SITES`; the strengths
+`sent`, `said` and `read`; the doors `entry`, `private`, `room`, `badge` and `past`; the fields `account`, `strength`,
+`how`, `first`, `last` and `removed` of an account; `question`, `asked_at`, `closed_at` and `next_day` of a question; and
+the block `student_alert`, with `enabled` and `every_minutes`.
+
 ## An exam in conversation
 
 | Module | What it does |
