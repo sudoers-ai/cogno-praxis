@@ -19,6 +19,8 @@ from bisect import bisect_left
 from datetime import date, timedelta
 from typing import Callable, Iterable, Optional
 
+from cogno_homeo.vocabulary.counting import NUMBER_WORDS
+
 from cogno_praxis.authorship import caller_id, recorded_by
 from cogno_praxis.calendar_words import (
     MONTH_NAMES,
@@ -255,10 +257,8 @@ def _months_first(e: str) -> "list[re.Match[str]]":
 
 # Spelled-out counts the model actually emits. Digits are handled by the regex; these cover
 # "daqui a uma semana", which is far more common in speech than "daqui a 1 semana".
-_COUNT_WORDS = {"um": 1, "uma": 1, "dois": 2, "duas": 2, "tres": 3, "quatro": 4, "cinco": 5,
-                "seis": 6, "sete": 7, "oito": 8, "nove": 9, "dez": 10,
-                "one": 1, "two": 2, "three": 3, "four": 4, "five": 5,
-                "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10}
+_COUNT_WORDS = {word: number for lang in ("pt", "en") for word, number in NUMBER_WORDS[lang].items()
+                if 1 <= number <= 10}
 
 # "daqui a 3 dias", "em 2 semanas", "in 10 days" — a COUNT plus a unit resolves to exactly one
 # date, so it belongs here. A vague RANGE ("semana que vem", "esse mes") deliberately does not:

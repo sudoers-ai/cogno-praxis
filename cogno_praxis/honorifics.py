@@ -1,8 +1,8 @@
-"""The ONE table of honorifics: words that address a person and are no part of the name.
+"""The titles each reader drops: words that address a person and are no part of the name.
 
 Three readers of a person's name kept a list each, and the copies drifted apart. They now read
-this table — but each reader strips EXACTLY the subset it stripped before (12/11): consolidating
-is not widening. A word joins a reader's subset only in a change of its own, with the real form
+this module, over the titles of :mod:`cogno_homeo.vocabulary.names` — but each reader strips EXACTLY the
+subset it stripped before (12/11): consolidating is not widening. A word joins a reader's subset only in a change of its own, with the real form
 that asks for it and a collision twin in Portuguese («seu» is also the possessive). The host
 imports these instead of keeping copies.
 
@@ -13,15 +13,12 @@ reader, never what is left of a name.
 
 from __future__ import annotations
 
+from cogno_homeo.vocabulary.names import TITLES
+
 #: Titles of a NAME in a schedule QUERY, dropped from its front (the coordinator's
-#: ``_drop_leading_title``; the host's ``google_workspace`` name words mirror it).
-QUERY_NAME_TITLES: frozenset[str] = frozenset({
-    "prof", "profa", "professor", "professora", "dr", "dra", "doutor", "doutora", "mestre",
-    "sr", "sra",
-    # What a professors column writes before a name besides those: «Prof.ª» folds to «prof.a».
-    "prof.a", "prof.o", "dr.a", "dr.o", "sr.a", "mestra", "msc", "m.sc", "phd", "ph.d", "esp",
-    "me.", "ma.",               # a title only with its dot: «Ma» is a name, and «me» a word
-})
+#: ``_drop_leading_title``; the host's ``google_workspace`` name words mirror it): every title of the
+#: shared table, with what a professors column writes before a name («Prof.ª» folds to «prof.a»).
+QUERY_NAME_TITLES: frozenset[str] = frozenset(TITLES)
 
 #: Titles dropped from BOTH sides of the agenda host match (the scheduler's ``_host_tokens``).
 HOST_NAME_TITLES: frozenset[str] = frozenset({"dr", "dra", "sr", "sra", "prof", "profa"})
@@ -43,18 +40,7 @@ HONORIFICS: frozenset[str] = QUERY_NAME_TITLES | HOST_NAME_TITLES | ROUTING_ADDR
 
 #: What a title SAYS, and the mark of its gender. «Prof.» and «Professora» say one thing; «Prof.» and
 #: «Dra.» two, and two names that differ by that may be two people.
-_KINDS: "dict[str, tuple[str, str]]" = {
-    "prof": ("professor", "m"), "professor": ("professor", "m"),
-    "profa": ("professor", "f"), "professora": ("professor", "f"),
-    "dr": ("doctor", "m"), "doutor": ("doctor", "m"),
-    "dra": ("doctor", "f"), "doutora": ("doctor", "f"),
-    "mestre": ("master", "m"), "sr": ("courtesy", "m"), "sra": ("courtesy", "f"),
-    "prof.o": ("professor", "m"), "prof.a": ("professor", "f"),
-    "dr.o": ("doctor", "m"), "dr.a": ("doctor", "f"), "phd": ("doctor", ""), "ph.d": ("doctor", ""),
-    "me.": ("master", "m"), "mestra": ("master", "f"), "ma.": ("master", "f"),
-    "msc": ("master", ""), "m.sc": ("master", ""), "esp": ("specialist", ""),
-    "sr.a": ("courtesy", "f"),
-}
+_KINDS = TITLES
 
 
 def _bare(token: str) -> str:

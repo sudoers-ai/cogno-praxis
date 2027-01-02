@@ -32,6 +32,8 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 from typing import Any, Iterable, Mapping, Optional
 
+from cogno_homeo.vocabulary.dates import WEEKDAY_CODES
+
 from cogno_praxis.league.errors import LeagueDataError
 from cogno_praxis.league.narration import TONE_MAX
 from cogno_praxis.league.rotation import recorded_versions
@@ -51,7 +53,7 @@ __all__ = [
 ]
 
 #: The weekday words, Monday first, as :meth:`datetime.date.weekday` counts them.
-DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+DAYS = WEEKDAY_CODES
 #: What a play does once every call went out: ``stop`` ends it, ``wait`` keeps it for a call added
 #: later, and ``restart`` goes round again.
 ON_END = ("stop", "wait", "restart")

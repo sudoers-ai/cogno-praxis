@@ -24,8 +24,13 @@ classifiers = [
 # Capped below 2.0: the SDK moved `mcp.server.fastmcp` in its 2.x line, so an
 # unbounded `mcp>=1.0` makes every fresh install resolve a version whose import
 # fails at module load — every vertical server, in CI and in a new deploy alike.
+#
+# cogno-homeo has the words and the small functions that several packages read (`cogno_homeo.vocabulary`:
+# the months, the numbers in words, the titles, the fold), and came with them in 0.1.3. It brings nothing
+# of its own with it. Until that version is on PyPI, install it from git BEFORE this package, as ci.yml does.
 dependencies = [
     "mcp>=1.0,<2",
+    "cogno-homeo>=0.1.3,<0.2",
 ]
 
 [project.urls]

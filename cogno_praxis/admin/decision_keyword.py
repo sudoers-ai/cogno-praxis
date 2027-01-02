@@ -45,6 +45,8 @@ import unicodedata
 from dataclasses import dataclass
 from typing import Any, Iterable, Optional, Sequence
 
+from cogno_homeo.vocabulary.text import fold as _fold
+
 from cogno_praxis.admin.changes import SMALL, ChangeClassification
 
 OK = "ok"
@@ -254,14 +256,6 @@ def _is_mark(ch: str) -> bool:
 def _is_dash(ch: str) -> bool:
     """A hyphen, a dash or a minus sign — each one is ``-`` in the folded form."""
     return unicodedata.category(ch) == "Pd" or ch in _DASH_SYMBOLS
-
-
-def _fold(text: str) -> str:
-    """The package's one accent-and-case fold (the scheduler's and the bookkeeper's ``_fold``):
-    NFKD, the combining marks dropped, ``casefold`` LAST — the order is what makes it idempotent.
-    Written here because this vertical imports no sibling; a test pins the copies equal."""
-    folded = unicodedata.normalize("NFKD", text)
-    return "".join(ch for ch in folded if not unicodedata.combining(ch)).casefold()
 
 
 def _is_boundary_punct(ch: str) -> bool:
