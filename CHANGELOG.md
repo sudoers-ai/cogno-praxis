@@ -511,6 +511,10 @@ already has.
   looks up each name it takes from this library, and from a sibling that is installed.
 - **`parse_amount`** refuses NaN, an infinity, a `bool` and a number too large to be finite, with
   the refusal it already gives an invalid amount.
+- **`declared_values`** reads a text once, and its time grows in line with the text. Every text has the values it
+  had, and a number has no longest length.
+- **An amount of any length** is read whole by `declared_values`, `value_keys` and `values_declared`: as it is
+  written, to its last digit, and without an exception.
 
 ## 0.1.20 — `league`: the `AFIL-` sponsor code
 

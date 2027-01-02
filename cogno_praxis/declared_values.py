@@ -48,8 +48,8 @@ disagreements — each one a value the extractor read WRONG, not a source it lac
 from __future__ import annotations
 
 import re
-from decimal import Decimal
-from typing import Iterable, Optional, Sequence, Tuple
+from decimal import MAX_EMAX, MAX_PREC, MIN_EMIN, Context, Decimal
+from typing import Iterable, Iterator, Optional, Sequence, Tuple
 
 from cogno_praxis.money import value_of
 
@@ -103,11 +103,18 @@ _CUR_GAP = r"(?:[^\S\r\n]|[*_]){0,4}(?:\r?\n(?:[^\S\r\n]|[*_]){0,4})?"
 _KEY_UNIT = "|".join(sorted((re.escape(u) for u in _KEY_UNIT_WORDS), key=len, reverse=True))
 _PART = r"[A-Za-z0-9]+"
 _UNIT_PART = rf"(?i:{_KEY_UNIT})(?![A-Za-z0-9])"
-_SNAKE = rf"(?:{_PART}_)+{_UNIT_PART}(?:_{_PART})*|{_UNIT_PART}(?:_{_PART})+"
+# Two parts or more, one of them a unit. The unit is looked for once, ahead: a key of many units
+# (``d_d_d_…``) can be cut at any of them, and each cut reads the rest of the key again.
+_SNAKE = rf"(?=(?:{_PART}_)*{_UNIT_PART}){_PART}(?:_{_PART})+"
 _KEYED = (rf"(?:[\"'](?P<qk>{_SNAKE}|{_UNIT_PART})[\"']\s*[:=]"
           rf"|\b(?P<sk>{_SNAKE})\s*[:=]"
           rf"|\b(?P<ek>{_UNIT_PART})\s*=)"
           rf"\s*[\"']?(?P<kn>{_NUM})(?![\d]|[.,]\d)[\"']?")
+
+_BARE = rf"{_SIGN}?(?:\b\d{{1,3}}(?:\.\d{{3}})*,\d{{2}}\b|\b\d{{1,3}}(?:,\d{{3}})*\.\d{{2}}\b)"
+
+# No reading: a number that none of the others takes, up to its last separator. See :func:`_matches`.
+_REST = r"|(?P<rest>\b\d[\d.,]*[.,])"
 
 # ONE scanner. The alternatives are ordered so the longest reading wins at each position:
 # a currency symbol first, then a currency word after the number, then a percentage, a date,
@@ -120,14 +127,23 @@ _VALUE_RE = re.compile(
     r"|(?P<date>\b\d{1,2}/\d{1,2}(?:/\d{2,4})?\b|\b\d{4}-\d{2}-\d{2}\b)"
     rf"|(?P<keyed>{_KEYED})"
     rf"|(?P<unit>\b{_NUM}\s?{_UNIT}(?![\w]))"
-    rf"|(?P<bare>{_SIGN}?(?:\b\d{{1,3}}(?:\.\d{{3}})*,\d{{2}}\b|\b\d{{1,3}}(?:,\d{{3}})*\.\d{{2}}\b))",
+    rf"{_REST}"
+    rf"|(?P<bare>{_BARE})",
     re.IGNORECASE)
+# The bare amounts inside such a ``rest``. Groups of three that end in no decimals are taken together,
+# up to the last one: from the groups in between the end is the same.
+_BARE_RE = re.compile(
+    rf"(?P<bare>{_BARE})|\b\d{{1,3}}(?:(?:\.\d{{3}})+(?=\.\d{{3}})|(?:,\d{{3}})+(?=,\d{{3}}))")
 
 _DIGITS_RE = re.compile(_NUM)
 
 # ``("money", amount)`` · ``("pct", value)`` · ``("unit", value, unit)`` ·
 # ``("date", day, month, year-or-None)`` — the kind first, so two kinds never compare equal.
 Key = Tuple[object, ...]
+
+#: An amount is read whole, however long it is: the default context has 28 digits, and past them
+#: ``quantize`` raises and the minus sign rounds.
+_WHOLE = Context(prec=MAX_PREC, Emax=MAX_EMAX, Emin=MIN_EMIN)
 
 
 def _amount(num: str) -> Optional[Decimal]:
@@ -189,8 +205,8 @@ def _key(m: "re.Match[str]") -> Optional[Key]:
         return None
     if kind in ("money", "money_word", "bare"):
         if num is not None and _negative(text, num.start()):
-            value = -value
-        return ("money", value.quantize(Decimal("0.01")))
+            value = _WHOLE.minus(value)
+        return ("money", value.quantize(Decimal("0.01"), context=_WHOLE))
     if kind == "pct":
         return ("pct", value.normalize())
     if kind == "unit":
@@ -209,8 +225,28 @@ def _literal(m: "re.Match[str]") -> str:
     return " ".join(text.split())
 
 
+def _matches(text: str) -> "Iterator[re.Match[str]]":
+    """Every reading of the grammar in ``text``, in order, in time that grows in line with the text.
+
+    A currency word, a percent sign and a unit are looked for after the whole number, so an answer
+    from its first digit is the answer from every other digit: asking each of them would read a long
+    run of digits and separators again and again. When the first one finds none (``rest``), all that
+    is left to read up to the last separator are bare amounts."""
+    pos = 0
+    while (m := _VALUE_RE.search(text, pos)) is not None:
+        pos = m.end()
+        if m.lastgroup != "rest":
+            yield m
+            continue
+        # The decimals may be the digits after the last separator: two, and what follows them.
+        for amount in _BARE_RE.finditer(text, m.start(), pos + 3):
+            if amount.lastgroup == "bare":
+                yield amount
+                pos = max(pos, amount.end())
+
+
 def _scan(text: str) -> "Iterable[tuple[str, Key]]":
-    for m in _VALUE_RE.finditer(text or ""):
+    for m in _matches(text or ""):
         k = _key(m)
         if k is not None:
             yield _literal(m), k
