@@ -280,6 +280,99 @@ def test_an_empty_catalog_that_is_refused_logs_the_digest_of_the_scope(log):
         f"stage=scheduler event=sync_hosts_empty_refused scope_sha={sha(scope)} kept=3 — ")
 
 
+# ── what a member of a league writes ───────────────────────────────────────────────────────
+
+ACCOUNT, CLAIM = f"{SENTINEL}-ana".lower(), "7315"
+
+
+def _league():
+    """The rules that read a member's message, each with the words of a league that does not exist."""
+    from cogno_praxis.league import (claim_answers, member_accounts, mission_talk, proof_words,
+                                     story_question)
+    proof = proof_words.ProofWords(
+        picture="[photo]", media=("[file]",), own_words=("orion",), community=("guilda",), wide=(),
+        story=("cronica",), titles=("farol vazio",), chapter_numbers=("1",), chapter_count=("2",),
+        chapter_of=())
+    return {
+        proof_words: proof,
+        story_question: story_question.StoryWords(proof=proof, whole=(), beside=()),
+        member_accounts: member_accounts.AccountWords(
+            own_account="example-league", examples=(), own_words=("orion",), greeted=()),
+        mission_talk: mission_talk.MissionWords(
+            words=(), never_paid=(), tags=(), team_roles=(), every_minutes=2, least_minutes=1,
+            most_minutes=3),
+        claim_answers: claim_answers.AnswerWords(confirm="aceito", refuse="devolvo", listing="fila")}
+
+
+def test_the_account_of_a_member_and_the_number_of_a_claim_reach_no_line_and_no_record(log):
+    """These rules log nothing, and what they answer is an object that may reach a line of whoever
+    asked them: it says what was read, and neither whose it is nor which claim."""
+    league = _league()
+    proof, story, accounts, talk, answers = league
+    words, page = league[accounts], f"github.com/{ACCOUNT}"
+    for said in (f"meu GitHub \u00e9 {page}", page, f"minhas redes:\ninsta: @{ACCOUNT}", f"{page} muito bom",
+                 f"meu insta \u00e9 @{ACCOUNT} e o @outro"):
+        for how in ({}, {"room": True}, {"aloud": True}):
+            shown = repr(accounts.given(said, words=words, ours={}, **how))
+            assert ACCOUNT not in shown and SENTINEL.lower() not in shown, shown
+    one = accounts.given(page, words=words, ours={}).accounts[0]
+    assert one.account == ACCOUNT                             # it is there, and it is not shown
+    card = accounts.merged({}, one, day="2031-03-02", how=accounts.PRIVATE, may_keep=lambda site: True)
+    accounts.merged(card, one, day="2031-03-03", how=accounts.ROOM, may_keep=lambda site: True)
+    for said in (f"devolvo {CLAIM} 2", f"aceito {CLAIM}", f"ok, {CLAIM}"):
+        assert CLAIM not in repr(answers.read_answer(said, words=league[answers]))
+        answers.numbers_said(said, words=league[answers])
+    for said in (f"comentei, sou {ACCOUNT} no GitHub", f"[photo] o perfil de {ACCOUNT} no GitHub",
+                 f"pergunta da cronica, {ACCOUNT}"):
+        for picture in (False, True):
+            assert ACCOUNT not in repr(proof.told(said, words=league[proof], names=(ACCOUNT,), picture=picture))
+            assert ACCOUNT not in repr(story.asks_for(said, words=league[story], picture=picture))
+            proof.burst(said, (said, said), words=league[proof], picture=picture)
+            proof.answered_when_refused(said, words=league[proof], names=(), picture=picture)
+        talk.looks_like_delivery(said, words=league[talk], with_media=True, assistant=ACCOUNT, recent_word=True)
+    assert log.lines == []
+
+
+@pytest.mark.parametrize("module, field", [
+    ("proof_words", "own_words"), ("proof_words", "picture"), ("proof_words", "media"), ("proof_words", "titles"),
+    ("story_question", "proof"), ("story_question", "whole"), ("story_question", "beside"),
+    ("member_accounts", "own_account"), ("member_accounts", "examples"), ("member_accounts", "own_words"),
+    ("member_accounts", "greeted"), ("mission_talk", "words"), ("mission_talk", "never_paid"), ("mission_talk", "tags"),
+    ("mission_talk", "team_roles"), ("mission_talk", "every_minutes"), ("claim_answers", "confirm"),
+    ("claim_answers", "listing")])
+def test_what_a_rule_of_a_league_refuses_is_not_repeated(log, module, field):
+    """A company pastes the wrong thing in a field: what it pasted is in no message, and behind none."""
+    import dataclasses
+    words = next(words for of, words in _league().items() if of.__name__.endswith(f".{module}"))
+    for wrong in (f"{SENTINEL} Ana", [f"{SENTINEL} Ana"], [f"{SENTINEL} Ana", 7], {f"{SENTINEL} Ana": 1}):
+        with pytest.raises(ValueError) as refused:
+            dataclasses.replace(words, **{field: wrong})
+        error = refused.value
+        assert SENTINEL not in f"{error} {error!r}" and error.__cause__ is error.__context__ is None
+    assert log.lines == []
+
+
+def test_what_a_call_to_a_rule_of_a_league_refuses_is_not_repeated(log):
+    from datetime import datetime
+    league = _league()
+    proof, story, accounts, _talk, _answers = league
+    one = accounts.Given("github", ACCOUNT)
+    for call in (
+            lambda: proof.told("oi", words=league[proof], names=SENTINEL),
+            lambda: accounts.given(ACCOUNT, words=league[accounts], ours={"github": ACCOUNT}),
+            lambda: accounts.merged({}, one, day="2031-03-02", how=SENTINEL, may_keep=lambda site: True),
+            lambda: accounts.merged({}, accounts.Given("github", ACCOUNT, SENTINEL), day="2031-03-02",
+                                    how=accounts.PRIVATE, may_keep=lambda site: True),
+            lambda: story.open_question({"question": SENTINEL}, datetime(2031, 3, 2), lasts=SENTINEL),
+            lambda: story.insists({"question": SENTINEL}, datetime(2031, 3, 2), within=SENTINEL)):
+        with pytest.raises(ValueError) as refused:
+            call()
+        error = refused.value
+        assert SENTINEL.casefold() not in f"{error} {error!r}".casefold()
+        assert error.__cause__ is error.__context__ is None
+    assert log.lines == []
+
+
 def test_control_the_capture_sees_a_line_that_carries_a_name(log):
     """``clean`` over an empty capture passes anything. This is the line as it was."""
     logging.getLogger("cogno_praxis.coordinator.service").warning(

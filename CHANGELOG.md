@@ -192,6 +192,21 @@ already has.
   (`own_account`), and to name it is no claim. `judge` turns what the application read of the page into a verdict, with
   everything that is missing: a fact nobody could read is `None`, and never a «no». `login_form` is the one rule for
   the form of a login.
+- **`league.proof_words`**: a message with no link that tells of a badge. `told` says what it is about, a mission, a
+  badge or a chapter of a story, and of which site; `typed` and `burst` tell what a person typed from what a model read
+  in what they sent; `refused_but_ours` and `answered_when_refused` are asked about a message that was refused. The
+  label of a picture, the names, the titles and the words of a community come in one `ProofWords`, with no default.
+- **`league.member_accounts`**: the accounts a member gives as their own, at most one of each site, and nobody else's.
+  `given` reads a message, `asks` what somebody asks about theirs, and `merged` says what stays of one that is seen
+  again. Who may have an account of a site kept is asked of the company (`may_keep`), and nothing is kept unless it
+  answers `True`. An account is in no `repr` and no exception.
+- **`league.story_question`**: the question about a story. `asks_for` says what a message asks for, and `open_question`,
+  `insists` and `waits` read what was kept of a member. How long a question lasts is an argument, and its text and its
+  answer never come here.
+- **`league.mission_talk`**: which message looks like something a member was told to send, or a question to the
+  assistant, and whose turns are looked at. The alerts of a company are off until it turns them on with a boolean.
+- **`league.claim_answers`**: the answer of whoever runs a league to a claim that waits, by its number. One claim a
+  message, and what is not clear decides nothing. The words that decide are the community's.
 - **`league.path_chat`**: what a reply gains when a level or a course opens. A room reads how to ask for the code
   and never the code; a company may have it sent in private to the person who spoke.
 - **`league.delivery`** and **`league.answer`**: a pasted delivery opens a question, and the letter that answers it

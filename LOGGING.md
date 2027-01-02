@@ -147,12 +147,14 @@ for each problem of a package, never a value in it.
 - `cogno_praxis.interviewer`
 - `cogno_praxis.league`
 - `cogno_praxis.league._book_reads`
+- `cogno_praxis.league._words`
 - `cogno_praxis.league.animation`
 - `cogno_praxis.league.answer`
 - `cogno_praxis.league.answer_keys`
 - `cogno_praxis.league.awards`
 - `cogno_praxis.league.book`
 - `cogno_praxis.league.check`
+- `cogno_praxis.league.claim_answers`
 - `cogno_praxis.league.coins`
 - `cogno_praxis.league.deadline`
 - `cogno_praxis.league.delivery`
@@ -171,7 +173,9 @@ for each problem of a package, never a value in it.
 - `cogno_praxis.league.keys`
 - `cogno_praxis.league.lab`
 - `cogno_praxis.league.lab_summary`
+- `cogno_praxis.league.member_accounts`
 - `cogno_praxis.league.memory`
+- `cogno_praxis.league.mission_talk`
 - `cogno_praxis.league.names`
 - `cogno_praxis.league.narration`
 - `cogno_praxis.league.networks`
@@ -187,6 +191,7 @@ for each problem of a package, never a value in it.
 - `cogno_praxis.league.profile_badge`
 - `cogno_praxis.league.promotion`
 - `cogno_praxis.league.promotion_chat`
+- `cogno_praxis.league.proof_words`
 - `cogno_praxis.league.question_bank`
 - `cogno_praxis.league.records`
 - `cogno_praxis.league.registry`
@@ -200,6 +205,7 @@ for each problem of a package, never a value in it.
 - `cogno_praxis.league.sponsorship`
 - `cogno_praxis.league.stores`
 - `cogno_praxis.league.story`
+- `cogno_praxis.league.story_question`
 - `cogno_praxis.league.texts`
 - `cogno_praxis.league.titles`
 - `cogno_praxis.league.tokens`

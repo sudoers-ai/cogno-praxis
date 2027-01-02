@@ -216,6 +216,58 @@ def test_the_package_has_no_other_way_to_write_a_line():
         place: sorted(calls) for place, calls in COMMAND.items()}
 
 
+#: The modules that read what a member of a league writes, and hold somebody's account or claim.
+READS_A_MEMBER = ("_words", "proof_words", "member_accounts", "story_question", "mission_talk", "claim_answers")
+#: What one of their refusals may say beside its own words: which field it is, and how many words go in it.
+NAMES_A_FIELD = {"field", "name", "'one word, ' if one else ''"}
+#: The fields of their records that are of one person, and are in no ``repr``.
+ONE_PERSONS = {"account", "number"}
+
+
+def shows_a_value(source: str) -> "list[str]":
+    """Every refusal of ``source`` that repeats something it was given, and every record that shows what is of
+    one person; ``[]`` is the pass."""
+    out: "list[str]" = []
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Raise):
+            said = node.exc.args if isinstance(node.exc, ast.Call) else None
+            if said is None or len(said) != 1 or node.cause is not None:
+                out.append(f"raises {ast.unparse(node)}")
+                continue
+            plain = isinstance(said[0], (ast.Constant, ast.JoinedStr))
+            given = {ast.unparse(part.value) for part in ast.walk(said[0]) if isinstance(part, ast.FormattedValue)}
+            if not plain or given - NAMES_A_FIELD:
+                out.append(f"says {ast.unparse(said[0])}")
+        if isinstance(node, ast.ClassDef):
+            for item in node.body:
+                if (isinstance(item, ast.AnnAssign) and ast.unparse(item.target) in ONE_PERSONS
+                        and "repr=False" not in ast.unparse(item)):
+                    out.append(f"shows {node.name}.{ast.unparse(item.target)}")
+    return out
+
+
+def test_what_reads_a_member_of_a_league_logs_nothing_and_shows_nobody():
+    """An account is a person's. Whoever reads one has no log at all, and neither a refusal nor the ``repr`` of a
+    record may carry it to somebody else's."""
+    silent = {f"cogno_praxis.league.{name}" for name in READS_A_MEMBER}
+    assert not [call for call in CALLS if call.module in silent or call.logger in silent]
+    for name in READS_A_MEMBER:
+        source = (PACKAGE / "league" / f"{name}.py").read_text(encoding="utf-8")
+        assert not re.search(r"\blogging\b|\bgetLogger\b", source), name
+        assert shows_a_value(source) == [], name
+
+
+def test_control_a_refusal_or_a_record_that_shows_a_person_is_found():
+    for planted in ('raise ValueError(f"{account} is no account")', 'raise ValueError(f"{field}: {word}")',
+                    "raise ValueError(account)", 'raise ValueError("no account", account)',
+                    'raise ValueError("no") from error',
+                    "raise error", "class Seen:\n    site: str\n    account: str", "class Seen:\n    number: int = 0"):
+        assert len(shows_a_value(planted)) == 1, planted
+    for plain in ('raise ValueError("no account")', 'raise ValueError(f"{field}: each is one word")',
+                  "class Seen:\n    account: str = field(repr=False)\n    site: str"):
+        assert shows_a_value(plain) == [], plain
+
+
 def test_the_tab_of_an_unreadable_sheet_is_one_of_four_words():
     """``sheet_unreadable`` is one log call in a helper, so ``tab=`` is a parameter there. What
     it may be is held at the CALLERS: each passes one of four literals of the module, never the
